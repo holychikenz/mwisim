@@ -49,6 +49,23 @@ A merge commit that resolves conflicts carries data and generated changes togeth
 other commit to a single kind.
 Keep three kinds of commit apart: data, generated code, and tests/fixtures.
 
+## Talisman combat rules (for when they are modelled)
+
+The dump has no descriptions for the special modifiers (`groupHrid` `/talisman_modifier_groups/special`, weight 0.1).
+These rules come from the game Discord, 2026-11-18, answered by a dev (Cow role) unless marked:
+
+- **Overkill** (grades 0.15–0.6): damage beyond a kill is banked and added to the **next direct hit**.
+  - In an AoE, the overkill from **every** target is summed into one bank, and the whole bank is spent on the next hit.
+  - It does not compound: banked damage spent on a hit never creates new overkill. A player answer says the bank
+    "is applied first, before your attack".
+  - Only direct attacks spend it, not DoTs or procs (a player answer).
+  - `[U]` Whether the grade value is the share of the excess that gets banked.
+- **Echo** (grades 0.03–0.12): purely a damage boost, or a heal boost on heals. It does **not** retrigger effects
+  (blaze, bloom, ripple and the like). The dev: "u can probably just view it as 1.5x multiplier".
+  - `[U]` Echo is therefore most likely a chance to deal ×1.5 (expected value ×(1 + 0.5·p)).
+- **Smite, Shatter**: no answer yet.
+- Unequipped talismans in the inventory cannot be changed during combat. This does not matter to the sim.
+
 ## Known open items (v1.20260927.0 test dump, 2026-11-12)
 
 - Talismans are not modelled. The talisman belts
