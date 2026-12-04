@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         csim import — game character → csim
 // @namespace    local.holychikenz.csim
-// @version      0.3.1
+// @version      0.4.0
 // @description  Captures your character from Milky Way Idle (allowlisted fields only) and hands it to csim. Reload the game to refresh it.
 // @author       holychikenz
 // @updateURL    https://raw.githubusercontent.com/holychikenz/mwisim/main/userscript/csim-import.user.js
@@ -50,7 +50,7 @@ const SNAPSHOT_KEYS = [
 const MESSAGE_TYPE = 'csim-import:snapshots';
 const READY_TYPE = 'csim-import:ready';
 // One store per server. A test-server character goes only to csim's /test/ build
-// (https://holychikenz.github.io/mwisim/test/), a live one only to the rest. Both keys are
+// (https://holychikenz.github.io/mwisim/test/); a live one goes to both (onCsimPage). Both keys are
 // new: the old 'snapshots' value may already mix servers, so it is left behind unread.
 const STORE_KEYS = { live: 'snapshots:live', test: 'snapshots:test' };
 /** The store this page writes (game page, by host) or reads (csim page, by /test/ path). */
@@ -115,12 +115,16 @@ function isReady(e, origin) {
 function onCsimPage() {
     const page = unsafeWindow;
     const key = storeKeyFor(page.location);
+    // /test/ also gets live characters (a test one wins an id clash); csim stores them under its test:: key.
+    const keys = key === STORE_KEYS.test ? [STORE_KEYS.live, key] : [key];
     // Always answers, with {} when nothing is captured yet: csim reads any answer as "installed".
-    const send = () => page.postMessage({ type: MESSAGE_TYPE, snapshots: GM_getValue(key, {}) }, page.location.origin);
+    const send = () => page.postMessage({
+        type: MESSAGE_TYPE, snapshots: Object.assign({}, ...keys.map((k) => GM_getValue(k, {})))
+    }, page.location.origin);
     // csim asks once its listener is up (it may load after this script); a capture in the game tab pushes live.
     // Origin, not `e.source === page`: in Firefox's sandbox the source is a wrapper, never === unsafeWindow.
     page.addEventListener('message', (e) => { if (isReady(e, page.location.origin)) send(); });
-    GM_addValueChangeListener(key, send);
+    for (const k of keys) GM_addValueChangeListener(k, send);
     send();
 }
 
