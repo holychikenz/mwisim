@@ -218,11 +218,66 @@ test('storeKeyFor: test server ↔ /mwisim/test/ only', () => {
   globalThis.GM_addValueChangeListener = (key) => keys.push(key);
   try {
     userscript.onCsimPage();
-    assert.deepEqual([...new Set(keys)], [T]);
+    assert.deepEqual([...new Set(keys)].sort(), [L, T].sort(), '/test/ reads and watches live too');
+    keys.length = 0;
+    globalThis.unsafeWindow.location = { origin: 'https://holychikenz.github.io', hostname: 'holychikenz.github.io', pathname: '/mwisim/' };
+    userscript.onCsimPage();
+    assert.deepEqual([...new Set(keys)], [L], 'live never reads the test store');
   } finally {
     delete globalThis.unsafeWindow;
     delete globalThis.GM_getValue;
     delete globalThis.GM_addValueChangeListener;
+  }
+});
+
+test('/test/ build gets live-captured characters (test wins on an id clash) and never writes the live key', async () => {
+  const { STORE_KEYS } = userscript;
+  const gm = {
+    [STORE_KEYS.live]: { 42: { character: { id: 42, name: 'LiveOnly' } }, 7: { character: { id: 7, name: 'live7' } } },
+    [STORE_KEYS.test]: { 7: { character: { id: 7, name: 'test7' } } }
+  };
+  const listeners = [];
+  const posted = [];
+  const page = {
+    location: { origin: 'https://holychikenz.github.io', hostname: 'holychikenz.github.io', pathname: '/mwisim/test/' },
+    addEventListener: (t, fn) => { if (t === 'message') listeners.push(fn); },
+    postMessage: (m) => posted.push(m)
+  };
+  globalThis.unsafeWindow = page;
+  globalThis.GM_getValue = (key, fallback) => gm[key] ?? fallback;
+  globalThis.GM_addValueChangeListener = () => {};
+  // The test build's Storage: namespaced test:: like serverStorage.js does to Storage.prototype.
+  const { namespaceStorage } = await import('../../ui/src/utils/serverStorage.js');
+  const store = new Map([['csim_character_snapshots', '{"1":{"character":{"id":1,"name":"liveCsim"}}}']]);
+  class FakeStorage {
+    getItem(k) { return store.get(k) ?? null; }
+    setItem(k, v) { store.set(k, v); }
+    removeItem(k) { store.delete(k); }
+  }
+  namespaceStorage(FakeStorage.prototype, 'test::');
+  globalThis.localStorage = new FakeStorage();
+  globalThis.window = {
+    location: { origin: page.location.origin },
+    addEventListener: (t, fn) => { if (t === 'message') listeners.push(fn); },
+    postMessage: () => {},
+    dispatchEvent: () => {}
+  };
+  try {
+    const fresh = await import('../../ui/src/utils/characterSnapshots.js?testbuild');
+    userscript.onCsimPage();
+    fresh.installSnapshotBridge();
+    for (const m of posted) for (const fn of listeners) fn({ origin: page.location.origin, data: m });
+    const got = fresh.loadSnapshots();
+    assert.deepEqual(Object.keys(got).sort(), ['42', '7']);
+    assert.equal(got[7].character.name, 'test7');
+    assert.ok(store.has('test::csim_character_snapshots'));
+    assert.equal(store.get('csim_character_snapshots'), '{"1":{"character":{"id":1,"name":"liveCsim"}}}', 'live key untouched');
+  } finally {
+    delete globalThis.unsafeWindow;
+    delete globalThis.GM_getValue;
+    delete globalThis.GM_addValueChangeListener;
+    delete globalThis.localStorage;
+    delete globalThis.window;
   }
 });
 
