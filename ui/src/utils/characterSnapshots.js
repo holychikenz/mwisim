@@ -14,8 +14,8 @@
 import { TEST_BUILD } from './serverStorage.js';
 
 // /mwisim/ and /mwisim/test/ share one origin, so one localStorage: the /test/ build keeps its
-// game snapshots under its own key, or test characters would show up in live csim (and vice
-// versa). Same path rule as userscript/csim-import.user.js storeKeyFor. A test build's Storage is
+// game snapshots under its own key, or test characters would show up in live csim (the userscript
+// does send live characters to /test/ too, on purpose). Same path rule as userscript/csim-import.user.js storeKeyFor. A test build's Storage is
 // already namespaced test:: (serverStorage.js), so it takes the plain key, prefixed once.
 export function snapshotsKeyFor(pathname, testBuild = TEST_BUILD) {
   if (testBuild) return 'csim_character_snapshots';

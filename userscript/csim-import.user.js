@@ -53,7 +53,7 @@ const READY_TYPE = 'csim-import:ready';
 // (https://holychikenz.github.io/mwisim/test/); a live one goes to both (onCsimPage). Both keys are
 // new: the old 'snapshots' value may already mix servers, so it is left behind unread.
 const STORE_KEYS = { live: 'snapshots:live', test: 'snapshots:test' };
-/** The store this page writes (game page, by host) or reads (csim page, by /test/ path). */
+/** The store this page writes (game page, by host) or reads (csim page, by /test/ path; /test/ also reads live). */
 function storeKeyFor(loc) {
     const test = /milkywayidle(cn)?\.com$/.test(loc.hostname)
         ? loc.hostname === 'test.milkywayidle.com'
