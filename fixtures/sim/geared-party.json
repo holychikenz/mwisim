@@ -1058,9 +1058,9 @@
     "extra": {}
   },
   "expected": {
-    "sha256": "2d14ec54cc425f310e165bae0a588cbcee553bb551a35dbab003d2801f1f1ae7",
+    "sha256": "053ad32595c92f71421babdecc9ae95c44a3347f6987e74e049937864a1c72a7",
     "headline": {
-      "encounters": 66,
+      "encounters": 52,
       "simulatedTime": 600000000000,
       "dungeonsCompleted": 1,
       "deathCount": 0,
@@ -1076,29 +1076,24 @@
           },
           "player3": {
             "autoAttack": {
-              "miss": 2
+              "miss": 1
             }
           },
           "player4": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player5": {
             "autoAttack": {
               "miss": 1
             }
           }
         },
         "/monsters/aquahorse": {
-          "player5": {
-            "autoAttack": {
-              "miss": 1
-            }
-          }
-        },
-        "/monsters/butterjerry": {
           "player1": {
-            "/abilities/poke": {
-              "miss": 1
-            },
             "autoAttack": {
-              "miss": 3
+              "miss": 5
             }
           },
           "player2": {
@@ -1108,23 +1103,97 @@
           },
           "player3": {
             "autoAttack": {
-              "miss": 1
+              "miss": 3
             }
           },
           "player4": {
             "autoAttack": {
-              "miss": 4
+              "miss": 1
             }
           },
           "player5": {
             "autoAttack": {
+              "44": 1
+            }
+          }
+        },
+        "/monsters/butterjerry": {
+          "player1": {
+            "/abilities/impale": {
+              "miss": 1
+            },
+            "/abilities/poke": {
+              "50": 1
+            },
+            "autoAttack": {
+              "miss": 3
+            }
+          },
+          "player2": {
+            "/abilities/poke": {
+              "miss": 1
+            },
+            "autoAttack": {
+              "26": 1,
+              "miss": 7
+            }
+          },
+          "player3": {
+            "autoAttack": {
+              "28": 1,
+              "67": 1,
               "miss": 5
+            }
+          },
+          "player4": {
+            "/abilities/poke": {
+              "miss": 1
+            },
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "miss": 4
             }
           }
         },
         "/monsters/centaur_archer": {
           "player1": {
             "autoAttack": {
+              "miss": 3
+            }
+          },
+          "player2": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player3": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player4": {
+            "autoAttack": {
+              "miss": 2
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "miss": 1
+            }
+          }
+        },
+        "/monsters/crab": {
+          "player1": {
+            "autoAttack": {
+              "miss": 2
+            }
+          },
+          "player2": {
+            "autoAttack": {
               "miss": 1
             }
           },
@@ -1135,32 +1204,29 @@
           },
           "player4": {
             "autoAttack": {
-              "75": 1,
-              "miss": 1
+              "miss": 2
             }
           },
           "player5": {
             "autoAttack": {
-              "miss": 2
-            }
-          }
-        },
-        "/monsters/crab": {
-          "player3": {
-            "autoAttack": {
-              "miss": 2
+              "miss": 1
             }
           }
         },
         "/monsters/dodocamel": {
           "player1": {
+            "/abilities/shield_bash": {
+              "miss": 1
+            },
             "/abilities/sweep": {
-              "29": 1,
-              "miss": 2
+              "33": 1,
+              "83": 1,
+              "miss": 3
             },
             "autoAttack": {
-              "64": 1,
-              "miss": 2
+              "21": 1,
+              "60": 1,
+              "miss": 5
             }
           },
           "player2": {
@@ -1168,22 +1234,23 @@
               "miss": 1
             },
             "/abilities/sweep": {
+              "13": 1,
+              "60": 1,
               "miss": 3
             },
             "autoAttack": {
-              "34": 1,
               "miss": 2
             }
           },
           "player3": {
             "/abilities/shield_bash": {
-              "miss": 1
-            },
-            "/abilities/sweep": {
               "miss": 3
             },
+            "/abilities/sweep": {
+              "miss": 5
+            },
             "autoAttack": {
-              "16": 1
+              "miss": 5
             }
           },
           "player4": {
@@ -1191,35 +1258,35 @@
               "miss": 1
             },
             "/abilities/sweep": {
-              "miss": 3
+              "30": 1,
+              "miss": 4
             },
             "autoAttack": {
-              "3": 1,
-              "miss": 7
+              "miss": 6
             }
           },
           "player5": {
-            "/abilities/shield_bash": {
-              "miss": 1
-            },
             "/abilities/sweep": {
-              "miss": 3
+              "miss": 5
             },
             "autoAttack": {
-              "60": 1,
-              "miss": 5
+              "19": 1,
+              "49": 1,
+              "61": 1,
+              "97": 1,
+              "miss": 3
             }
           }
         },
         "/monsters/eye": {
           "player1": {
             "autoAttack": {
-              "miss": 3
+              "miss": 2
             }
           },
           "player2": {
             "autoAttack": {
-              "miss": 2
+              "miss": 1
             }
           },
           "player3": {
@@ -1234,37 +1301,44 @@
           },
           "player5": {
             "autoAttack": {
-              "miss": 5
+              "27": 1,
+              "miss": 2
             }
           }
         },
         "/monsters/eyes": {
-          "player3": {
+          "player1": {
             "autoAttack": {
-              "miss": 1
+              "75": 1,
+              "miss": 2
             }
-          }
-        },
-        "/monsters/frog": {
+          },
           "player4": {
             "autoAttack": {
               "miss": 1
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "73": 1,
+              "miss": 2
             }
           }
         },
         "/monsters/gobo_boomy": {
           "player2": {
             "/abilities/fireball": {
-              "miss": 2
+              "miss": 3
             }
           },
           "player3": {
             "/abilities/fireball": {
-              "miss": 1
+              "miss": 2
             }
           },
-          "player4": {
+          "player5": {
             "/abilities/fireball": {
+              "19": 1,
               "miss": 2
             }
           }
@@ -1272,12 +1346,22 @@
         "/monsters/gobo_shooty": {
           "player1": {
             "autoAttack": {
-              "miss": 2
+              "miss": 1
+            }
+          },
+          "player2": {
+            "autoAttack": {
+              "miss": 1
             }
           },
           "player3": {
             "autoAttack": {
-              "63": 1
+              "miss": 3
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "miss": 1
             }
           }
         },
@@ -1289,48 +1373,48 @@
           },
           "player2": {
             "autoAttack": {
-              "114": 1,
-              "miss": 3
-            }
-          },
-          "player3": {
-            "autoAttack": {
+              "53": 1,
               "miss": 1
-            }
-          },
-          "player4": {
-            "autoAttack": {
-              "miss": 3
             }
           },
           "player5": {
             "autoAttack": {
-              "71": 1
+              "miss": 1
             }
           }
         },
         "/monsters/gobo_smashy": {
-          "player2": {
+          "player3": {
             "autoAttack": {
-              "miss": 1
-            }
-          },
-          "player4": {
-            "autoAttack": {
-              "miss": 1
+              "miss": 2
             }
           }
         },
         "/monsters/gobo_stabby": {
           "player1": {
             "autoAttack": {
-              "miss": 1
+              "miss": 5
             }
           },
           "player2": {
             "autoAttack": {
-              "21": 1,
+              "miss": 3
+            }
+          },
+          "player3": {
+            "autoAttack": {
+              "62": 1,
+              "miss": 1
+            }
+          },
+          "player4": {
+            "autoAttack": {
               "miss": 2
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "miss": 10
             }
           }
         },
@@ -1341,9 +1425,6 @@
             },
             "/abilities/rain_of_arrows": {
               "miss": 1
-            },
-            "autoAttack": {
-              "miss": 2
             }
           },
           "player2": {
@@ -1354,7 +1435,7 @@
               "miss": 1
             },
             "autoAttack": {
-              "miss": 2
+              "miss": 5
             }
           },
           "player3": {
@@ -1365,18 +1446,18 @@
               "miss": 1
             },
             "autoAttack": {
-              "miss": 3
+              "miss": 2
             }
           },
           "player4": {
             "/abilities/crippling_slash": {
-              "miss": 1
+              "98": 1
             },
             "/abilities/rain_of_arrows": {
               "miss": 1
             },
             "autoAttack": {
-              "miss": 1
+              "miss": 3
             }
           },
           "player5": {
@@ -1384,27 +1465,17 @@
               "miss": 1
             },
             "/abilities/rain_of_arrows": {
-              "miss": 1
+              "106": 1
             },
             "autoAttack": {
-              "miss": 1
+              "123": 1
             }
           }
         },
         "/monsters/jackalope": {
-          "player1": {
-            "/abilities/entangle": {
-              "miss": 1
-            }
-          },
-          "player2": {
-            "/abilities/entangle": {
-              "miss": 1
-            }
-          },
           "player3": {
             "/abilities/entangle": {
-              "miss": 4
+              "miss": 2
             }
           },
           "player4": {
@@ -1414,23 +1485,32 @@
           },
           "player5": {
             "/abilities/entangle": {
-              "miss": 3
+              "miss": 1
             }
           }
         },
         "/monsters/jungle_sprite": {
           "player1": {
             "/abilities/entangle": {
-              "miss": 4
+              "miss": 2
             }
           },
           "player2": {
             "/abilities/entangle": {
-              "33": 1,
               "miss": 1
             }
           },
           "player3": {
+            "/abilities/entangle": {
+              "miss": 2
+            }
+          },
+          "player4": {
+            "/abilities/entangle": {
+              "miss": 1
+            }
+          },
+          "player5": {
             "/abilities/entangle": {
               "miss": 1
             }
@@ -1438,44 +1518,39 @@
         },
         "/monsters/manticore": {
           "player1": {
-            "/abilities/pestilent_shot": {
-              "miss": 1
-            },
             "/abilities/rain_of_arrows": {
-              "10": 1,
+              "65": 1,
               "miss": 2
             },
             "/abilities/steady_shot": {
+              "18": 1,
               "miss": 1
             },
             "autoAttack": {
-              "56": 1,
-              "miss": 2
+              "2": 1,
+              "53": 1,
+              "miss": 1
             }
           },
           "player2": {
-            "/abilities/rain_of_arrows": {
-              "miss": 3
-            },
-            "/abilities/steady_shot": {
+            "/abilities/pestilent_shot": {
+              "144": 1,
               "miss": 1
             },
+            "/abilities/rain_of_arrows": {
+              "33": 1,
+              "miss": 2
+            },
             "autoAttack": {
-              "1": 1,
               "17": 1,
-              "miss": 6
+              "70": 1,
+              "miss": 5
             }
           },
           "player3": {
-            "/abilities/rain_of_arrows": {
-              "61": 1,
-              "miss": 2
+            "/abilities/pestilent_shot": {
+              "miss": 1
             },
-            "autoAttack": {
-              "miss": 2
-            }
-          },
-          "player4": {
             "/abilities/rain_of_arrows": {
               "miss": 3
             },
@@ -1483,16 +1558,24 @@
               "miss": 4
             }
           },
-          "player5": {
-            "/abilities/pestilent_shot": {
-              "miss": 1
-            },
+          "player4": {
             "/abilities/rain_of_arrows": {
               "miss": 3
             },
             "autoAttack": {
-              "7": 1,
-              "miss": 2
+              "miss": 3
+            }
+          },
+          "player5": {
+            "/abilities/rain_of_arrows": {
+              "miss": 3
+            },
+            "/abilities/steady_shot": {
+              "52": 1
+            },
+            "autoAttack": {
+              "85": 1,
+              "miss": 3
             }
           }
         },
@@ -1502,6 +1585,39 @@
               "miss": 2
             }
           },
+          "player2": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player3": {
+            "autoAttack": {
+              "miss": 2
+            }
+          },
+          "player4": {
+            "autoAttack": {
+              "miss": 3
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "31": 1,
+              "miss": 1
+            }
+          }
+        },
+        "/monsters/nom_nom": {
+          "player1": {
+            "autoAttack": {
+              "miss": 2
+            }
+          },
+          "player2": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
           "player3": {
             "autoAttack": {
               "miss": 2
@@ -1518,10 +1634,27 @@
             }
           }
         },
-        "/monsters/nom_nom": {
-          "player3": {
+        "/monsters/porcupine": {
+          "player4": {
             "autoAttack": {
-              "miss": 2
+              "miss": 1
+            }
+          }
+        },
+        "/monsters/sea_snail": {
+          "player1": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player2": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player4": {
+            "autoAttack": {
+              "miss": 1
             }
           },
           "player5": {
@@ -1530,20 +1663,7 @@
             }
           }
         },
-        "/monsters/porcupine": {
-          "player2": {
-            "autoAttack": {
-              "49": 1
-            }
-          }
-        },
-        "/monsters/rat": {
-          "player1": {
-            "autoAttack": {
-              "9": 1,
-              "miss": 1
-            }
-          },
+        "/monsters/skunk": {
           "player4": {
             "autoAttack": {
               "miss": 1
@@ -1553,1303 +1673,2300 @@
         "/monsters/slimy": {
           "player1": {
             "/abilities/water_strike": {
-              "miss": 2
-            }
-          }
-        },
-        "/monsters/snake": {
-          "player1": {
-            "autoAttack": {
               "miss": 1
             }
           },
           "player5": {
-            "autoAttack": {
-              "miss": 2
+            "/abilities/water_strike": {
+              "miss": 1
             }
           }
         },
         "/monsters/swampy": {
-          "player1": {
-            "autoAttack": {
-              "miss": 2
-            }
-          },
           "player2": {
             "autoAttack": {
-              "miss": 1
+              "miss": 4
             }
           },
           "player3": {
             "autoAttack": {
-              "miss": 4
+              "miss": 2
             }
           }
         },
         "/monsters/turtle": {
-          "player5": {
+          "player1": {
             "autoAttack": {
               "miss": 1
             }
-          }
-        },
-        "/monsters/veyes": {
-          "player4": {
+          },
+          "player2": {
             "autoAttack": {
-              "miss": 2
+              "miss": 3
+            }
+          },
+          "player3": {
+            "autoAttack": {
+              "miss": 1
+            }
+          },
+          "player5": {
+            "autoAttack": {
+              "miss": 1
             }
           }
         },
         "player1": {
           "/monsters/alligator": {
-            "/abilities/aqua_arrow": {
-              "1576": 1
-            },
             "/abilities/cleave": {
-              "18": 1,
-              "402": 1,
-              "423": 1
+              "194": 2
             },
             "/abilities/crippling_slash": {
-              "221": 1,
-              "miss": 2
-            },
-            "autoAttack": {
-              "318": 1,
-              "738": 1,
-              "797": 1,
-              "1084": 1,
-              "1270": 1
+              "26": 1,
+              "46": 1
             }
           },
           "/monsters/aquahorse": {
-            "/abilities/aqua_arrow": {
-              "188": 1,
-              "870": 1
-            },
             "/abilities/cleave": {
-              "23": 1
-            },
-            "/abilities/crippling_slash": {
-              "51": 1,
-              "72": 1,
-              "384": 1,
-              "457": 1
-            },
-            "autoAttack": {
-              "597": 1,
-              "631": 1,
-              "704": 1,
-              "1379": 1,
-              "1702": 1
-            }
-          },
-          "/monsters/butterjerry": {
-            "/abilities/aqua_arrow": {
-              "154": 1,
-              "1387": 1,
-              "1470": 1
-            },
-            "/abilities/cleave": {
-              "31": 1,
-              "270": 1,
-              "329": 1,
-              "364": 1,
-              "419": 1
-            },
-            "/abilities/crippling_slash": {
-              "273": 1,
-              "289": 1,
-              "363": 1,
-              "384": 1,
-              "416": 1
-            },
-            "autoAttack": {
-              "4": 1,
-              "66": 1,
-              "108": 1,
-              "145": 1,
-              "402": 1,
-              "517": 1,
-              "539": 1,
-              "810": 1,
-              "1056": 1,
-              "1524": 1,
-              "1584": 1,
-              "1677": 1,
-              "1932": 1,
-              "2043": 1
-            }
-          },
-          "/monsters/centaur_archer": {
-            "/abilities/aqua_arrow": {
-              "1261": 1
-            },
-            "/abilities/cleave": {
-              "97": 1,
-              "185": 1,
-              "278": 1,
-              "318": 1
-            },
-            "/abilities/crippling_slash": {
-              "19": 1,
-              "132": 1,
-              "196": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "153": 1,
-              "322": 1,
-              "413": 1,
-              "472": 1,
-              "550": 1
-            }
-          },
-          "/monsters/crab": {
-            "/abilities/cleave": {
-              "380": 1
-            },
-            "/abilities/crippling_slash": {
-              "miss": 1
-            },
-            "autoAttack": {
-              "113": 1
-            }
-          },
-          "/monsters/dodocamel": {
-            "/abilities/aqua_arrow": {
-              "843": 1,
-              "1287": 1,
-              "miss": 2
-            },
-            "/abilities/cleave": {
-              "84": 1,
+              "30": 1,
               "87": 1,
-              "225": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "132": 1,
-              "284": 1,
-              "294": 1,
-              "miss": 2
-            },
-            "autoAttack": {
-              "71": 1,
-              "77": 1,
-              "105": 1,
-              "167": 1,
-              "397": 1,
-              "595": 1,
-              "842": 1,
-              "858": 1,
-              "915": 1,
-              "1095": 6,
-              "miss": 6
-            }
-          },
-          "/monsters/eye": {
-            "/abilities/aqua_arrow": {
-              "98": 1
-            },
-            "/abilities/cleave": {
-              "66": 1,
-              "159": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "171": 1,
-              "292": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "478": 1,
-              "773": 1,
-              "1512": 1,
-              "1542": 1,
-              "1686": 1
-            }
-          },
-          "/monsters/eyes": {
-            "/abilities/aqua_arrow": {
-              "1110": 1
-            },
-            "/abilities/cleave": {
-              "194": 1
-            },
-            "/abilities/crippling_slash": {
-              "miss": 1
-            }
-          },
-          "/monsters/gobo_boomy": {
-            "/abilities/cleave": {
-              "149": 1,
-              "214": 1,
-              "287": 1
-            },
-            "/abilities/crippling_slash": {
-              "488": 1,
-              "miss": 2
-            },
-            "autoAttack": {
-              "954": 1,
-              "1237": 1
-            }
-          },
-          "/monsters/gobo_shooty": {
-            "/abilities/cleave": {
-              "378": 2,
-              "435": 1
-            },
-            "/abilities/crippling_slash": {
-              "158": 1,
-              "206": 1,
-              "558": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "980": 1
-            }
-          },
-          "/monsters/gobo_slashy": {
-            "/abilities/cleave": {
-              "358": 1
-            },
-            "/abilities/crippling_slash": {
-              "226": 1,
-              "256": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "452": 1,
-              "1608": 1,
-              "1641": 1,
-              "1963": 1
-            }
-          },
-          "/monsters/gobo_smashy": {
-            "/abilities/cleave": {
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "38": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "303": 1,
-              "511": 1,
-              "1924": 1
-            }
-          },
-          "/monsters/gobo_stabby": {
-            "/abilities/aqua_arrow": {
-              "1236": 1
-            },
-            "/abilities/cleave": {
-              "309": 1
-            },
-            "/abilities/crippling_slash": {
-              "375": 1
-            },
-            "autoAttack": {
-              "278": 1,
-              "998": 1
-            }
-          },
-          "/monsters/griffin": {
-            "/abilities/aqua_arrow": {
-              "712": 1,
-              "875": 1
-            },
-            "/abilities/cleave": {
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "327": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "691": 1,
-              "692": 1,
-              "1078": 1,
-              "1259": 1,
-              "1344": 1,
-              "1507": 3,
-              "1803": 4
-            }
-          },
-          "/monsters/jackalope": {
-            "/abilities/aqua_arrow": {
-              "21": 1,
-              "205": 1
-            },
-            "/abilities/cleave": {
-              "253": 1,
-              "262": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "233": 1,
-              "362": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "34": 1,
-              "194": 1,
-              "225": 1,
-              "725": 1,
-              "1012": 1,
-              "1574": 1,
-              "1731": 2,
-              "1882": 1,
-              "1957": 1,
-              "2071": 2
-            }
-          },
-          "/monsters/jungle_sprite": {
-            "/abilities/aqua_arrow": {
-              "417": 1
-            },
-            "/abilities/cleave": {
-              "320": 1
-            },
-            "/abilities/crippling_slash": {
-              "22": 1
-            },
-            "autoAttack": {
-              "389": 1,
-              "421": 1,
-              "449": 1,
-              "833": 1,
-              "842": 1,
-              "1764": 1,
-              "2111": 3
-            }
-          },
-          "/monsters/manticore": {
-            "/abilities/aqua_arrow": {
-              "985": 1,
-              "1004": 1,
-              "1083": 1
-            },
-            "/abilities/cleave": {
-              "17": 1,
-              "218": 1,
-              "289": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "284": 1,
-              "381": 2,
-              "miss": 1
-            },
-            "autoAttack": {
-              "142": 1,
-              "321": 1,
-              "418": 1,
-              "461": 1,
-              "817": 1,
-              "823": 1,
-              "905": 1,
-              "1070": 1,
-              "1071": 1,
-              "1074": 1,
-              "1186": 7,
-              "1187": 1,
-              "1191": 1,
-              "1419": 2,
-              "miss": 3
-            }
-          },
-          "/monsters/myconid": {
-            "/abilities/aqua_arrow": {
-              "580": 1,
-              "1066": 1
-            },
-            "/abilities/cleave": {
-              "351": 1
-            },
-            "/abilities/crippling_slash": {
-              "120": 1,
-              "384": 1,
-              "463": 1
-            },
-            "autoAttack": {
-              "27": 1,
-              "68": 1,
-              "380": 1,
-              "676": 1,
-              "839": 2,
-              "1754": 1,
-              "2061": 1
-            }
-          },
-          "/monsters/nom_nom": {
-            "/abilities/cleave": {
-              "203": 1
-            },
-            "/abilities/crippling_slash": {
-              "314": 1,
-              "387": 1
-            },
-            "autoAttack": {
-              "369": 1,
-              "834": 1,
-              "1664": 1,
-              "1990": 1
-            }
-          },
-          "/monsters/porcupine": {
-            "/abilities/crippling_slash": {
-              "33": 1,
-              "167": 1,
-              "253": 1
-            },
-            "autoAttack": {
-              "675": 1,
-              "1740": 1
-            }
-          },
-          "/monsters/rat": {
-            "/abilities/aqua_arrow": {
-              "827": 1,
-              "1453": 1
-            },
-            "/abilities/cleave": {
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "155": 1
-            },
-            "autoAttack": {
-              "135": 1,
-              "718": 1,
-              "1637": 1,
-              "1640": 1
-            }
-          },
-          "/monsters/sea_snail": {
-            "/abilities/cleave": {
-              "146": 1,
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "188": 1,
-              "223": 1
-            }
-          },
-          "/monsters/skunk": {
-            "/abilities/cleave": {
-              "410": 1
-            },
-            "/abilities/crippling_slash": {
-              "100": 1,
-              "264": 1
-            },
-            "autoAttack": {
-              "1700": 1
-            }
-          },
-          "/monsters/slimy": {
-            "/abilities/aqua_arrow": {
-              "1131": 1
-            },
-            "/abilities/cleave": {
-              "150": 1,
-              "408": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "223": 1,
-              "283": 1,
-              "380": 1,
-              "432": 1
-            },
-            "autoAttack": {
-              "885": 1
-            }
-          },
-          "/monsters/snake": {
-            "/abilities/cleave": {
-              "404": 1
-            },
-            "autoAttack": {
-              "1773": 1
-            }
-          },
-          "/monsters/swampy": {
-            "/abilities/cleave": {
-              "353": 1,
-              "372": 1,
-              "474": 1
-            },
-            "/abilities/crippling_slash": {
-              "142": 1,
-              "187": 1,
-              "206": 1,
-              "512": 1
-            },
-            "autoAttack": {
-              "232": 1,
-              "706": 1,
-              "1444": 1,
-              "1668": 1,
-              "1977": 1,
-              "2020": 2
-            }
-          },
-          "/monsters/turtle": {
-            "/abilities/cleave": {
-              "382": 1
-            },
-            "/abilities/crippling_slash": {
-              "369": 1
-            },
-            "autoAttack": {
-              "421": 1,
-              "539": 1,
-              "1386": 1
-            }
-          },
-          "/monsters/veyes": {
-            "/abilities/crippling_slash": {
-              "miss": 1
-            },
-            "autoAttack": {
-              "647": 1,
-              "1722": 1,
-              "miss": 1
-            }
-          }
-        },
-        "player2": {
-          "/monsters/alligator": {
-            "/abilities/aqua_arrow": {
-              "1576": 1
-            },
-            "/abilities/cleave": {
-              "54": 1,
-              "98": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "47": 1,
-              "160": 1,
-              "290": 1
-            },
-            "autoAttack": {
-              "1016": 1,
-              "1362": 1,
-              "1782": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/aquahorse": {
-            "/abilities/aqua_arrow": {
-              "1444": 1
-            },
-            "/abilities/cleave": {
-              "244": 1,
-              "324": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "420": 1,
-              "427": 1,
-              "504": 2
-            },
-            "autoAttack": {
-              "589": 1,
-              "1596": 1
-            }
-          },
-          "/monsters/butterjerry": {
-            "/abilities/aqua_arrow": {
-              "412": 1,
-              "1387": 1,
-              "1388": 1,
-              "1415": 1
-            },
-            "/abilities/cleave": {
-              "153": 1,
-              "160": 1,
-              "243": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "130": 1,
               "157": 1,
-              "350": 1,
-              "380": 1,
-              "462": 1
-            },
-            "autoAttack": {
-              "60": 1,
-              "317": 1,
-              "330": 1,
-              "738": 1,
-              "1359": 1,
-              "1561": 1,
-              "1584": 1,
-              "1708": 1,
-              "1750": 1,
-              "1857": 1,
-              "1894": 1,
-              "2006": 1,
-              "miss": 2
-            }
-          },
-          "/monsters/centaur_archer": {
-            "/abilities/cleave": {
-              "16": 1,
-              "78": 1,
-              "355": 1,
-              "369": 1
-            },
-            "/abilities/crippling_slash": {
-              "32": 1,
-              "235": 1,
-              "275": 1,
-              "288": 1
-            },
-            "autoAttack": {
-              "343": 1,
-              "793": 1,
-              "893": 1,
-              "1154": 1,
-              "1453": 1
-            }
-          },
-          "/monsters/crab": {
-            "/abilities/cleave": {
-              "387": 1
-            },
-            "/abilities/crippling_slash": {
-              "497": 1
-            },
-            "autoAttack": {
-              "7": 1,
-              "19": 1,
-              "2013": 1
-            }
-          },
-          "/monsters/dodocamel": {
-            "/abilities/aqua_arrow": {
-              "121": 1,
-              "miss": 3
-            },
-            "/abilities/cleave": {
-              "31": 1,
-              "127": 1,
-              "169": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "102": 1,
-              "157": 1,
-              "278": 1,
-              "294": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "82": 1,
-              "173": 1,
-              "248": 1,
-              "582": 1,
-              "621": 1,
-              "627": 1,
-              "707": 1,
-              "774": 1,
-              "915": 2,
-              "970": 1,
-              "980": 1,
-              "1075": 1,
-              "1095": 2,
-              "miss": 6
-            }
-          },
-          "/monsters/eye": {
-            "/abilities/aqua_arrow": {
-              "141": 1
-            },
-            "/abilities/cleave": {
-              "25": 1,
-              "354": 1,
-              "368": 1
-            },
-            "/abilities/crippling_slash": {
-              "302": 1,
-              "479": 1,
-              "535": 1
-            },
-            "autoAttack": {
-              "133": 1,
-              "164": 1,
-              "606": 1,
-              "1512": 2
-            }
-          },
-          "/monsters/eyes": {
-            "/abilities/cleave": {
-              "126": 1
-            },
-            "/abilities/crippling_slash": {
-              "44": 1
-            }
-          },
-          "/monsters/frog": {
-            "autoAttack": {
-              "700": 1
-            }
-          },
-          "/monsters/gobo_boomy": {
-            "/abilities/aqua_arrow": {
-              "1486": 1
-            },
-            "/abilities/cleave": {
-              "48": 1,
-              "145": 1,
-              "353": 1
-            },
-            "/abilities/crippling_slash": {
-              "377": 1,
-              "498": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "595": 1,
-              "1395": 1
-            }
-          },
-          "/monsters/gobo_shooty": {
-            "/abilities/aqua_arrow": {
-              "1084": 1
-            },
-            "/abilities/cleave": {
-              "73": 1,
-              "215": 1,
-              "218": 1,
+              "299": 1,
               "460": 1
             },
             "/abilities/crippling_slash": {
-              "194": 1,
-              "209": 1,
-              "318": 1,
-              "569": 1
-            },
-            "autoAttack": {
-              "106": 1
-            }
-          },
-          "/monsters/gobo_slashy": {
-            "/abilities/cleave": {
-              "185": 1,
-              "315": 1,
-              "443": 1
-            },
-            "/abilities/crippling_slash": {
-              "268": 1,
-              "317": 1,
-              "384": 1
-            },
-            "autoAttack": {
-              "423": 1,
-              "1007": 1,
-              "1545": 1,
-              "1608": 1,
-              "1968": 1
-            }
-          },
-          "/monsters/gobo_smashy": {
-            "/abilities/cleave": {
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "141": 1,
-              "354": 1
-            },
-            "autoAttack": {
-              "1093": 1,
-              "1176": 1,
-              "1747": 1,
-              "1924": 1,
-              "1963": 1
-            }
-          },
-          "/monsters/gobo_stabby": {
-            "/abilities/cleave": {
-              "31": 1
-            },
-            "/abilities/crippling_slash": {
-              "224": 1
-            },
-            "autoAttack": {
-              "271": 1,
-              "443": 1,
-              "1446": 1
-            }
-          },
-          "/monsters/griffin": {
-            "/abilities/aqua_arrow": {
-              "875": 1
-            },
-            "/abilities/cleave": {
               "19": 1,
-              "266": 1
-            },
-            "/abilities/crippling_slash": {
-              "122": 1,
-              "298": 1
+              "179": 1,
+              "392": 1,
+              "507": 1
             },
             "autoAttack": {
-              "27": 1,
-              "54": 1,
-              "449": 1,
-              "459": 1,
-              "999": 1,
-              "1258": 1,
-              "1507": 1,
-              "1590": 1,
-              "1647": 1,
-              "1803": 4
-            }
-          },
-          "/monsters/jackalope": {
-            "/abilities/aqua_arrow": {
-              "755": 1,
-              "932": 1,
-              "949": 1
-            },
-            "/abilities/cleave": {
-              "93": 1,
-              "290": 1,
-              "423": 1
-            },
-            "/abilities/crippling_slash": {
-              "206": 1,
-              "556": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "463": 1,
-              "477": 1,
-              "646": 1,
-              "733": 1,
-              "778": 1,
-              "835": 1,
-              "888": 1,
-              "1044": 1,
-              "1124": 1,
-              "1605": 2,
-              "1691": 1,
-              "2033": 1,
-              "2071": 1
-            }
-          },
-          "/monsters/jungle_sprite": {
-            "/abilities/aqua_arrow": {
-              "949": 1
-            },
-            "/abilities/cleave": {
-              "219": 1,
-              "406": 1
-            },
-            "/abilities/crippling_slash": {
-              "512": 1
-            },
-            "autoAttack": {
-              "36": 1,
-              "54": 1,
-              "315": 1,
-              "389": 2,
-              "713": 1,
-              "1764": 1,
-              "1800": 1,
-              "2111": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/manticore": {
-            "/abilities/aqua_arrow": {
-              "337": 1,
-              "659": 1,
-              "1024": 1
-            },
-            "/abilities/cleave": {
-              "45": 1,
-              "54": 1,
-              "154": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "24": 1,
-              "102": 1,
-              "141": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "11": 1,
-              "79": 1,
-              "187": 1,
-              "241": 1,
-              "271": 1,
-              "323": 1,
-              "519": 1,
-              "536": 1,
-              "606": 1,
-              "611": 1,
-              "698": 1,
-              "806": 1,
-              "866": 1,
-              "1186": 4,
-              "1419": 5,
-              "miss": 2
-            }
-          },
-          "/monsters/myconid": {
-            "/abilities/aqua_arrow": {
-              "79": 1,
-              "1559": 1
-            },
-            "/abilities/cleave": {
-              "80": 1,
-              "103": 1
-            },
-            "/abilities/crippling_slash": {
-              "183": 1,
-              "509": 1,
-              "609": 1
-            },
-            "autoAttack": {
-              "135": 1,
-              "839": 1,
-              "1146": 1,
-              "1723": 1,
-              "1757": 1,
-              "2102": 1
-            }
-          },
-          "/monsters/nom_nom": {
-            "/abilities/aqua_arrow": {
-              "1005": 1
-            },
-            "/abilities/cleave": {
-              "112": 1,
-              "116": 1
-            },
-            "/abilities/crippling_slash": {
-              "223": 1,
-              "300": 1
-            },
-            "autoAttack": {
-              "470": 2,
-              "796": 1,
-              "1626": 1
-            }
-          },
-          "/monsters/porcupine": {
-            "/abilities/crippling_slash": {
-              "76": 1,
-              "190": 1,
-              "596": 1
-            }
-          },
-          "/monsters/rat": {
-            "/abilities/aqua_arrow": {
-              "813": 1
-            },
-            "/abilities/cleave": {
-              "534": 1
-            }
-          },
-          "/monsters/sea_snail": {
-            "/abilities/cleave": {
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "228": 1,
-              "427": 1
-            },
-            "autoAttack": {
-              "350": 1,
-              "1731": 1
-            }
-          },
-          "/monsters/skunk": {
-            "/abilities/aqua_arrow": {
-              "327": 1
-            },
-            "/abilities/cleave": {
-              "31": 1,
-              "291": 1
-            },
-            "/abilities/crippling_slash": {
-              "333": 1
-            }
-          },
-          "/monsters/slimy": {
-            "/abilities/cleave": {
-              "239": 1,
-              "323": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "115": 1,
-              "157": 1
-            },
-            "autoAttack": {
-              "622": 1,
-              "895": 1,
-              "1780": 1
-            }
-          },
-          "/monsters/snake": {
-            "/abilities/aqua_arrow": {
-              "1569": 1
-            },
-            "autoAttack": {
-              "778": 1
-            }
-          },
-          "/monsters/swampy": {
-            "/abilities/cleave": {
-              "189": 1,
-              "303": 1,
-              "452": 1
-            },
-            "/abilities/crippling_slash": {
-              "100": 1,
-              "468": 1,
-              "477": 1,
-              "491": 1
-            },
-            "autoAttack": {
-              "43": 1,
-              "85": 1,
-              "184": 1,
-              "576": 1
-            }
-          },
-          "/monsters/turtle": {
-            "/abilities/cleave": {
-              "465": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "464": 1,
-              "575": 1
-            },
-            "autoAttack": {
-              "1118": 1,
-              "1514": 1
-            }
-          },
-          "/monsters/veyes": {
-            "/abilities/cleave": {
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "98": 1
-            },
-            "autoAttack": {
-              "543": 1
-            }
-          }
-        },
-        "player3": {
-          "/monsters/alligator": {
-            "/abilities/aqua_arrow": {
-              "524": 1
-            },
-            "/abilities/cleave": {
-              "51": 1,
-              "299": 1,
-              "308": 1
-            },
-            "/abilities/crippling_slash": {
-              "150": 1,
-              "435": 1,
-              "479": 1
-            },
-            "autoAttack": {
-              "318": 1,
-              "420": 1,
-              "524": 1,
-              "1191": 1,
-              "2100": 1
-            }
-          },
-          "/monsters/aquahorse": {
-            "/abilities/aqua_arrow": {
-              "668": 1,
-              "841": 1
-            },
-            "/abilities/cleave": {
-              "158": 1
-            },
-            "/abilities/crippling_slash": {
-              "60": 1,
-              "66": 1,
-              "332": 1,
-              "463": 1
-            },
-            "autoAttack": {
-              "519": 1,
-              "598": 1,
-              "1304": 1,
-              "1703": 1,
+              "614": 1,
+              "781": 1,
+              "870": 1,
+              "1263": 1,
               "2037": 1
             }
           },
           "/monsters/butterjerry": {
             "/abilities/aqua_arrow": {
-              "310": 1,
-              "1443": 1
+              "387": 1
             },
             "/abilities/cleave": {
-              "301": 1,
-              "313": 1,
-              "357": 1,
-              "436": 2,
+              "74": 1,
+              "100": 1,
+              "166": 1,
+              "186": 1,
+              "276": 1,
+              "282": 1,
               "miss": 1
             },
             "/abilities/crippling_slash": {
-              "297": 1,
-              "355": 1,
-              "407": 1,
-              "529": 1,
-              "549": 1
+              "180": 1,
+              "201": 1,
+              "336": 1,
+              "miss": 2
             },
             "autoAttack": {
-              "187": 1,
-              "452": 1,
-              "629": 1,
-              "693": 1,
-              "1017": 1,
-              "1241": 1,
-              "1438": 1,
-              "1708": 1,
-              "1782": 1,
-              "1894": 1
+              "32": 1,
+              "120": 1,
+              "135": 1,
+              "282": 1,
+              "507": 1,
+              "897": 1,
+              "941": 1,
+              "1102": 1,
+              "1176": 1,
+              "1242": 1,
+              "1269": 1,
+              "1272": 1,
+              "1384": 1,
+              "1388": 1,
+              "1396": 1,
+              "1857": 1
             }
           },
           "/monsters/centaur_archer": {
             "/abilities/aqua_arrow": {
-              "977": 1
+              "25": 1,
+              "146": 1,
+              "1261": 1
             },
             "/abilities/cleave": {
-              "165": 1,
-              "216": 1,
-              "348": 1,
-              "miss": 1
+              "94": 1,
+              "171": 1,
+              "390": 1
             },
             "/abilities/crippling_slash": {
-              "447": 2,
-              "545": 1,
+              "44": 1,
+              "332": 1,
               "miss": 1
             },
             "autoAttack": {
-              "1775": 1,
+              "482": 1,
+              "858": 1,
+              "1329": 1,
+              "1916": 1,
+              "1990": 1
+            }
+          },
+          "/monsters/crab": {
+            "/abilities/aqua_arrow": {
+              "229": 1,
+              "750": 1
+            },
+            "/abilities/cleave": {
+              "158": 1,
+              "374": 1,
+              "454": 1
+            },
+            "/abilities/crippling_slash": {
+              "116": 1,
+              "148": 1,
+              "203": 1
+            },
+            "autoAttack": {
+              "59": 1,
+              "318": 1,
+              "1683": 1,
+              "2013": 1,
+              "2093": 1
+            }
+          },
+          "/monsters/dodocamel": {
+            "/abilities/aqua_arrow": {
+              "233": 1,
+              "975": 1,
+              "1286": 1,
               "miss": 1
+            },
+            "/abilities/cleave": {
+              "44": 1,
+              "207": 1,
+              "247": 1,
+              "miss": 2
+            },
+            "/abilities/crippling_slash": {
+              "36": 1,
+              "60": 1,
+              "114": 1,
+              "246": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "13": 1,
+              "30": 1,
+              "52": 1,
+              "87": 1,
+              "96": 1,
+              "124": 1,
+              "211": 1,
+              "224": 1,
+              "229": 1,
+              "347": 1,
+              "423": 1,
+              "479": 1,
+              "489": 1,
+              "640": 1,
+              "705": 1,
+              "770": 1,
+              "832": 1,
+              "843": 1,
+              "844": 1,
+              "915": 1,
+              "1015": 1,
+              "1095": 1,
+              "miss": 7
+            }
+          },
+          "/monsters/eye": {
+            "/abilities/aqua_arrow": {
+              "1353": 1
+            },
+            "/abilities/cleave": {
+              "186": 1,
+              "408": 1
+            },
+            "/abilities/crippling_slash": {
+              "64": 1,
+              "221": 1
+            },
+            "autoAttack": {
+              "317": 1,
+              "1542": 1,
+              "1663": 2,
+              "miss": 1
+            }
+          },
+          "/monsters/eyes": {
+            "autoAttack": {
+              "687": 1,
+              "1018": 1,
+              "1534": 1,
+              "1941": 1
+            }
+          },
+          "/monsters/gobo_boomy": {
+            "/abilities/aqua_arrow": {
+              "209": 1
+            },
+            "/abilities/cleave": {
+              "111": 1,
+              "223": 1
+            },
+            "/abilities/crippling_slash": {
+              "79": 1,
+              "358": 1
+            },
+            "autoAttack": {
+              "392": 1,
+              "726": 1,
+              "1502": 1,
+              "1739": 1,
+              "2013": 1,
+              "2053": 1,
+              "2214": 1
+            }
+          },
+          "/monsters/gobo_shooty": {
+            "/abilities/cleave": {
+              "31": 1,
+              "148": 1
+            },
+            "/abilities/crippling_slash": {
+              "312": 1,
+              "458": 1
+            },
+            "autoAttack": {
+              "1641": 1,
+              "1923": 1
+            }
+          },
+          "/monsters/gobo_slashy": {
+            "/abilities/aqua_arrow": {
+              "1433": 1
+            },
+            "/abilities/cleave": {
+              "44": 1,
+              "81": 1,
+              "386": 1
+            },
+            "/abilities/crippling_slash": {
+              "95": 1,
+              "458": 1,
+              "475": 1
+            },
+            "autoAttack": {
+              "1705": 1,
+              "1769": 1
+            }
+          },
+          "/monsters/gobo_smashy": {
+            "/abilities/cleave": {
+              "355": 1
+            },
+            "/abilities/crippling_slash": {
+              "45": 1
+            },
+            "autoAttack": {
+              "345": 1,
+              "1470": 1
+            }
+          },
+          "/monsters/gobo_stabby": {
+            "/abilities/aqua_arrow": {
+              "1548": 1,
+              "1577": 1
+            },
+            "/abilities/cleave": {
+              "98": 1,
+              "128": 1,
+              "461": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "377": 1,
+              "382": 1,
+              "387": 1
+            },
+            "autoAttack": {
+              "750": 1,
+              "885": 1,
+              "2001": 1
+            }
+          },
+          "/monsters/griffin": {
+            "/abilities/aqua_arrow": {
+              "345": 1
+            },
+            "/abilities/cleave": {
+              "238": 1
+            },
+            "/abilities/crippling_slash": {
+              "188": 1
+            },
+            "autoAttack": {
+              "38": 1,
+              "518": 1,
+              "673": 1,
+              "710": 1,
+              "1285": 1,
+              "1308": 1,
+              "1507": 2,
+              "1803": 4,
+              "miss": 1
+            }
+          },
+          "/monsters/jackalope": {
+            "/abilities/aqua_arrow": {
+              "706": 1
+            },
+            "/abilities/cleave": {
+              "467": 2
+            },
+            "/abilities/crippling_slash": {
+              "258": 1
+            },
+            "autoAttack": {
+              "45": 1,
+              "137": 1,
+              "799": 1,
+              "1920": 1,
+              "1958": 1,
+              "2071": 2
+            }
+          },
+          "/monsters/jungle_sprite": {
+            "/abilities/aqua_arrow": {
+              "949": 1,
+              "1140": 1,
+              "1593": 1
+            },
+            "/abilities/cleave": {
+              "457": 1
+            },
+            "/abilities/crippling_slash": {
+              "207": 1,
+              "506": 1
+            },
+            "autoAttack": {
+              "70": 1,
+              "426": 1,
+              "1386": 1,
+              "1578": 1,
+              "1870": 1
+            }
+          },
+          "/monsters/manticore": {
+            "/abilities/aqua_arrow": {
+              "766": 1,
+              "1083": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "127": 1,
+              "142": 1,
+              "183": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "100": 1,
+              "127": 1,
+              "187": 1,
+              "242": 1
+            },
+            "autoAttack": {
+              "146": 1,
+              "224": 1,
+              "263": 1,
+              "311": 1,
+              "360": 1,
+              "391": 1,
+              "532": 1,
+              "643": 1,
+              "666": 1,
+              "737": 1,
+              "829": 1,
+              "854": 1,
+              "1015": 1,
+              "1060": 1,
+              "1140": 1,
+              "1186": 8,
+              "1203": 1,
+              "1207": 1,
+              "1419": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/myconid": {
+            "/abilities/aqua_arrow": {
+              "1066": 1,
+              "1528": 1
+            },
+            "/abilities/cleave": {
+              "73": 1
+            },
+            "/abilities/crippling_slash": {
+              "554": 1,
+              "576": 1
+            },
+            "autoAttack": {
+              "451": 1,
+              "480": 1,
+              "1365": 1,
+              "1721": 1,
+              "2102": 1,
+              "2143": 1,
+              "2184": 1
+            }
+          },
+          "/monsters/nom_nom": {
+            "/abilities/cleave": {
+              "311": 1
+            },
+            "/abilities/crippling_slash": {
+              "397": 1
+            },
+            "autoAttack": {
+              "104": 1,
+              "158": 1,
+              "386": 1,
+              "1697": 1,
+              "1730": 1,
+              "2030": 1,
+              "2070": 1
+            }
+          },
+          "/monsters/porcupine": {
+            "/abilities/cleave": {
+              "410": 1
+            },
+            "autoAttack": {
+              "627": 1,
+              "1293": 1
+            }
+          },
+          "/monsters/rat": {
+            "autoAttack": {
+              "662": 1
+            }
+          },
+          "/monsters/sea_snail": {
+            "/abilities/crippling_slash": {
+              "131": 1
+            },
+            "autoAttack": {
+              "97": 1,
+              "962": 1,
+              "2144": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/slimy": {
+            "/abilities/cleave": {
+              "457": 1
+            },
+            "autoAttack": {
+              "37": 1,
+              "1460": 1,
+              "2163": 1
+            }
+          },
+          "/monsters/snake": {
+            "autoAttack": {
+              "834": 1
+            }
+          },
+          "/monsters/swampy": {
+            "/abilities/cleave": {
+              "108": 1,
+              "185": 1,
+              "321": 1,
+              "359": 1,
+              "396": 1
+            },
+            "/abilities/crippling_slash": {
+              "99": 1,
+              "191": 1,
+              "219": 1,
+              "373": 1,
+              "491": 1
+            },
+            "autoAttack": {
+              "268": 1,
+              "334": 1,
+              "1134": 1,
+              "1222": 1,
+              "1566": 1
+            }
+          },
+          "/monsters/turtle": {
+            "/abilities/cleave": {
+              "439": 1
+            },
+            "/abilities/crippling_slash": {
+              "miss": 1
+            },
+            "autoAttack": {
+              "64": 1,
+              "303": 1,
+              "776": 1,
+              "1351": 1,
+              "1628": 1,
+              "1984": 1,
+              "2023": 2
+            }
+          }
+        },
+        "player2": {
+          "/monsters/alligator": {
+            "/abilities/cleave": {
+              "47": 1,
+              "423": 1
+            },
+            "/abilities/crippling_slash": {
+              "262": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "969": 1,
+              "1051": 1
+            }
+          },
+          "/monsters/aquahorse": {
+            "/abilities/cleave": {
+              "34": 1,
+              "48": 1,
+              "127": 1,
+              "423": 2
+            },
+            "/abilities/crippling_slash": {
+              "133": 1,
+              "304": 1,
+              "408": 1,
+              "504": 1,
+              "547": 1
+            },
+            "autoAttack": {
+              "122": 1,
+              "152": 1,
+              "585": 1,
+              "1737": 1,
+              "1975": 1,
+              "2118": 1,
+              "2159": 1
+            }
+          },
+          "/monsters/butterjerry": {
+            "/abilities/aqua_arrow": {
+              "1304": 1,
+              "1415": 1
+            },
+            "/abilities/cleave": {
+              "84": 1,
+              "132": 1,
+              "308": 1,
+              "350": 1,
+              "372": 1,
+              "428": 1
+            },
+            "/abilities/crippling_slash": {
+              "33": 1,
+              "75": 1,
+              "180": 1,
+              "349": 1,
+              "miss": 2
+            },
+            "autoAttack": {
+              "280": 1,
+              "323": 1,
+              "330": 1,
+              "407": 1,
+              "509": 1,
+              "602": 1,
+              "698": 1,
+              "910": 1,
+              "1055": 1,
+              "1109": 1,
+              "1584": 2,
+              "1708": 1,
+              "1761": 1,
+              "1857": 1,
+              "1894": 1,
+              "1969": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/centaur_archer": {
+            "/abilities/aqua_arrow": {
+              "328": 1,
+              "1286": 1
+            },
+            "/abilities/cleave": {
+              "61": 1,
+              "307": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "414": 1,
+              "505": 1
+            },
+            "autoAttack": {
+              "47": 1,
+              "176": 1,
+              "734": 1,
+              "1126": 1,
+              "1694": 1,
+              "2027": 1
             }
           },
           "/monsters/crab": {
             "/abilities/cleave": {
-              "191": 1
+              "214": 1,
+              "277": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "124": 1,
+              "141": 1,
+              "miss": 3
+            },
+            "autoAttack": {
+              "477": 1,
+              "943": 1,
+              "1048": 1,
+              "1161": 1,
+              "1384": 1,
+              "1716": 1,
+              "1784": 1,
+              "2093": 1
+            }
+          },
+          "/monsters/dodocamel": {
+            "/abilities/aqua_arrow": {
+              "222": 1,
+              "1287": 1
+            },
+            "/abilities/cleave": {
+              "8": 1,
+              "33": 1,
+              "51": 1,
+              "207": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "61": 1,
+              "127": 1,
+              "134": 1,
+              "miss": 2
+            },
+            "autoAttack": {
+              "19": 1,
+              "85": 1,
+              "92": 1,
+              "153": 1,
+              "216": 1,
+              "224": 1,
+              "228": 1,
+              "249": 2,
+              "267": 2,
+              "324": 1,
+              "362": 1,
+              "584": 1,
+              "594": 1,
+              "755": 1,
+              "784": 1,
+              "789": 1,
+              "802": 1,
+              "915": 2,
+              "929": 1,
+              "1035": 1,
+              "1095": 2,
+              "miss": 5
+            }
+          },
+          "/monsters/eye": {
+            "/abilities/aqua_arrow": {
+              "1381": 2
+            },
+            "/abilities/cleave": {
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "18": 1,
+              "347": 1,
+              "381": 1
+            },
+            "autoAttack": {
+              "179": 1,
+              "672": 1,
+              "699": 1,
+              "1330": 1,
+              "1572": 1
+            }
+          },
+          "/monsters/eyes": {
+            "/abilities/cleave": {
+              "108": 1
+            },
+            "/abilities/crippling_slash": {
+              "199": 1,
+              "396": 1
+            },
+            "autoAttack": {
+              "1094": 1,
+              "1800": 1
+            }
+          },
+          "/monsters/gobo_boomy": {
+            "/abilities/cleave": {
+              "454": 1
+            },
+            "/abilities/crippling_slash": {
+              "122": 1,
+              "214": 1,
+              "254": 1,
+              "353": 1
+            },
+            "autoAttack": {
+              "93": 1,
+              "111": 1,
+              "534": 1,
+              "607": 1,
+              "1065": 1,
+              "1422": 1,
+              "2020": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/gobo_shooty": {
+            "/abilities/aqua_arrow": {
+              "700": 1
+            },
+            "/abilities/cleave": {
+              "146": 1,
+              "399": 1
+            },
+            "/abilities/crippling_slash": {
+              "527": 1
+            },
+            "autoAttack": {
+              "410": 1,
+              "728": 1,
+              "1673": 1,
+              "2039": 1
+            }
+          },
+          "/monsters/gobo_slashy": {
+            "/abilities/aqua_arrow": {
+              "1462": 1
+            },
+            "/abilities/cleave": {
+              "313": 1,
+              "329": 1,
+              "331": 1
+            },
+            "autoAttack": {
+              "163": 1,
+              "322": 1,
+              "1571": 1
+            }
+          },
+          "/monsters/gobo_smashy": {
+            "/abilities/cleave": {
+              "145": 1
+            },
+            "/abilities/crippling_slash": {
+              "365": 1
+            },
+            "autoAttack": {
+              "1095": 1,
+              "1124": 1,
+              "1816": 1
+            }
+          },
+          "/monsters/gobo_stabby": {
+            "/abilities/aqua_arrow": {
+              "281": 1,
+              "569": 1
+            },
+            "/abilities/cleave": {
+              "67": 1,
+              "314": 1,
+              "393": 1,
+              "434": 2,
+              "443": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "28": 1,
+              "64": 1,
+              "416": 1,
+              "519": 1,
+              "701": 1,
+              "2001": 1,
+              "2039": 2
+            }
+          },
+          "/monsters/griffin": {
+            "/abilities/aqua_arrow": {
+              "875": 1
+            },
+            "/abilities/cleave": {
+              "161": 1
+            },
+            "/abilities/crippling_slash": {
+              "116": 1,
+              "257": 1
+            },
+            "autoAttack": {
+              "172": 1,
+              "311": 1,
+              "652": 1,
+              "801": 1,
+              "1167": 1,
+              "1507": 3,
+              "1704": 1,
+              "1803": 3,
+              "miss": 1
+            }
+          },
+          "/monsters/jackalope": {
+            "/abilities/aqua_arrow": {
+              "296": 1,
+              "863": 2
+            },
+            "/abilities/cleave": {
+              "miss": 1
             },
             "/abilities/crippling_slash": {
               "miss": 1
             },
             "autoAttack": {
-              "1571": 1,
+              "1320": 1,
+              "1545": 1,
+              "2033": 2,
+              "2071": 1
+            }
+          },
+          "/monsters/jungle_sprite": {
+            "/abilities/aqua_arrow": {
+              "1625": 1
+            },
+            "/abilities/cleave": {
+              "108": 1,
+              "313": 1
+            },
+            "/abilities/crippling_slash": {
+              "28": 1,
+              "149": 1,
+              "225": 1,
+              "302": 1,
+              "341": 1,
+              "356": 1,
+              "567": 1
+            },
+            "autoAttack": {
+              "1800": 1,
+              "2195": 1
+            }
+          },
+          "/monsters/manticore": {
+            "/abilities/aqua_arrow": {
+              "823": 1,
+              "957": 1,
+              "miss": 2
+            },
+            "/abilities/cleave": {
+              "98": 1,
+              "115": 1,
+              "237": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "43": 1,
+              "57": 1,
+              "381": 1
+            },
+            "autoAttack": {
+              "14": 1,
+              "15": 1,
+              "126": 1,
+              "169": 1,
+              "198": 1,
+              "264": 1,
+              "288": 1,
+              "461": 1,
+              "614": 1,
+              "724": 1,
+              "746": 1,
+              "890": 1,
+              "961": 1,
+              "1051": 1,
+              "1186": 4,
+              "1419": 3,
+              "miss": 6
+            }
+          },
+          "/monsters/myconid": {
+            "/abilities/aqua_arrow": {
+              "79": 1,
+              "1619": 1
+            },
+            "/abilities/cleave": {
+              "226": 1,
+              "411": 1
+            },
+            "/abilities/crippling_slash": {
+              "172": 1,
+              "190": 1,
+              "212": 1,
+              "329": 1,
+              "554": 1
+            },
+            "autoAttack": {
+              "250": 1,
+              "833": 1,
+              "1422": 1,
+              "2225": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/nom_nom": {
+            "/abilities/aqua_arrow": {
+              "668": 1
+            },
+            "/abilities/cleave": {
+              "43": 1
+            },
+            "/abilities/crippling_slash": {
+              "112": 1,
+              "224": 1,
+              "359": 1,
+              "535": 1,
+              "545": 1
+            },
+            "autoAttack": {
+              "344": 1,
+              "801": 1,
+              "941": 1,
+              "1293": 1,
+              "1730": 1,
+              "1830": 1
+            }
+          },
+          "/monsters/porcupine": {
+            "/abilities/aqua_arrow": {
+              "1701": 1
+            },
+            "/abilities/cleave": {
+              "miss": 1
+            }
+          },
+          "/monsters/rat": {
+            "/abilities/aqua_arrow": {
+              "1616": 1
+            },
+            "/abilities/crippling_slash": {
+              "239": 1
+            }
+          },
+          "/monsters/sea_snail": {
+            "/abilities/crippling_slash": {
+              "31": 1,
+              "315": 1,
+              "556": 1
+            },
+            "autoAttack": {
+              "86": 1,
+              "1393": 1,
+              "2112": 1
+            }
+          },
+          "/monsters/slimy": {
+            "/abilities/cleave": {
+              "236": 1
+            },
+            "autoAttack": {
+              "724": 1
+            }
+          },
+          "/monsters/snake": {
+            "autoAttack": {
+              "51": 1
+            }
+          },
+          "/monsters/swampy": {
+            "/abilities/cleave": {
+              "24": 1,
+              "229": 1,
+              "277": 1,
+              "343": 1,
+              "372": 1,
+              "409": 1
+            },
+            "/abilities/crippling_slash": {
+              "131": 1,
+              "151": 1,
+              "514": 1
+            },
+            "autoAttack": {
+              "364": 1,
+              "611": 1,
+              "1756": 1
+            }
+          },
+          "/monsters/turtle": {
+            "/abilities/aqua_arrow": {
+              "792": 1,
+              "1361": 1
+            },
+            "/abilities/cleave": {
+              "187": 1,
+              "360": 1
+            },
+            "/abilities/crippling_slash": {
+              "100": 1,
+              "137": 1,
+              "265": 1,
+              "533": 1
+            },
+            "autoAttack": {
+              "52": 1,
+              "56": 1,
+              "1251": 1,
+              "1984": 1,
+              "2140": 1
+            }
+          }
+        },
+        "player3": {
+          "/monsters/alligator": {
+            "/abilities/cleave": {
+              "miss": 2
+            },
+            "/abilities/crippling_slash": {
+              "503": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "969": 1,
+              "1021": 1,
+              "1267": 1,
+              "1418": 1,
+              "2131": 1
+            }
+          },
+          "/monsters/aquahorse": {
+            "/abilities/cleave": {
+              "87": 1,
+              "120": 1,
+              "351": 1,
+              "392": 1,
+              "404": 1,
+              "469": 1
+            },
+            "/abilities/crippling_slash": {
+              "28": 1,
+              "486": 1,
+              "494": 1,
+              "591": 1
+            },
+            "autoAttack": {
+              "156": 1,
+              "451": 1,
+              "468": 1,
+              "miss": 2
+            }
+          },
+          "/monsters/butterjerry": {
+            "/abilities/aqua_arrow": {
+              "567": 1,
+              "1233": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "24": 1,
+              "25": 1,
+              "79": 1,
+              "107": 1,
+              "143": 1,
+              "236": 1,
+              "324": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "77": 1,
+              "161": 1,
+              "169": 1,
+              "294": 1,
+              "509": 1,
+              "miss": 2
+            },
+            "autoAttack": {
+              "104": 1,
+              "258": 1,
+              "563": 1,
+              "955": 1,
+              "1173": 1,
+              "1513": 1,
+              "1615": 1,
+              "1749": 1,
+              "2006": 2,
+              "2043": 1,
+              "miss": 2
+            }
+          },
+          "/monsters/centaur_archer": {
+            "/abilities/aqua_arrow": {
+              "942": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "291": 1,
+              "miss": 2
+            },
+            "/abilities/crippling_slash": {
+              "91": 1,
+              "545": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "275": 1,
+              "526": 1,
+              "753": 1,
+              "919": 1,
+              "1110": 1,
+              "1113": 1,
+              "1260": 1
+            }
+          },
+          "/monsters/crab": {
+            "/abilities/aqua_arrow": {
+              "1174": 1,
+              "1541": 1
+            },
+            "/abilities/cleave": {
+              "121": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "370": 1,
+              "584": 1
+            },
+            "autoAttack": {
+              "1": 1,
+              "3": 1,
+              "447": 1,
+              "729": 1
+            }
+          },
+          "/monsters/dodocamel": {
+            "/abilities/aqua_arrow": {
+              "32": 1,
+              "233": 1,
+              "302": 1,
+              "1287": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "34": 1,
+              "98": 1,
+              "116": 1,
+              "170": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "13": 1,
+              "17": 1,
+              "92": 1,
+              "190": 1,
+              "289": 1
+            },
+            "autoAttack": {
+              "1": 1,
+              "5": 1,
+              "34": 1,
+              "108": 1,
+              "126": 1,
+              "158": 1,
+              "224": 1,
+              "249": 1,
+              "323": 1,
+              "393": 1,
+              "401": 1,
+              "434": 1,
+              "475": 1,
+              "483": 1,
+              "557": 1,
+              "654": 1,
+              "915": 1,
+              "952": 1,
+              "1055": 1,
+              "1095": 4,
+              "miss": 6
+            }
+          },
+          "/monsters/eye": {
+            "/abilities/aqua_arrow": {
+              "423": 1
+            },
+            "/abilities/cleave": {
+              "424": 1
+            },
+            "/abilities/crippling_slash": {
+              "515": 1
+            },
+            "autoAttack": {
+              "172": 1,
+              "250": 1,
+              "739": 1,
+              "1365": 1,
+              "1602": 1,
+              "1663": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/eyes": {
+            "/abilities/cleave": {
+              "215": 1
+            },
+            "/abilities/crippling_slash": {
+              "390": 1
+            },
+            "autoAttack": {
+              "1593": 1,
+              "1835": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/gobo_boomy": {
+            "/abilities/aqua_arrow": {
+              "289": 1
+            },
+            "/abilities/cleave": {
+              "328": 1
+            },
+            "/abilities/crippling_slash": {
+              "361": 1
+            },
+            "autoAttack": {
+              "192": 1,
+              "200": 1,
+              "204": 1,
+              "729": 1,
+              "739": 1,
+              "1596": 1,
+              "2013": 1,
+              "2134": 1
+            }
+          },
+          "/monsters/gobo_shooty": {
+            "/abilities/aqua_arrow": {
+              "690": 1
+            },
+            "/abilities/cleave": {
+              "165": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "55": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "304": 1,
+              "640": 1,
+              "703": 1,
+              "956": 1,
+              "1036": 1,
+              "2001": 1
+            }
+          },
+          "/monsters/gobo_slashy": {
+            "/abilities/aqua_arrow": {
+              "1090": 1
+            },
+            "/abilities/cleave": {
+              "80": 1,
+              "165": 1,
+              "370": 1
+            },
+            "/abilities/crippling_slash": {
+              "19": 1,
+              "80": 1,
+              "113": 1
+            },
+            "autoAttack": {
+              "990": 1,
+              "1932": 1
+            }
+          },
+          "/monsters/gobo_smashy": {
+            "/abilities/cleave": {
+              "347": 1
+            },
+            "/abilities/crippling_slash": {
+              "569": 1
+            },
+            "autoAttack": {
+              "2039": 1
+            }
+          },
+          "/monsters/gobo_stabby": {
+            "/abilities/cleave": {
+              "88": 1,
+              "95": 1,
+              "169": 1,
+              "234": 1,
+              "238": 1,
+              "382": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "87": 1,
+              "105": 1,
+              "116": 1,
+              "195": 1,
+              "202": 1,
+              "414": 1,
+              "449": 1
+            },
+            "autoAttack": {
+              "828": 1,
+              "1555": 1,
+              "1769": 1,
+              "1860": 1,
+              "1963": 1,
+              "2001": 1
+            }
+          },
+          "/monsters/griffin": {
+            "/abilities/aqua_arrow": {
+              "875": 1
+            },
+            "/abilities/cleave": {
+              "77": 1
+            },
+            "/abilities/crippling_slash": {
+              "405": 1
+            },
+            "autoAttack": {
+              "150": 1,
+              "264": 1,
+              "401": 1,
+              "796": 1,
+              "999": 1,
+              "1301": 1,
+              "1507": 3,
+              "1640": 1,
+              "1803": 4
+            }
+          },
+          "/monsters/jackalope": {
+            "/abilities/aqua_arrow": {
+              "789": 1
+            },
+            "/abilities/cleave": {
+              "32": 1,
+              "302": 1
+            },
+            "/abilities/crippling_slash": {
+              "275": 1
+            },
+            "autoAttack": {
+              "80": 1,
+              "342": 1,
+              "1348": 1,
+              "1958": 1,
+              "1995": 2,
+              "2071": 1
+            }
+          },
+          "/monsters/jungle_sprite": {
+            "/abilities/aqua_arrow": {
+              "117": 1,
+              "343": 1,
+              "1164": 1
+            },
+            "/abilities/cleave": {
+              "124": 1,
+              "201": 1
+            },
+            "/abilities/crippling_slash": {
+              "162": 1
+            },
+            "autoAttack": {
+              "1623": 1,
+              "2237": 1
+            }
+          },
+          "/monsters/manticore": {
+            "/abilities/aqua_arrow": {
+              "1083": 2,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "157": 1,
+              "251": 1,
+              "291": 1,
+              "320": 1
+            },
+            "/abilities/crippling_slash": {
+              "155": 1,
+              "158": 1,
+              "354": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "51": 1,
+              "52": 1,
+              "157": 1,
+              "347": 1,
+              "360": 1,
+              "571": 1,
+              "1066": 1,
+              "1186": 3,
+              "1418": 1,
+              "1419": 6,
+              "miss": 9
+            }
+          },
+          "/monsters/myconid": {
+            "/abilities/aqua_arrow": {
+              "926": 1
+            },
+            "/abilities/cleave": {
+              "398": 1
+            },
+            "/abilities/crippling_slash": {
+              "609": 1
+            },
+            "autoAttack": {
+              "112": 1,
+              "301": 1,
+              "511": 1,
+              "1189": 1,
+              "1723": 1,
+              "1860": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/nom_nom": {
+            "/abilities/aqua_arrow": {
+              "1266": 1
+            },
+            "/abilities/cleave": {
+              "329": 1
+            },
+            "/abilities/crippling_slash": {
+              "24": 1
+            },
+            "autoAttack": {
+              "45": 1,
+              "524": 1,
+              "1433": 1,
+              "1698": 1,
+              "2146": 1
+            }
+          },
+          "/monsters/porcupine": {
+            "/abilities/cleave": {
+              "105": 1,
+              "500": 1
+            },
+            "/abilities/crippling_slash": {
+              "607": 1
+            }
+          },
+          "/monsters/sea_snail": {
+            "autoAttack": {
+              "1193": 1,
+              "1479": 1,
+              "1835": 1
+            }
+          },
+          "/monsters/skunk": {
+            "autoAttack": {
+              "2174": 1
+            }
+          },
+          "/monsters/slimy": {
+            "/abilities/cleave": {
+              "235": 1
+            },
+            "/abilities/crippling_slash": {
+              "293": 1
+            },
+            "autoAttack": {
+              "436": 1,
+              "457": 1
+            }
+          },
+          "/monsters/snake": {
+            "autoAttack": {
+              "192": 1
+            }
+          },
+          "/monsters/swampy": {
+            "/abilities/cleave": {
+              "20": 1,
+              "23": 1,
+              "231": 1,
+              "341": 1,
+              "424": 1,
+              "493": 1
+            },
+            "/abilities/crippling_slash": {
+              "309": 1,
+              "388": 1,
+              "455": 1,
+              "500": 1,
+              "514": 1
+            },
+            "autoAttack": {
+              "104": 1,
+              "423": 1,
+              "669": 1
+            }
+          },
+          "/monsters/turtle": {
+            "/abilities/cleave": {
+              "99": 1
+            },
+            "/abilities/crippling_slash": {
+              "565": 1
+            },
+            "autoAttack": {
+              "200": 1,
+              "202": 1,
+              "314": 1,
+              "360": 1,
+              "599": 1,
+              "1421": 1,
+              "1659": 1,
+              "1984": 1,
+              "2023": 1,
+              "2139": 1
+            }
+          }
+        },
+        "player4": {
+          "/monsters/alligator": {
+            "/abilities/cleave": {
+              "55": 1,
+              "95": 1
+            },
+            "/abilities/crippling_slash": {
+              "178": 1,
+              "239": 1
+            }
+          },
+          "/monsters/aquahorse": {
+            "/abilities/cleave": {
+              "128": 1,
+              "247": 1,
+              "338": 1,
+              "400": 1,
+              "469": 1
+            },
+            "/abilities/crippling_slash": {
+              "83": 1,
+              "189": 1,
+              "292": 1,
+              "591": 1
+            },
+            "autoAttack": {
+              "35": 1,
+              "192": 1,
+              "935": 1,
+              "1363": 1,
+              "1379": 1
+            }
+          },
+          "/monsters/butterjerry": {
+            "/abilities/aqua_arrow": {
+              "934": 1,
+              "1375": 1
+            },
+            "/abilities/cleave": {
+              "123": 1,
+              "329": 1,
+              "419": 1,
+              "444": 1,
+              "miss": 3
+            },
+            "/abilities/crippling_slash": {
+              "152": 1,
+              "217": 1,
+              "400": 1,
+              "459": 1,
+              "470": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "30": 1,
+              "118": 1,
+              "141": 1,
+              "270": 1,
+              "352": 1,
+              "784": 1,
+              "1060": 1,
+              "1242": 1,
+              "1270": 1,
+              "1646": 1,
+              "1708": 1,
+              "1932": 2,
+              "2006": 1
+            }
+          },
+          "/monsters/centaur_archer": {
+            "/abilities/aqua_arrow": {
+              "879": 1,
+              "1311": 1,
+              "1337": 1
+            },
+            "/abilities/cleave": {
+              "50": 1,
+              "130": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "275": 1,
+              "340": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "422": 1,
+              "1052": 1,
+              "1664": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/crab": {
+            "/abilities/aqua_arrow": {
+              "86": 1,
+              "1213": 1
+            },
+            "/abilities/cleave": {
+              "398": 1,
+              "403": 1,
+              "472": 1
+            },
+            "/abilities/crippling_slash": {
+              "154": 1,
+              "336": 1,
+              "485": 1
+            },
+            "autoAttack": {
+              "146": 1,
+              "383": 1,
+              "1143": 1,
+              "1520": 1
+            }
+          },
+          "/monsters/dodocamel": {
+            "/abilities/aqua_arrow": {
+              "233": 2,
+              "771": 1,
+              "892": 1,
+              "1287": 1
+            },
+            "/abilities/cleave": {
+              "159": 1,
+              "184": 1,
+              "186": 1,
+              "207": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "9": 1,
+              "190": 1,
+              "202": 1,
+              "miss": 2
+            },
+            "autoAttack": {
+              "9": 1,
+              "39": 1,
+              "119": 1,
+              "130": 1,
+              "161": 1,
+              "241": 1,
+              "249": 1,
+              "267": 1,
+              "540": 1,
+              "705": 3,
+              "709": 1,
+              "844": 1,
+              "882": 1,
+              "915": 2,
+              "1074": 1,
+              "1075": 1,
+              "1095": 1,
+              "miss": 10
+            }
+          },
+          "/monsters/eye": {
+            "/abilities/aqua_arrow": {
+              "964": 1
+            },
+            "/abilities/cleave": {
+              "171": 1,
+              "281": 1
+            },
+            "/abilities/crippling_slash": {
+              "133": 1,
+              "465": 1
+            },
+            "autoAttack": {
+              "459": 1,
+              "912": 1,
+              "1245": 1,
+              "1632": 1,
+              "1808": 1,
+              "1880": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/eyes": {
+            "autoAttack": {
+              "66": 1,
+              "508": 1,
+              "544": 1,
+              "666": 1,
+              "1764": 1
+            }
+          },
+          "/monsters/gobo_boomy": {
+            "/abilities/aqua_arrow": {
+              "68": 1
+            },
+            "/abilities/cleave": {
+              "141": 1,
+              "355": 1
+            },
+            "/abilities/crippling_slash": {
+              "66": 1,
+              "297": 1
+            },
+            "autoAttack": {
+              "176": 1,
+              "344": 1,
+              "468": 1,
+              "744": 1,
+              "761": 1,
+              "1784": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/gobo_shooty": {
+            "/abilities/cleave": {
+              "359": 1,
+              "378": 1
+            },
+            "/abilities/crippling_slash": {
+              "174": 1,
+              "355": 1
+            },
+            "autoAttack": {
+              "232": 1,
+              "495": 1,
+              "1673": 1,
+              "1963": 1
+            }
+          },
+          "/monsters/gobo_slashy": {
+            "/abilities/aqua_arrow": {
+              "1491": 1
+            },
+            "/abilities/cleave": {
+              "113": 1,
+              "miss": 2
+            },
+            "/abilities/crippling_slash": {
+              "254": 1,
+              "469": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "1024": 1,
+              "1293": 1
+            }
+          },
+          "/monsters/gobo_smashy": {
+            "/abilities/cleave": {
+              "109": 1
+            },
+            "/abilities/crippling_slash": {
+              "148": 1
+            },
+            "autoAttack": {
+              "478": 1,
+              "579": 1,
+              "1066": 1
+            }
+          },
+          "/monsters/gobo_stabby": {
+            "/abilities/aqua_arrow": {
+              "368": 1,
+              "1577": 1
+            },
+            "/abilities/cleave": {
+              "91": 1,
+              "140": 1,
+              "173": 1,
+              "370": 1
+            },
+            "/abilities/crippling_slash": {
+              "203": 1,
+              "222": 1,
+              "364": 1
+            },
+            "autoAttack": {
+              "166": 1,
+              "683": 1,
+              "875": 1,
+              "1476": 1,
+              "1641": 1
+            }
+          },
+          "/monsters/griffin": {
+            "/abilities/aqua_arrow": {
+              "584": 1
+            },
+            "/abilities/cleave": {
+              "230": 1
+            },
+            "/abilities/crippling_slash": {
+              "miss": 1
+            },
+            "autoAttack": {
+              "121": 1,
+              "184": 1,
+              "598": 1,
+              "644": 1,
+              "877": 1,
+              "999": 1,
+              "1071": 1,
+              "1292": 2,
+              "1507": 1,
+              "1545": 1,
+              "1738": 1,
+              "1770": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/jackalope": {
+            "/abilities/aqua_arrow": {
+              "915": 1
+            },
+            "/abilities/cleave": {
+              "244": 1,
+              "322": 1
+            },
+            "/abilities/crippling_slash": {
+              "556": 1
+            },
+            "autoAttack": {
+              "327": 1,
+              "497": 1,
+              "650": 1,
+              "1995": 1,
+              "2032": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/jungle_sprite": {
+            "/abilities/aqua_arrow": {
+              "128": 1,
+              "1515": 1
+            },
+            "/abilities/cleave": {
+              "24": 1,
+              "307": 1
+            },
+            "/abilities/crippling_slash": {
+              "213": 1,
+              "414": 1
+            },
+            "autoAttack": {
+              "64": 1,
+              "734": 1,
+              "849": 1,
+              "1053": 1,
+              "2237": 1
+            }
+          },
+          "/monsters/manticore": {
+            "/abilities/aqua_arrow": {
+              "959": 1,
+              "1004": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "49": 1,
+              "175": 1,
+              "320": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "86": 1,
+              "121": 1,
+              "381": 2
+            },
+            "autoAttack": {
+              "46": 1,
+              "120": 1,
+              "135": 1,
+              "429": 1,
+              "650": 1,
+              "675": 1,
+              "697": 1,
+              "748": 1,
+              "815": 1,
+              "853": 1,
+              "879": 1,
+              "956": 1,
+              "1186": 8,
+              "1419": 4,
+              "miss": 3
+            }
+          },
+          "/monsters/myconid": {
+            "/abilities/aqua_arrow": {
+              "1350": 1,
+              "1451": 1
+            },
+            "/abilities/cleave": {
+              "185": 1,
+              "194": 1
+            },
+            "/abilities/crippling_slash": {
+              "177": 1,
+              "294": 1
+            },
+            "autoAttack": {
+              "72": 1,
+              "121": 1,
+              "337": 1,
+              "696": 1,
+              "856": 1,
+              "1095": 1,
+              "1643": 1,
+              "1742": 1
+            }
+          },
+          "/monsters/nom_nom": {
+            "/abilities/cleave": {
+              "249": 1
+            },
+            "/abilities/crippling_slash": {
+              "353": 1
+            },
+            "autoAttack": {
+              "108": 1,
+              "951": 1,
+              "1400": 1,
+              "1763": 1,
+              "2109": 1
+            }
+          },
+          "/monsters/porcupine": {
+            "/abilities/cleave": {
+              "254": 1
+            },
+            "autoAttack": {
+              "1933": 1
+            }
+          },
+          "/monsters/rat": {
+            "autoAttack": {
+              "1509": 1
+            }
+          },
+          "/monsters/sea_snail": {
+            "/abilities/cleave": {
+              "477": 1
+            },
+            "/abilities/crippling_slash": {
+              "111": 1
+            },
+            "autoAttack": {
+              "219": 1,
+              "445": 1,
+              "613": 1,
+              "1041": 1
+            }
+          },
+          "/monsters/skunk": {
+            "autoAttack": {
+              "1572": 1
+            }
+          },
+          "/monsters/slimy": {
+            "autoAttack": {
+              "421": 1,
+              "1434": 1,
+              "2163": 1
+            }
+          },
+          "/monsters/swampy": {
+            "/abilities/cleave": {
+              "24": 1,
+              "161": 1,
+              "189": 1,
+              "412": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "33": 1,
+              "157": 1,
+              "322": 1,
+              "515": 1,
+              "520": 1
+            },
+            "autoAttack": {
+              "404": 1,
+              "801": 1,
+              "1756": 1,
+              "2100": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/turtle": {
+            "/abilities/cleave": {
+              "215": 1
+            },
+            "/abilities/crippling_slash": {
+              "168": 1
+            },
+            "autoAttack": {
+              "114": 1,
+              "157": 1,
+              "401": 1,
+              "918": 1,
+              "1046": 1
+            }
+          }
+        },
+        "player5": {
+          "/monsters/alligator": {
+            "/abilities/cleave": {
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "434": 1
+            },
+            "autoAttack": {
+              "30": 1,
+              "1817": 1,
+              "2131": 1
+            }
+          },
+          "/monsters/aquahorse": {
+            "/abilities/cleave": {
+              "129": 1,
+              "236": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "22": 1,
+              "325": 1,
+              "364": 1,
+              "468": 1,
+              "558": 1
+            },
+            "autoAttack": {
+              "5": 1,
+              "184": 1,
+              "681": 1,
+              "1112": 1,
+              "1429": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/butterjerry": {
+            "/abilities/aqua_arrow": {
+              "927": 1,
+              "1388": 2,
+              "1415": 1
+            },
+            "/abilities/cleave": {
+              "203": 1,
+              "269": 1,
+              "350": 1,
+              "360": 1,
+              "380": 1,
+              "419": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "176": 1,
+              "243": 1,
+              "244": 1,
+              "275": 1,
+              "347": 1,
+              "448": 1,
+              "miss": 1
+            },
+            "autoAttack": {
+              "114": 1,
+              "219": 1,
+              "551": 1,
+              "803": 1,
+              "889": 1,
+              "1058": 1,
+              "1301": 1,
+              "1454": 1,
+              "1626": 1,
+              "1677": 1,
+              "1932": 1,
+              "miss": 1
+            }
+          },
+          "/monsters/centaur_archer": {
+            "/abilities/aqua_arrow": {
+              "1126": 1,
+              "miss": 1
+            },
+            "/abilities/cleave": {
+              "238": 1,
+              "416": 1,
+              "417": 1
+            },
+            "/abilities/crippling_slash": {
+              "107": 1,
+              "203": 1
+            },
+            "autoAttack": {
+              "413": 1,
+              "813": 1,
+              "900": 1,
+              "1190": 1,
+              "1458": 1,
+              "1664": 1,
+              "2027": 1
+            }
+          },
+          "/monsters/crab": {
+            "/abilities/cleave": {
+              "226": 1
+            },
+            "/abilities/crippling_slash": {
+              "90": 1,
+              "209": 1,
+              "263": 1,
+              "298": 1,
+              "541": 1
+            },
+            "autoAttack": {
+              "1093": 1,
+              "1445": 1,
+              "1615": 1,
+              "1635": 1,
               "1716": 1
             }
           },
           "/monsters/dodocamel": {
             "/abilities/aqua_arrow": {
-              "153": 1,
-              "940": 1,
-              "1217": 1,
+              "104": 1,
               "miss": 1
             },
             "/abilities/cleave": {
+              "25": 1,
+              "73": 1,
               "103": 1,
-              "204": 1,
-              "miss": 3
-            },
-            "/abilities/crippling_slash": {
-              "166": 1,
-              "177": 1,
-              "294": 2,
+              "169": 1,
               "miss": 1
             },
+            "/abilities/crippling_slash": {
+              "12": 1,
+              "91": 1,
+              "108": 1,
+              "132": 1,
+              "190": 1
+            },
             "autoAttack": {
-              "169": 1,
-              "205": 1,
-              "250": 1,
-              "430": 1,
-              "658": 1,
-              "915": 2,
-              "1094": 2,
-              "1095": 7,
-              "miss": 3
+              "28": 1,
+              "40": 1,
+              "54": 1,
+              "127": 1,
+              "131": 1,
+              "161": 1,
+              "172": 1,
+              "193": 1,
+              "224": 1,
+              "249": 2,
+              "267": 1,
+              "350": 1,
+              "353": 1,
+              "397": 1,
+              "434": 1,
+              "487": 1,
+              "498": 1,
+              "584": 2,
+              "666": 1,
+              "915": 3,
+              "995": 1,
+              "1015": 1,
+              "1095": 2,
+              "miss": 4
             }
           },
           "/monsters/eye": {
             "/abilities/aqua_arrow": {
-              "466": 1
+              "233": 1
             },
             "/abilities/cleave": {
-              "121": 1,
-              "247": 1,
-              "302": 1
+              "165": 1,
+              "202": 1,
+              "miss": 2
             },
             "/abilities/crippling_slash": {
-              "369": 1,
-              "392": 1,
-              "miss": 1
+              "198": 1,
+              "266": 1
             },
             "autoAttack": {
-              "262": 2,
-              "426": 1,
-              "510": 1,
-              "709": 1,
-              "1158": 1,
-              "1374": 1,
-              "1808": 1
+              "382": 1,
+              "465": 1,
+              "579": 1,
+              "771": 1,
+              "1109": 1,
+              "1154": 1,
+              "1512": 1,
+              "1844": 1
             }
           },
           "/monsters/eyes": {
-            "/abilities/aqua_arrow": {
-              "1376": 1
-            },
             "/abilities/cleave": {
-              "286": 1
+              "187": 1,
+              "333": 1
             },
             "/abilities/crippling_slash": {
-              "21": 1
+              "405": 1,
+              "512": 1
             },
             "autoAttack": {
-              "1941": 1
+              "825": 1,
+              "1700": 1,
+              "1800": 1
             }
           },
           "/monsters/gobo_boomy": {
             "/abilities/cleave": {
-              "395": 1,
-              "472": 1
+              "144": 1,
+              "miss": 1
             },
             "/abilities/crippling_slash": {
-              "240": 1,
-              "595": 1,
-              "miss": 1
+              "151": 1,
+              "198": 1
             },
             "autoAttack": {
-              "68": 1,
-              "151": 1,
-              "1004": 1,
-              "1087": 1,
-              "1420": 1,
-              "miss": 1
+              "422": 1,
+              "469": 1,
+              "1505": 1,
+              "1750": 1,
+              "1851": 1,
+              "2053": 1
             }
           },
           "/monsters/gobo_shooty": {
@@ -2857,1369 +3974,314 @@
               "1271": 1
             },
             "/abilities/cleave": {
-              "41": 1,
-              "97": 1,
-              "274": 1,
-              "403": 1
+              "434": 1,
+              "miss": 1
             },
             "/abilities/crippling_slash": {
-              "46": 1,
-              "476": 1,
-              "569": 1,
+              "88": 1,
               "miss": 1
             },
             "autoAttack": {
-              "1511": 1,
-              "1627": 1
+              "332": 1,
+              "715": 1,
+              "1446": 1
             }
           },
           "/monsters/gobo_slashy": {
-            "/abilities/cleave": {
-              "297": 1,
-              "370": 1
-            },
-            "/abilities/crippling_slash": {
-              "309": 1,
-              "315": 1,
-              "388": 1
+            "/abilities/aqua_arrow": {
+              "561": 1
             },
             "autoAttack": {
-              "93": 1,
-              "314": 1,
-              "415": 1,
-              "1025": 1,
-              "1492": 1
+              "91": 1,
+              "494": 1,
+              "586": 1,
+              "848": 1
             }
           },
           "/monsters/gobo_smashy": {
             "/abilities/cleave": {
-              "148": 1
-            },
-            "/abilities/crippling_slash": {
-              "440": 1,
-              "450": 1
-            },
-            "autoAttack": {
-              "58": 1,
-              "665": 1,
-              "834": 1,
-              "884": 1
-            }
-          },
-          "/monsters/gobo_stabby": {
-            "/abilities/cleave": {
               "miss": 1
             },
             "/abilities/crippling_slash": {
-              "512": 1
+              "177": 1
             },
             "autoAttack": {
-              "1608": 1,
-              "1924": 2
+              "1528": 1
+            }
+          },
+          "/monsters/gobo_stabby": {
+            "/abilities/aqua_arrow": {
+              "441": 1
+            },
+            "/abilities/cleave": {
+              "245": 1
+            },
+            "/abilities/crippling_slash": {
+              "51": 1
+            },
+            "autoAttack": {
+              "470": 1,
+              "614": 1,
+              "686": 1,
+              "1516": 1,
+              "1542": 1,
+              "miss": 1
             }
           },
           "/monsters/griffin": {
             "/abilities/aqua_arrow": {
-              "812": 1,
-              "875": 1
-            },
-            "/abilities/cleave": {
-              "101": 1,
-              "136": 1
-            },
-            "/abilities/crippling_slash": {
-              "179": 1,
+              "795": 1,
               "miss": 1
             },
+            "/abilities/cleave": {
+              "377": 1,
+              "miss": 1
+            },
+            "/abilities/crippling_slash": {
+              "485": 1
+            },
             "autoAttack": {
-              "68": 1,
-              "245": 1,
-              "271": 1,
-              "328": 1,
-              "1003": 1,
-              "1507": 4,
-              "1757": 1,
-              "1803": 2,
+              "5": 1,
+              "89": 1,
+              "243": 1,
+              "270": 1,
+              "473": 1,
+              "635": 1,
+              "1507": 1,
+              "1641": 1,
+              "1803": 4,
               "miss": 1
             }
           },
           "/monsters/jackalope": {
             "/abilities/aqua_arrow": {
-              "950": 1,
+              "712": 1,
+              "880": 1,
               "miss": 1
             },
             "/abilities/cleave": {
-              "141": 1,
-              "318": 1,
-              "467": 1
+              "425": 1
             },
             "/abilities/crippling_slash": {
-              "291": 1,
-              "465": 1,
-              "516": 1
+              "556": 1
             },
             "autoAttack": {
-              "11": 1,
-              "57": 1,
-              "366": 1,
-              "555": 1,
-              "680": 1,
-              "1045": 1,
-              "1219": 1,
-              "1526": 1,
-              "1533": 1,
-              "1637": 1,
-              "1682": 1,
-              "1958": 1,
+              "995": 1,
+              "1731": 1,
+              "1841": 1,
+              "2070": 1,
               "2071": 2
             }
           },
           "/monsters/jungle_sprite": {
-            "/abilities/aqua_arrow": {
-              "1134": 1
-            },
             "/abilities/cleave": {
-              "272": 1
+              "44": 1,
+              "215": 1,
+              "335": 1,
+              "340": 1,
+              "476": 1
             },
             "/abilities/crippling_slash": {
-              "522": 1
-            },
-            "autoAttack": {
-              "166": 1,
-              "251": 1,
-              "867": 1,
-              "2111": 1,
+              "45": 1,
+              "87": 1,
+              "195": 1,
+              "458": 1,
+              "557": 1,
+              "590": 1,
               "miss": 1
-            }
-          },
-          "/monsters/manticore": {
-            "/abilities/aqua_arrow": {
-              "1024": 1,
-              "1044": 1,
-              "miss": 1
-            },
-            "/abilities/cleave": {
-              "260": 1,
-              "320": 1,
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "183": 1,
-              "224": 1,
-              "252": 1,
-              "348": 1
-            },
-            "autoAttack": {
-              "12": 1,
-              "19": 1,
-              "74": 1,
-              "94": 1,
-              "391": 1,
-              "401": 1,
-              "517": 1,
-              "539": 1,
-              "718": 1,
-              "959": 1,
-              "1047": 1,
-              "1055": 1,
-              "1105": 1,
-              "1186": 8,
-              "1244": 1,
-              "1419": 2,
-              "miss": 1
-            }
-          },
-          "/monsters/myconid": {
-            "/abilities/aqua_arrow": {
-              "761": 1,
-              "926": 1
-            },
-            "/abilities/cleave": {
-              "287": 1
-            },
-            "/abilities/crippling_slash": {
-              "190": 1,
-              "472": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "95": 1,
-              "531": 1,
-              "715": 1,
-              "2061": 1
-            }
-          },
-          "/monsters/nom_nom": {
-            "/abilities/cleave": {
-              "36": 1
-            },
-            "/abilities/crippling_slash": {
-              "92": 1,
-              "379": 1
             },
             "autoAttack": {
               "172": 1,
-              "796": 1,
-              "1664": 1,
-              "1990": 1
-            }
-          },
-          "/monsters/porcupine": {
-            "/abilities/crippling_slash": {
-              "124": 1,
-              "607": 2
-            },
-            "autoAttack": {
-              "39": 1
-            }
-          },
-          "/monsters/rat": {
-            "/abilities/cleave": {
-              "213": 1
-            },
-            "/abilities/crippling_slash": {
-              "37": 1
-            },
-            "autoAttack": {
-              "1505": 1
-            }
-          },
-          "/monsters/sea_snail": {
-            "/abilities/cleave": {
-              "76": 1,
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "344": 1,
-              "522": 1
-            },
-            "autoAttack": {
-              "469": 1,
-              "1731": 1
-            }
-          },
-          "/monsters/skunk": {
-            "/abilities/cleave": {
-              "177": 1
-            },
-            "/abilities/crippling_slash": {
-              "538": 1
-            }
-          },
-          "/monsters/slimy": {
-            "/abilities/aqua_arrow": {
-              "649": 1
-            },
-            "/abilities/cleave": {
-              "217": 1,
-              "286": 1,
-              "416": 1
-            },
-            "/abilities/crippling_slash": {
-              "420": 1
-            },
-            "autoAttack": {
-              "1158": 1,
-              "1780": 1
-            }
-          },
-          "/monsters/snake": {
-            "/abilities/aqua_arrow": {
-              "1568": 1
-            },
-            "/abilities/cleave": {
-              "55": 1
-            },
-            "autoAttack": {
-              "127": 1,
-              "331": 1
-            }
-          },
-          "/monsters/swampy": {
-            "/abilities/cleave": {
-              "57": 1,
-              "154": 1,
-              "257": 1
-            },
-            "/abilities/crippling_slash": {
-              "306": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "233": 1,
-              "1314": 1,
-              "1436": 1,
-              "1756": 1,
-              "1777": 1
-            }
-          },
-          "/monsters/turtle": {
-            "/abilities/cleave": {
-              "252": 1,
-              "396": 1
-            },
-            "/abilities/crippling_slash": {
-              "472": 1
-            },
-            "autoAttack": {
-              "267": 1,
-              "1946": 1
-            }
-          },
-          "/monsters/veyes": {
-            "/abilities/cleave": {
-              "210": 1
-            },
-            "/abilities/crippling_slash": {
-              "92": 1
-            },
-            "autoAttack": {
-              "195": 1,
-              "1130": 1,
-              "1757": 1
-            }
-          }
-        },
-        "player4": {
-          "/monsters/alligator": {
-            "/abilities/cleave": {
-              "127": 1,
-              "139": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "44": 1,
-              "215": 1,
-              "433": 1
-            },
-            "autoAttack": {
-              "1303": 1,
-              "1680": 1
-            }
-          },
-          "/monsters/aquahorse": {
-            "/abilities/cleave": {
-              "478": 1
-            },
-            "/abilities/crippling_slash": {
-              "22": 1,
-              "29": 1,
-              "66": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "996": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/butterjerry": {
-            "/abilities/aqua_arrow": {
-              "656": 1,
-              "1114": 1,
-              "1317": 1
-            },
-            "/abilities/cleave": {
-              "73": 1,
-              "255": 1,
-              "256": 1,
-              "266": 1,
-              "364": 1
-            },
-            "/abilities/crippling_slash": {
-              "165": 1,
-              "201": 1,
-              "509": 1,
-              "539": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "421": 1,
-              "424": 1,
-              "576": 1,
-              "803": 1,
-              "911": 1,
-              "1349": 1,
-              "1584": 1,
-              "1646": 3,
-              "1708": 1,
-              "1894": 2,
-              "1969": 1
-            }
-          },
-          "/monsters/centaur_archer": {
-            "/abilities/aqua_arrow": {
-              "660": 1
-            },
-            "/abilities/cleave": {
-              "37": 1,
-              "186": 1,
-              "243": 1,
-              "369": 1
-            },
-            "/abilities/crippling_slash": {
-              "190": 1,
-              "289": 1,
-              "455": 1,
-              "545": 1
-            },
-            "autoAttack": {
-              "556": 1,
-              "652": 1,
-              "945": 1,
-              "1315": 1,
-              "1682": 1
-            }
-          },
-          "/monsters/crab": {
-            "/abilities/cleave": {
-              "35": 1
-            },
-            "/abilities/crippling_slash": {
-              "400": 1
-            },
-            "autoAttack": {
-              "50": 1,
-              "158": 1,
-              "628": 1,
-              "722": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/dodocamel": {
-            "/abilities/aqua_arrow": {
-              "460": 1,
-              "1240": 1,
-              "1264": 1,
-              "miss": 1
-            },
-            "/abilities/cleave": {
-              "15": 1,
-              "171": 1,
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "24": 1,
-              "miss": 4
-            },
-            "autoAttack": {
-              "111": 1,
-              "169": 1,
-              "216": 1,
-              "260": 1,
-              "264": 1,
-              "461": 1,
-              "505": 1,
-              "506": 1,
-              "728": 1,
-              "813": 1,
-              "915": 2,
-              "972": 1,
-              "1095": 4,
-              "miss": 4
-            }
-          },
-          "/monsters/eye": {
-            "/abilities/cleave": {
-              "167": 1,
-              "298": 1,
-              "320": 1
-            },
-            "/abilities/crippling_slash": {
-              "329": 1,
-              "339": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "88": 1,
-              "327": 1,
-              "567": 1,
-              "1032": 1,
-              "1542": 2,
-              "1880": 1
-            }
-          },
-          "/monsters/eyes": {
-            "/abilities/aqua_arrow": {
-              "1118": 1
-            },
-            "/abilities/cleave": {
-              "73": 1
-            },
-            "/abilities/crippling_slash": {
-              "miss": 1
-            },
-            "autoAttack": {
-              "75": 1
-            }
-          },
-          "/monsters/frog": {
-            "autoAttack": {
-              "1100": 1
-            }
-          },
-          "/monsters/gobo_boomy": {
-            "/abilities/aqua_arrow": {
-              "1402": 1,
-              "1430": 1
-            },
-            "/abilities/cleave": {
-              "481": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "24": 1,
-              "331": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "71": 1,
-              "1014": 1,
-              "1508": 1,
-              "1592": 1,
-              "1716": 1
-            }
-          },
-          "/monsters/gobo_shooty": {
-            "/abilities/aqua_arrow": {
-              "294": 1
-            },
-            "/abilities/cleave": {
-              "124": 1,
-              "206": 1,
-              "227": 1
-            },
-            "/abilities/crippling_slash": {
-              "186": 1,
-              "458": 1,
-              "484": 1
-            },
-            "autoAttack": {
-              "826": 1
-            }
-          },
-          "/monsters/gobo_slashy": {
-            "/abilities/cleave": {
-              "478": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "150": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "467": 1,
-              "1044": 1,
-              "1177": 1,
-              "1555": 1,
-              "1641": 1
-            }
-          },
-          "/monsters/gobo_smashy": {
-            "/abilities/cleave": {
-              "443": 1
-            },
-            "/abilities/crippling_slash": {
-              "27": 1,
-              "276": 1
-            },
-            "autoAttack": {
-              "144": 1
-            }
-          },
-          "/monsters/gobo_stabby": {
-            "/abilities/cleave": {
-              "150": 1
-            },
-            "/abilities/crippling_slash": {
-              "569": 1
-            },
-            "autoAttack": {
-              "418": 1,
-              "477": 1,
-              "494": 1,
-              "1176": 1,
-              "1311": 1
-            }
-          },
-          "/monsters/griffin": {
-            "/abilities/aqua_arrow": {
-              "828": 1,
-              "875": 1
-            },
-            "/abilities/cleave": {
-              "114": 1,
-              "354": 1
-            },
-            "/abilities/crippling_slash": {
-              "485": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "92": 1,
-              "396": 1,
-              "648": 1,
-              "779": 1,
-              "835": 1,
-              "865": 1,
-              "1507": 2,
-              "1803": 4
-            }
-          },
-          "/monsters/jackalope": {
-            "/abilities/aqua_arrow": {
-              "950": 2
-            },
-            "/abilities/cleave": {
-              "48": 1,
-              "122": 2
-            },
-            "/abilities/crippling_slash": {
-              "49": 1,
-              "64": 1,
-              "465": 1
-            },
-            "autoAttack": {
-              "24": 1,
-              "176": 1,
-              "197": 1,
-              "387": 1,
-              "946": 1,
-              "967": 1,
-              "1344": 1,
-              "1668": 1,
-              "1731": 1,
-              "1882": 1,
-              "1995": 1,
-              "2071": 1,
-              "miss": 2
-            }
-          },
-          "/monsters/jungle_sprite": {
-            "/abilities/aqua_arrow": {
-              "1562": 1
-            },
-            "/abilities/cleave": {
-              "205": 1,
-              "351": 1
-            },
-            "/abilities/crippling_slash": {
-              "361": 1
-            },
-            "autoAttack": {
-              "263": 1,
-              "491": 1,
-              "940": 1,
+              "322": 1,
+              "743": 1,
+              "822": 1,
               "1764": 1,
-              "2111": 1
+              "1835": 1
             }
           },
           "/monsters/manticore": {
             "/abilities/aqua_arrow": {
-              "597": 1,
-              "1044": 1,
-              "1083": 1
-            },
-            "/abilities/cleave": {
-              "130": 1,
-              "195": 1,
-              "283": 1,
-              "320": 1
-            },
-            "/abilities/crippling_slash": {
-              "61": 1,
-              "66": 1,
-              "124": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "14": 1,
-              "17": 1,
-              "174": 1,
-              "300": 1,
-              "355": 2,
-              "407": 1,
-              "497": 1,
-              "612": 1,
-              "628": 1,
-              "772": 1,
-              "778": 1,
-              "800": 1,
-              "1061": 1,
-              "1127": 1,
-              "1186": 5,
-              "1419": 4,
-              "miss": 1
-            }
-          },
-          "/monsters/myconid": {
-            "/abilities/aqua_arrow": {
-              "829": 1
-            },
-            "/abilities/cleave": {
-              "502": 1
-            },
-            "/abilities/crippling_slash": {
-              "249": 1,
-              "482": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "173": 1,
-              "635": 1,
-              "1372": 1,
-              "1509": 1,
-              "1723": 1,
-              "2061": 1
-            }
-          },
-          "/monsters/nom_nom": {
-            "/abilities/cleave": {
-              "159": 1
-            },
-            "/abilities/crippling_slash": {
-              "402": 1,
-              "588": 1
-            },
-            "autoAttack": {
-              "470": 2,
-              "1068": 1
-            }
-          },
-          "/monsters/porcupine": {
-            "/abilities/cleave": {
-              "177": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "261": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "76": 1
-            }
-          },
-          "/monsters/rat": {
-            "/abilities/aqua_arrow": {
-              "187": 1,
-              "1616": 1
-            },
-            "/abilities/cleave": {
-              "271": 1
-            },
-            "autoAttack": {
-              "3": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/sea_snail": {
-            "/abilities/cleave": {
-              "81": 1,
-              "131": 1,
-              "323": 1
-            },
-            "/abilities/crippling_slash": {
-              "74": 1,
-              "479": 1
-            },
-            "autoAttack": {
-              "miss": 1
-            }
-          },
-          "/monsters/skunk": {
-            "/abilities/cleave": {
-              "175": 1
-            },
-            "/abilities/crippling_slash": {
-              "327": 1
-            }
-          },
-          "/monsters/slimy": {
-            "/abilities/aqua_arrow": {
-              "872": 1
-            },
-            "/abilities/cleave": {
-              "341": 1,
-              "361": 1,
-              "375": 1
-            },
-            "/abilities/crippling_slash": {
-              "57": 1
-            },
-            "autoAttack": {
-              "608": 1
-            }
-          },
-          "/monsters/snake": {
-            "/abilities/cleave": {
-              "349": 1
-            }
-          },
-          "/monsters/swampy": {
-            "/abilities/aqua_arrow": {
-              "1555": 1
-            },
-            "/abilities/cleave": {
-              "249": 1,
-              "341": 1,
-              "357": 1,
-              "412": 1
-            },
-            "/abilities/crippling_slash": {
-              "142": 1,
-              "234": 1
-            },
-            "autoAttack": {
-              "264": 1,
-              "584": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/turtle": {
-            "/abilities/aqua_arrow": {
-              "1361": 1
-            },
-            "/abilities/cleave": {
-              "250": 1,
-              "259": 1
-            },
-            "/abilities/crippling_slash": {
-              "481": 1
-            },
-            "autoAttack": {
-              "954": 1,
-              "1114": 1,
-              "1576": 1
-            }
-          },
-          "/monsters/veyes": {
-            "/abilities/cleave": {
-              "86": 1
-            },
-            "/abilities/crippling_slash": {
-              "147": 1
-            },
-            "autoAttack": {
-              "220": 1,
-              "1122": 1
-            }
-          }
-        },
-        "player5": {
-          "/monsters/alligator": {
-            "/abilities/aqua_arrow": {
-              "910": 1
-            },
-            "/abilities/cleave": {
-              "194": 1,
               "365": 1,
-              "434": 1
-            },
-            "/abilities/crippling_slash": {
-              "4": 1,
-              "279": 1,
-              "522": 1
-            },
-            "autoAttack": {
-              "29": 1,
-              "909": 1,
-              "1782": 1,
+              "1083": 2,
               "miss": 1
-            }
-          },
-          "/monsters/aquahorse": {
-            "/abilities/cleave": {
-              "98": 1,
-              "505": 1
-            },
-            "/abilities/crippling_slash": {
-              "20": 1,
-              "45": 1,
-              "408": 1,
-              "511": 1
-            },
-            "autoAttack": {
-              "263": 1
-            }
-          },
-          "/monsters/butterjerry": {
-            "/abilities/aqua_arrow": {
-              "658": 1,
-              "1498": 1
             },
             "/abilities/cleave": {
               "39": 1,
-              "84": 1,
-              "112": 1,
-              "119": 1,
-              "371": 1,
-              "385": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "189": 1,
-              "306": 1,
-              "326": 1,
-              "549": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "599": 1,
-              "695": 1,
-              "743": 1,
-              "776": 1,
-              "1130": 1,
-              "1584": 1,
-              "1615": 1,
-              "1856": 1,
-              "2006": 1,
-              "2043": 1
-            }
-          },
-          "/monsters/centaur_archer": {
-            "/abilities/aqua_arrow": {
-              "459": 1,
-              "1286": 1,
-              "1337": 1
-            },
-            "/abilities/cleave": {
-              "23": 1,
-              "148": 1,
-              "152": 1,
-              "280": 1
-            },
-            "/abilities/crippling_slash": {
-              "456": 2,
-              "miss": 1
-            },
-            "autoAttack": {
-              "1279": 1
-            }
-          },
-          "/monsters/crab": {
-            "/abilities/cleave": {
-              "410": 1
-            },
-            "autoAttack": {
-              "79": 1,
-              "212": 1,
-              "240": 1,
-              "287": 1,
-              "1672": 1,
-              "2013": 1
-            }
-          },
-          "/monsters/dodocamel": {
-            "/abilities/aqua_arrow": {
-              "497": 1,
-              "1286": 1,
-              "1287": 1
-            },
-            "/abilities/cleave": {
-              "34": 1,
-              "79": 1,
-              "106": 1,
-              "miss": 2
-            },
-            "/abilities/crippling_slash": {
-              "184": 1,
-              "237": 1,
-              "250": 1,
-              "miss": 2
-            },
-            "autoAttack": {
-              "12": 1,
-              "274": 1,
-              "287": 1,
-              "299": 1,
-              "420": 1,
-              "436": 1,
-              "454": 1,
-              "626": 1,
-              "712": 1,
-              "825": 1,
-              "907": 1,
-              "915": 1,
-              "1095": 6,
-              "miss": 4
-            }
-          },
-          "/monsters/eye": {
-            "/abilities/cleave": {
-              "70": 1,
-              "368": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "22": 1,
-              "535": 1
-            },
-            "autoAttack": {
-              "96": 1,
-              "308": 1,
-              "544": 1,
-              "674": 1,
-              "684": 1,
-              "1085": 1,
-              "1185": 1,
-              "1416": 1,
-              "1512": 1,
-              "1672": 1,
-              "1844": 1
-            }
-          },
-          "/monsters/eyes": {
-            "/abilities/cleave": {
-              "116": 1,
-              "438": 1
-            },
-            "/abilities/crippling_slash": {
-              "522": 1
-            }
-          },
-          "/monsters/gobo_boomy": {
-            "/abilities/aqua_arrow": {
-              "433": 1
-            },
-            "/abilities/cleave": {
-              "146": 1,
-              "158": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "190": 1,
-              "214": 1,
-              "304": 1,
-              "497": 1
-            },
-            "autoAttack": {
+              "221": 1,
               "314": 1,
-              "380": 1,
-              "700": 1,
-              "744": 1,
-              "1680": 1,
-              "2013": 1
-            }
-          },
-          "/monsters/gobo_shooty": {
-            "/abilities/aqua_arrow": {
-              "345": 1,
-              "miss": 1
-            },
-            "/abilities/cleave": {
-              "363": 2,
-              "392": 1
-            },
-            "/abilities/crippling_slash": {
-              "101": 1,
-              "291": 1,
-              "345": 1
-            },
-            "autoAttack": {
-              "741": 1
-            }
-          },
-          "/monsters/gobo_slashy": {
-            "/abilities/cleave": {
-              "183": 1
-            },
-            "/abilities/crippling_slash": {
-              "116": 1,
-              "453": 1
-            },
-            "autoAttack": {
-              "400": 1,
-              "1428": 1,
-              "1923": 1
-            }
-          },
-          "/monsters/gobo_smashy": {
-            "/abilities/cleave": {
-              "175": 1,
-              "392": 1
-            },
-            "/abilities/crippling_slash": {
-              "305": 1,
-              "380": 1
-            },
-            "autoAttack": {
-              "1805": 1
-            }
-          },
-          "/monsters/gobo_stabby": {
-            "/abilities/cleave": {
-              "180": 1
-            },
-            "/abilities/crippling_slash": {
-              "201": 1
-            },
-            "autoAttack": {
-              "699": 1,
-              "1346": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/griffin": {
-            "/abilities/aqua_arrow": {
-              "114": 1,
-              "843": 1
-            },
-            "/abilities/cleave": {
-              "116": 1,
-              "miss": 1
-            },
-            "/abilities/crippling_slash": {
-              "149": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "97": 1,
-              "140": 1,
-              "267": 1,
-              "320": 1,
-              "383": 1,
-              "497": 1,
-              "979": 1,
-              "1168": 1,
-              "1211": 1,
-              "1507": 2,
-              "1803": 1,
-              "miss": 1
-            }
-          },
-          "/monsters/jackalope": {
-            "/abilities/aqua_arrow": {
-              "656": 1,
-              "915": 1
-            },
-            "/abilities/cleave": {
-              "186": 1,
-              "237": 1,
-              "396": 1
-            },
-            "/abilities/crippling_slash": {
-              "112": 1,
-              "297": 1,
-              "388": 1
-            },
-            "autoAttack": {
-              "174": 1,
-              "260": 1,
-              "305": 1,
-              "310": 1,
-              "733": 1,
-              "1332": 1,
-              "1700": 1,
-              "1731": 1,
-              "1995": 1,
-              "2032": 1,
-              "2071": 4,
-              "miss": 1
-            }
-          },
-          "/monsters/jungle_sprite": {
-            "/abilities/aqua_arrow": {
-              "938": 1,
-              "1428": 1
-            },
-            "/abilities/cleave": {
-              "328": 1
-            },
-            "autoAttack": {
-              "14": 1,
-              "389": 2,
-              "473": 1,
-              "570": 1,
-              "755": 1
-            }
-          },
-          "/monsters/manticore": {
-            "/abilities/aqua_arrow": {
-              "626": 1,
-              "942": 1,
-              "miss": 1
-            },
-            "/abilities/cleave": {
-              "38": 1,
-              "158": 1,
-              "291": 1,
               "320": 1
             },
             "/abilities/crippling_slash": {
-              "34": 1,
-              "117": 1,
-              "225": 1,
-              "291": 1
+              "280": 1,
+              "381": 1,
+              "miss": 1
             },
             "autoAttack": {
-              "30": 1,
-              "141": 1,
-              "296": 1,
-              "510": 1,
-              "583": 1,
-              "612": 1,
-              "640": 1,
-              "769": 1,
-              "822": 1,
+              "5": 1,
+              "31": 1,
+              "197": 1,
+              "203": 1,
+              "207": 1,
+              "296": 2,
+              "309": 1,
+              "380": 1,
+              "765": 1,
+              "825": 1,
               "839": 1,
-              "987": 1,
-              "1165": 1,
-              "1186": 8,
-              "1419": 1,
-              "miss": 3
+              "879": 1,
+              "978": 1,
+              "993": 1,
+              "994": 1,
+              "1066": 1,
+              "1186": 3,
+              "1227": 1,
+              "1275": 1,
+              "1367": 1,
+              "1419": 3,
+              "miss": 2
             }
           },
           "/monsters/myconid": {
             "/abilities/aqua_arrow": {
-              "miss": 1
+              "778": 1,
+              "1039": 1,
+              "1650": 1
             },
             "/abilities/cleave": {
-              "230": 1,
-              "493": 1
+              "175": 1,
+              "187": 1,
+              "199": 1
             },
             "/abilities/crippling_slash": {
-              "186": 1,
-              "285": 1,
-              "491": 1
+              "114": 1,
+              "246": 1,
+              "469": 1,
+              "554": 1,
+              "565": 1
             },
             "autoAttack": {
-              "173": 1,
-              "1116": 1,
-              "1177": 2,
-              "1478": 1,
-              "1528": 1,
-              "2061": 1,
-              "miss": 1
+              "11": 1,
+              "161": 1,
+              "352": 1,
+              "392": 1,
+              "808": 1,
+              "1191": 1,
+              "2102": 1
             }
           },
           "/monsters/nom_nom": {
+            "/abilities/aqua_arrow": {
+              "897": 1
+            },
             "/abilities/cleave": {
-              "miss": 1
+              "105": 1,
+              "298": 1,
+              "313": 1,
+              "320": 1
             },
             "/abilities/crippling_slash": {
-              "miss": 2
+              "27": 1,
+              "29": 1,
+              "156": 1,
+              "434": 1,
+              "466": 1
             },
             "autoAttack": {
-              "796": 1,
-              "1455": 1,
-              "1664": 1,
-              "1990": 2
+              "649": 1
             }
           },
           "/monsters/porcupine": {
-            "/abilities/cleave": {
-              "349": 1,
-              "370": 1,
-              "426": 1
+            "/abilities/aqua_arrow": {
+              "90": 1
             },
             "/abilities/crippling_slash": {
-              "309": 1,
-              "miss": 1
-            },
-            "autoAttack": {
-              "742": 1,
-              "883": 1
+              "160": 1
             }
           },
           "/monsters/rat": {
             "/abilities/aqua_arrow": {
-              "24": 1
-            },
-            "/abilities/cleave": {
-              "430": 1
-            },
-            "autoAttack": {
-              "922": 1
+              "794": 1
             }
           },
           "/monsters/sea_snail": {
+            "/abilities/aqua_arrow": {
+              "966": 1
+            },
             "/abilities/cleave": {
-              "302": 1,
-              "477": 1,
-              "miss": 1
+              "192": 1,
+              "198": 1,
+              "243": 1
             },
             "/abilities/crippling_slash": {
-              "50": 1,
-              "448": 1
+              "167": 1,
+              "307": 1,
+              "579": 1
             },
             "autoAttack": {
-              "314": 1,
-              "1731": 1
+              "1608": 1
             }
           },
           "/monsters/skunk": {
-            "/abilities/cleave": {
-              "310": 1
-            },
-            "/abilities/crippling_slash": {
-              "117": 1
-            },
             "autoAttack": {
-              "1700": 1
+              "326": 1,
+              "928": 1
             }
           },
           "/monsters/slimy": {
-            "/abilities/aqua_arrow": {
-              "908": 1
-            },
-            "/abilities/cleave": {
-              "310": 1,
-              "312": 1,
-              "350": 1
-            },
             "/abilities/crippling_slash": {
-              "357": 1
+              "422": 1
+            },
+            "autoAttack": {
+              "2162": 1
             }
           },
           "/monsters/snake": {
-            "/abilities/aqua_arrow": {
-              "332": 1
-            },
-            "/abilities/cleave": {
-              "314": 1
+            "autoAttack": {
+              "1723": 1
             }
           },
           "/monsters/swampy": {
-            "/abilities/aqua_arrow": {
-              "267": 1
-            },
             "/abilities/cleave": {
-              "108": 1,
-              "128": 1,
-              "188": 1,
-              "241": 1
+              "286": 1,
+              "303": 1
             },
             "/abilities/crippling_slash": {
-              "180": 1,
-              "miss": 1
+              "101": 1,
+              "147": 1,
+              "564": 1
             },
             "autoAttack": {
-              "59": 1
+              "200": 1,
+              "568": 1,
+              "880": 1,
+              "890": 1,
+              "1126": 1
             }
           },
           "/monsters/turtle": {
             "/abilities/aqua_arrow": {
-              "543": 1
+              "1388": 1
             },
             "/abilities/cleave": {
-              "70": 1
+              "60": 1,
+              "241": 1,
+              "367": 1
             },
             "/abilities/crippling_slash": {
-              "219": 1
+              "214": 1,
+              "454": 1,
+              "523": 1,
+              "533": 1
             },
             "autoAttack": {
-              "64": 1,
-              "1057": 1,
-              "1786": 1,
+              "136": 1,
+              "295": 1,
+              "1352": 1,
+              "1535": 1,
+              "1724": 1,
+              "2023": 1,
+              "2062": 1,
               "miss": 1
-            }
-          },
-          "/monsters/veyes": {
-            "/abilities/aqua_arrow": {
-              "1108": 1
-            },
-            "autoAttack": {
-              "1363": 1,
-              "1440": 1
             }
           }
         }
@@ -4245,13 +4307,13 @@
       },
       "consumablesUsed": {
         "player1": {
-          "/items/ultra_magic_coffee": 3
+          "/items/ultra_magic_coffee": 2
         },
         "player2": {
           "/items/ultra_magic_coffee": 2
         },
         "player3": {
-          "/items/ultra_magic_coffee": 2
+          "/items/ultra_magic_coffee": 3
         },
         "player4": {
           "/items/ultra_magic_coffee": 2
@@ -4261,35 +4323,33 @@
         }
       },
       "deaths": {
-        "/monsters/alligator": 14,
-        "/monsters/aquahorse": 11,
+        "/monsters/alligator": 5,
+        "/monsters/aquahorse": 10,
         "/monsters/butterjerry": 18,
         "/monsters/centaur_archer": 8,
-        "/monsters/crab": 6,
+        "/monsters/crab": 12,
         "/monsters/dodocamel": 4,
-        "/monsters/eye": 12,
-        "/monsters/eyes": 2,
-        "/monsters/frog": 1,
-        "/monsters/gobo_boomy": 10,
+        "/monsters/eye": 8,
+        "/monsters/eyes": 4,
+        "/monsters/gobo_boomy": 9,
         "/monsters/gobo_shooty": 6,
-        "/monsters/gobo_slashy": 10,
-        "/monsters/gobo_smashy": 6,
-        "/monsters/gobo_stabby": 6,
+        "/monsters/gobo_slashy": 5,
+        "/monsters/gobo_smashy": 3,
+        "/monsters/gobo_stabby": 10,
         "/monsters/griffin": 1,
-        "/monsters/jackalope": 7,
-        "/monsters/jungle_sprite": 16,
+        "/monsters/jackalope": 4,
+        "/monsters/jungle_sprite": 11,
         "/monsters/manticore": 3,
-        "/monsters/myconid": 16,
-        "/monsters/nom_nom": 11,
-        "/monsters/porcupine": 5,
-        "/monsters/rat": 8,
-        "/monsters/sea_snail": 4,
-        "/monsters/skunk": 4,
-        "/monsters/slimy": 10,
-        "/monsters/snake": 4,
-        "/monsters/swampy": 14,
-        "/monsters/turtle": 7,
-        "/monsters/veyes": 3
+        "/monsters/myconid": 12,
+        "/monsters/nom_nom": 10,
+        "/monsters/porcupine": 3,
+        "/monsters/rat": 2,
+        "/monsters/sea_snail": 6,
+        "/monsters/skunk": 2,
+        "/monsters/slimy": 5,
+        "/monsters/snake": 1,
+        "/monsters/swampy": 10,
+        "/monsters/turtle": 11
       },
       "debuffOnLevelGap": {
         "player1": 0,
@@ -4308,93 +4368,87 @@
       },
       "dungeonsCompleted": 1,
       "dungeonsFailed": 0,
-      "encounters": 66,
+      "encounters": 52,
       "experienceGained": {
         "player1": {
-          "attack": 29281.620731445968,
+          "attack": 30514.70110131479,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11367.088793263183,
+          "ranged": 11845.769061069408,
           "stamina": 0
         },
         "player2": {
-          "attack": 29281.620731445968,
+          "attack": 30514.70110131479,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11367.088793263183,
+          "ranged": 11845.769061069408,
           "stamina": 0
         },
         "player3": {
-          "attack": 29281.620731445968,
+          "attack": 30514.70110131479,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11367.088793263183,
+          "ranged": 11845.769061069408,
           "stamina": 0
         },
         "player4": {
-          "attack": 29281.620731445968,
+          "attack": 30514.70110131479,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11367.088793263183,
+          "ranged": 11845.769061069408,
           "stamina": 0
         },
         "player5": {
-          "attack": 29281.620731445968,
+          "attack": 30514.70110131479,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11367.088793263183,
+          "ranged": 11845.769061069408,
           "stamina": 0
         }
       },
       "firstEncounterFinishTime": 3329647712.742859,
       "healingDone": {
-        "/monsters/jungle_sprite": {
-          "/abilities/heal": 102
-        },
         "player1": {
-          "regen": 168
+          "regen": 460
         },
         "player2": {
-          "regen": 269
+          "regen": 416
         },
         "player3": {
-          "regen": 140
+          "regen": 157
         },
         "player4": {
-          "regen": 78
+          "regen": 128
         },
         "player5": {
-          "regen": 138
+          "regen": 775
         }
       },
       "hitpointsGained": {
-        "/monsters/jungle_sprite": {
-          "/abilities/heal": 102
-        },
         "player1": {
-          "regen": 168
+          "regen": 460
         },
         "player2": {
-          "regen": 269
+          "regen": 416
         },
         "player3": {
-          "regen": 140
+          "regen": 157
         },
         "player4": {
-          "regen": 78
+          "regen": 128
         },
         "player5": {
-          "regen": 138
+          "regen": 775
         }
       },
       "hitpointsSpent": {},
@@ -4403,66 +4457,66 @@
       "labRoomOutcomes": [],
       "labyAttemptCount": 0,
       "labyrinthName": "@undefined",
-      "lastDungeonFinishTime": 486375398577.9319,
-      "lastEncounterFinishTime": 594759295489.0681,
+      "lastDungeonFinishTime": 578009649162.407,
+      "lastEncounterFinishTime": 591253785178.9738,
       "manaUsed": {
         "player1": {
-          "/abilities/aqua_arrow": 1085,
-          "/abilities/berserk": 1300,
-          "/abilities/cleave": 980,
-          "/abilities/crippling_slash": 1540,
-          "/abilities/critical_aura": 300
-        },
-        "player2": {
-          "/abilities/aqua_arrow": 1085,
-          "/abilities/berserk": 1300,
+          "/abilities/aqua_arrow": 1050,
+          "/abilities/berserk": 1235,
           "/abilities/cleave": 980,
           "/abilities/crippling_slash": 1540,
           "/abilities/critical_aura": 500
         },
-        "player3": {
-          "/abilities/aqua_arrow": 1085,
+        "player2": {
+          "/abilities/aqua_arrow": 1050,
           "/abilities/berserk": 1235,
-          "/abilities/cleave": 980,
-          "/abilities/crippling_slash": 1540,
-          "/abilities/critical_aura": 400
-        },
-        "player4": {
-          "/abilities/aqua_arrow": 1085,
-          "/abilities/berserk": 1300,
           "/abilities/cleave": 980,
           "/abilities/crippling_slash": 1540,
           "/abilities/critical_aura": 300
         },
-        "player5": {
-          "/abilities/aqua_arrow": 1085,
+        "player3": {
+          "/abilities/aqua_arrow": 1050,
           "/abilities/berserk": 1235,
           "/abilities/cleave": 980,
           "/abilities/crippling_slash": 1540,
-          "/abilities/critical_aura": 200
+          "/abilities/critical_aura": 500
+        },
+        "player4": {
+          "/abilities/aqua_arrow": 1050,
+          "/abilities/berserk": 1235,
+          "/abilities/cleave": 980,
+          "/abilities/crippling_slash": 1540,
+          "/abilities/critical_aura": 500
+        },
+        "player5": {
+          "/abilities/aqua_arrow": 1050,
+          "/abilities/berserk": 1235,
+          "/abilities/cleave": 980,
+          "/abilities/crippling_slash": 1485,
+          "/abilities/critical_aura": 100
         }
       },
       "manapointsGained": {
         "player1": {
-          "regen": 5000
+          "regen": 5305
         },
         "player2": {
-          "regen": 5065
+          "regen": 5050
         },
         "player3": {
-          "regen": 5100
+          "regen": 5305
         },
         "player4": {
-          "regen": 5000
+          "regen": 5305
         },
         "player5": {
-          "regen": 4900
+          "regen": 4815
         }
       },
-      "maxDungenonTime": 486375398577.9319,
+      "maxDungenonTime": 578009649162.407,
       "maxEnrageStack": 0,
       "maxWaveReached": 50,
-      "minDungenonTime": 486375398577.9319,
+      "minDungenonTime": 578009649162.407,
       "monsterStats": [],
       "numberOfPlayers": 5,
       "playerRanOutOfMana": {
@@ -4514,554 +4568,540 @@
           "alive": false,
           "count": 2,
           "name": "#1",
-          "spawnedAt": 489375398577.9319,
-          "timeSpentAlive": 7615055897.872498
+          "spawnedAt": 581009649162.407,
+          "timeSpentAlive": 5843271686.613342
         },
         {
           "alive": false,
-          "count": 16,
+          "count": 12,
           "name": "/monsters/myconid",
-          "spawnedAt": 592023119586.4143,
-          "timeSpentAlive": 47964144994.30635
+          "spawnedAt": 586523273136.2775,
+          "timeSpentAlive": 46563280664.35269
         },
         {
           "alive": false,
-          "count": 16,
+          "count": 11,
           "name": "/monsters/jungle_sprite",
-          "spawnedAt": 575309599123.5902,
-          "timeSpentAlive": 45598888972.95818
+          "spawnedAt": 586523273136.2775,
+          "timeSpentAlive": 38882672009.226906
         },
         {
           "alive": false,
-          "count": 14,
+          "count": 5,
           "name": "/monsters/alligator",
-          "spawnedAt": 592023119586.4143,
-          "timeSpentAlive": 37547360436.52667
+          "spawnedAt": 594253785178.9738,
+          "timeSpentAlive": 20693832382.04479
         },
         {
-          "alive": true,
-          "count": 14,
+          "alive": false,
+          "count": 10,
           "name": "/monsters/swampy",
-          "spawnedAt": 597759295489.0681,
-          "timeSpentAlive": 39986800434.13609
+          "spawnedAt": 594253785178.9738,
+          "timeSpentAlive": 34959552486.395096
         },
         {
           "alive": false,
           "count": 2,
           "name": "#2",
-          "spawnedAt": 496660806763.0615,
-          "timeSpentAlive": 6799032159.000118
+          "spawnedAt": 586523273136.2775,
+          "timeSpentAlive": 9015920227.825924
         },
         {
           "alive": false,
-          "count": 10,
+          "count": 5,
           "name": "/monsters/slimy",
-          "spawnedAt": 526149078796.1953,
-          "timeSpentAlive": 17892103722.13777
+          "spawnedAt": 581009649162.407,
+          "timeSpentAlive": 15592400458.042776
         },
         {
           "alive": false,
           "count": 2,
-          "name": "#3",
-          "spawnedAt": 502174430736.932,
-          "timeSpentAlive": 4953063971.479794
+          "name": "/monsters/skunk",
+          "spawnedAt": 34144600099.568977,
+          "timeSpentAlive": 6650664206.477842
         },
         {
           "alive": false,
-          "count": 11,
-          "name": "/monsters/aquahorse",
-          "spawnedAt": 531514334817.5435,
-          "timeSpentAlive": 23875112142.26541
+          "count": 3,
+          "name": "/monsters/porcupine",
+          "spawnedAt": 581009649162.407,
+          "timeSpentAlive": 7169952040.305756
+        },
+        {
+          "alive": true,
+          "count": 1,
+          "name": "#3",
+          "spawnedAt": 594253785178.9738,
+          "timeSpentAlive": 6428112277.69445
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "/monsters/snake",
+          "spawnedAt": 13615055897.872494,
+          "timeSpentAlive": 2142704092.5648174
         },
         {
           "alive": false,
           "count": 6,
-          "name": "/monsters/crab",
-          "spawnedAt": 531514334817.5435,
-          "timeSpentAlive": 16482608173.1763
+          "name": "/monsters/sea_snail",
+          "spawnedAt": 586523273136.2775,
+          "timeSpentAlive": 23718112970.735256
         },
         {
           "alive": false,
-          "count": 2,
+          "count": 1,
           "name": "#4",
-          "spawnedAt": 505842086523.28217,
-          "timeSpentAlive": 5323983852.785427
+          "spawnedAt": 23043168175.566944,
+          "timeSpentAlive": 2958727831.4372177
+        },
+        {
+          "alive": true,
+          "count": 10,
+          "name": "/monsters/aquahorse",
+          "spawnedAt": 594253785178.9738,
+          "timeSpentAlive": 44494760548.04918
         },
         {
           "alive": false,
-          "count": 8,
-          "name": "/monsters/rat",
-          "spawnedAt": 531514334817.5435,
-          "timeSpentAlive": 19070416123.307934
-        },
-        {
-          "alive": false,
-          "count": 4,
-          "name": "/monsters/skunk",
-          "spawnedAt": 526149078796.1953,
-          "timeSpentAlive": 6140007591.65786
-        },
-        {
-          "alive": false,
-          "count": 2,
+          "count": 1,
           "name": "#5",
-          "spawnedAt": 513350046637.1952,
-          "timeSpentAlive": 6799032159.000114
+          "spawnedAt": 29001896007.00416,
+          "timeSpentAlive": 2142704092.5648155
         },
         {
           "alive": false,
           "count": 18,
           "name": "/monsters/butterjerry",
-          "spawnedAt": 582595007308.7198,
-          "timeSpentAlive": 77154609770.34924
+          "spawnedAt": 536729080182.27704,
+          "timeSpentAlive": 98738649867.5278
         },
         {
           "alive": false,
-          "count": 2,
+          "count": 1,
           "name": "#6",
-          "spawnedAt": 518863670611.0657,
-          "timeSpentAlive": 8793368299.04266
+          "spawnedAt": 34144600099.568977,
+          "timeSpentAlive": 4507960113.913025
         },
         {
           "alive": false,
-          "count": 5,
-          "name": "/monsters/porcupine",
-          "spawnedAt": 518863670611.0657,
-          "timeSpentAlive": 9683576014.176205
+          "count": 12,
+          "name": "/monsters/crab",
+          "spawnedAt": 586523273136.2775,
+          "timeSpentAlive": 43456184880.39331
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#7",
+          "spawnedAt": 41652560213.482,
+          "timeSpentAlive": 2513623973.8704605
         },
         {
           "alive": false,
           "count": 2,
-          "name": "#7",
-          "spawnedAt": 526149078796.1953,
+          "name": "/monsters/rat",
+          "spawnedAt": 594253785178.9738,
+          "timeSpentAlive": 2513623973.8704605
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#8",
+          "spawnedAt": 47166184187.35246,
+          "timeSpentAlive": 4285408185.1296387
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#9",
+          "spawnedAt": 54451592372.4821,
+          "timeSpentAlive": 4656328066.43528
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#10",
+          "spawnedAt": 62107920438.91738,
           "timeSpentAlive": 4878879995.218666
         },
         {
           "alive": false,
           "count": 4,
-          "name": "/monsters/snake",
-          "spawnedAt": 539170662883.9788,
-          "timeSpentAlive": 13227144436.694557
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#8",
-          "spawnedAt": 531514334817.5435,
-          "timeSpentAlive": 7021584087.783508
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#9",
-          "spawnedAt": 539170662883.9788,
-          "timeSpentAlive": 10713520462.824097
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#10",
-          "spawnedAt": 548598775161.6733,
-          "timeSpentAlive": 9757759990.437294
-        },
-        {
-          "alive": false,
-          "count": 7,
           "name": "/monsters/jackalope",
-          "spawnedAt": 582595007308.7198,
-          "timeSpentAlive": 37769912365.31007
+          "spawnedAt": 399535070089.3138,
+          "timeSpentAlive": 18476944313.21888
         },
         {
           "alive": false,
-          "count": 2,
+          "count": 1,
           "name": "#11",
-          "spawnedAt": 556700207085.6753,
-          "timeSpentAlive": 7466687945.350281
+          "spawnedAt": 69986800434.13605,
+          "timeSpentAlive": 4285408185.1296387
         },
         {
           "alive": false,
-          "count": 6,
-          "name": "/monsters/gobo_stabby",
-          "spawnedAt": 318943987680.40546,
-          "timeSpentAlive": 16037504315.609528
-        },
-        {
-          "alive": false,
-          "count": 10,
-          "name": "/monsters/gobo_slashy",
-          "spawnedAt": 569721791173.4587,
-          "timeSpentAlive": 43678736809.176605
-        },
-        {
-          "alive": false,
-          "count": 10,
-          "name": "/monsters/gobo_boomy",
-          "spawnedAt": 592023119586.4143,
-          "timeSpentAlive": 32445928512.52466
-        },
-        {
-          "alive": false,
-          "count": 2,
+          "count": 1,
           "name": "#12",
-          "spawnedAt": 564356535152.1106,
-          "timeSpentAlive": 6650664206.477783
-        },
-        {
-          "alive": false,
-          "count": 8,
-          "name": "/monsters/centaur_archer",
-          "spawnedAt": 556700207085.6753,
-          "timeSpentAlive": 29783936586.13199
-        },
-        {
-          "alive": false,
-          "count": 11,
-          "name": "/monsters/nom_nom",
-          "spawnedAt": 592023119586.4143,
-          "timeSpentAlive": 31926640678.696793
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#13",
-          "spawnedAt": 569721791173.4587,
-          "timeSpentAlive": 7244136016.566742
-        },
-        {
-          "alive": false,
-          "count": 12,
-          "name": "/monsters/eye",
-          "spawnedAt": 356796444382.8412,
-          "timeSpentAlive": 56312409435.78224
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#14",
-          "spawnedAt": 575309599123.5902,
-          "timeSpentAlive": 6873216135.26123
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#15",
-          "spawnedAt": 582595007308.7198,
-          "timeSpentAlive": 13449696365.477936
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "#16",
-          "spawnedAt": 592023119586.4143,
-          "timeSpentAlive": 7021584087.783447
-        },
-        {
-          "alive": true,
-          "count": 1,
-          "name": "#17",
-          "spawnedAt": 597759295489.0681,
-          "timeSpentAlive": 2587807950.131592
-        },
-        {
-          "alive": true,
-          "count": 4,
-          "name": "/monsters/sea_snail",
-          "spawnedAt": 597759295489.0681,
-          "timeSpentAlive": 7911791802.916992
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#18",
-          "spawnedAt": 114565176671.35696,
+          "spawnedAt": 77272208619.26569,
           "timeSpentAlive": 4656328066.435272
+        },
+        {
+          "alive": false,
+          "count": 5,
+          "name": "/monsters/gobo_slashy",
+          "spawnedAt": 434428798960.31226,
+          "timeSpentAlive": 20322912500.739197
+        },
+        {
+          "alive": false,
+          "count": 9,
+          "name": "/monsters/gobo_boomy",
+          "spawnedAt": 425000686682.6178,
+          "timeSpentAlive": 38280568980.13016
+        },
+        {
+          "alive": false,
+          "count": 10,
+          "name": "/monsters/gobo_stabby",
+          "spawnedAt": 536729080182.27704,
+          "timeSpentAlive": 55950120773.48457
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#13",
+          "spawnedAt": 84928536685.70096,
+          "timeSpentAlive": 6650664206.477844
         },
         {
           "alive": false,
           "count": 6,
           "name": "/monsters/gobo_shooty",
-          "spawnedAt": 435542629956.2754,
-          "timeSpentAlive": 17892103722.137787
+          "spawnedAt": 536729080182.27704,
+          "timeSpentAlive": 27270312612.261566
         },
         {
           "alive": false,
           "count": 1,
-          "name": "#19",
-          "spawnedAt": 122221504737.79224,
-          "timeSpentAlive": 4656328066.435287
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#20",
-          "spawnedAt": 129877832804.22752,
-          "timeSpentAlive": 13672248294.261307
-        },
-        {
-          "alive": false,
-          "count": 4,
-          "name": "/monsters/dodocamel",
-          "spawnedAt": 393404765068.71,
-          "timeSpentAlive": 73091753514.00307
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#21",
-          "spawnedAt": 146550081098.48883,
-          "timeSpentAlive": 4285408185.1296387
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#22",
-          "spawnedAt": 153835489283.61847,
-          "timeSpentAlive": 2587807950.131592
-        },
-        {
-          "alive": true,
-          "count": 6,
-          "name": "/monsters/gobo_smashy",
-          "spawnedAt": 597759295489.0681,
-          "timeSpentAlive": 18031840455.6521
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#23",
-          "spawnedAt": 159423297233.75006,
+          "name": "#14",
+          "spawnedAt": 94579200892.1788,
           "timeSpentAlive": 4878879995.218658
         },
         {
-          "alive": true,
-          "count": 7,
+          "alive": false,
+          "count": 11,
           "name": "/monsters/turtle",
-          "spawnedAt": 597759295489.0681,
-          "timeSpentAlive": 19367152028.352448
+          "spawnedAt": 526707496094.4935,
+          "timeSpentAlive": 41610216692.87308
+        },
+        {
+          "alive": false,
+          "count": 10,
+          "name": "/monsters/nom_nom",
+          "spawnedAt": 526707496094.4935,
+          "timeSpentAlive": 41536032716.61194
         },
         {
           "alive": false,
           "count": 1,
-          "name": "#24",
-          "spawnedAt": 167302177228.96872,
-          "timeSpentAlive": 4285408185.1296387
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#25",
-          "spawnedAt": 174587585414.09836,
-          "timeSpentAlive": 13449696365.477936
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#26",
-          "spawnedAt": 191037281779.5763,
-          "timeSpentAlive": 2513623973.870453
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#27",
-          "spawnedAt": 196550905753.44675,
-          "timeSpentAlive": 2587807950.131592
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#28",
-          "spawnedAt": 202138713703.57834,
-          "timeSpentAlive": 6428112277.694458
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#29",
-          "spawnedAt": 211566825981.2728,
-          "timeSpentAlive": 4656328066.435272
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#30",
-          "spawnedAt": 219223154047.70807,
-          "timeSpentAlive": 18180208408.174347
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#31",
-          "spawnedAt": 240403362455.88242,
-          "timeSpentAlive": 2587807950.131592
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#32",
-          "spawnedAt": 245991170406.014,
-          "timeSpentAlive": 6799032159.000092
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#33",
-          "spawnedAt": 255790202565.0141,
-          "timeSpentAlive": 4285408185.1296387
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#34",
-          "spawnedAt": 263075610750.14374,
-          "timeSpentAlive": 4730512042.696411
-        },
-        {
-          "alive": false,
-          "count": 2,
-          "name": "/monsters/eyes",
-          "spawnedAt": 435542629956.2754,
-          "timeSpentAlive": 2958727831.437256
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#35",
-          "spawnedAt": 270806122792.84015,
-          "timeSpentAlive": 18180208408.174316
-        },
-        {
-          "alive": false,
-          "count": 3,
-          "name": "/monsters/manticore",
-          "spawnedAt": 393404765068.71,
-          "timeSpentAlive": 63704913404.8714
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#36",
-          "spawnedAt": 291986331201.01447,
-          "timeSpentAlive": 6428112277.694458
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "#37",
-          "spawnedAt": 301414443478.7089,
+          "name": "#15",
+          "spawnedAt": 102458080887.39746,
           "timeSpentAlive": 6873216135.26123
         },
         {
           "alive": false,
           "count": 1,
+          "name": "#16",
+          "spawnedAt": 112331297022.65869,
+          "timeSpentAlive": 4656328066.435272
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#17",
+          "spawnedAt": 119987625089.09396,
+          "timeSpentAlive": 6576480230.216721
+        },
+        {
+          "alive": false,
+          "count": 3,
+          "name": "/monsters/gobo_smashy",
+          "spawnedAt": 355756797363.13916,
+          "timeSpentAlive": 11529544201.696533
+        },
+        {
+          "alive": false,
+          "count": 8,
+          "name": "/monsters/centaur_archer",
+          "spawnedAt": 504669991778.884,
+          "timeSpentAlive": 35775576225.26761
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#18",
+          "spawnedAt": 129564105319.31068,
+          "timeSpentAlive": 4953063971.479797
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#19",
+          "spawnedAt": 137517169290.79047,
+          "timeSpentAlive": 4656328066.435272
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#20",
+          "spawnedAt": 145173497357.22574,
+          "timeSpentAlive": 15444032505.520508
+        },
+        {
+          "alive": false,
+          "count": 4,
+          "name": "/monsters/dodocamel",
+          "spawnedAt": 460727430872.361,
+          "timeSpentAlive": 94444610463.39017
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#21",
+          "spawnedAt": 163617529862.74625,
+          "timeSpentAlive": 7021584087.783478
+        },
+        {
+          "alive": false,
+          "count": 8,
+          "name": "/monsters/eye",
+          "spawnedAt": 526707496094.4935,
+          "timeSpentAlive": 37324808507.74341
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#22",
+          "spawnedAt": 173639113950.52972,
+          "timeSpentAlive": 5101431924.002045
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#23",
+          "spawnedAt": 181740545874.53177,
+          "timeSpentAlive": 6428112277.694458
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#24",
+          "spawnedAt": 191168658152.22623,
+          "timeSpentAlive": 7466687945.35025
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#25",
+          "spawnedAt": 201635346097.57648,
+          "timeSpentAlive": 22243064664.5206
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#26",
+          "spawnedAt": 226878410762.09708,
+          "timeSpentAlive": 6650664206.477844
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#27",
+          "spawnedAt": 236529074968.57492,
+          "timeSpentAlive": 6428112277.694458
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#28",
+          "spawnedAt": 245957187246.26938,
+          "timeSpentAlive": 6576480230.216705
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#29",
+          "spawnedAt": 255533667476.48608,
+          "timeSpentAlive": 6873216135.26123
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#30",
+          "spawnedAt": 265406883611.7473,
+          "timeSpentAlive": 17957656479.39093
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#31",
+          "spawnedAt": 286364540091.13824,
+          "timeSpentAlive": 6650664206.477844
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#32",
+          "spawnedAt": 296015204297.6161,
+          "timeSpentAlive": 6799032159.000122
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#33",
+          "spawnedAt": 305814236456.6162,
+          "timeSpentAlive": 6799032159.000122
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#34",
+          "spawnedAt": 315613268615.61633,
+          "timeSpentAlive": 7021584087.783508
+        },
+        {
+          "alive": false,
+          "count": 4,
+          "name": "/monsters/eyes",
+          "spawnedAt": 504669991778.884,
+          "timeSpentAlive": 24237400804.56317
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#35",
+          "spawnedAt": 325634852703.39984,
+          "timeSpentAlive": 27121944659.73932
+        },
+        {
+          "alive": false,
+          "count": 3,
+          "name": "/monsters/manticore",
+          "spawnedAt": 460727430872.361,
+          "timeSpentAlive": 69910473753.78253
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#36",
+          "spawnedAt": 355756797363.13916,
+          "timeSpentAlive": 8941736251.564941
+        },
+        {
+          "alive": false,
+          "count": 1,
+          "name": "#37",
+          "spawnedAt": 367698533614.7041,
+          "timeSpentAlive": 7021584087.783508
+        },
+        {
+          "alive": false,
+          "count": 1,
           "name": "#38",
-          "spawnedAt": 311287659613.97015,
-          "timeSpentAlive": 4656328066.435303
+          "spawnedAt": 377720117702.4876,
+          "timeSpentAlive": 9164288180.348328
         },
         {
           "alive": false,
           "count": 1,
           "name": "#39",
-          "spawnedAt": 318943987680.40546,
-          "timeSpentAlive": 6428112277.694458
-        },
-        {
-          "alive": false,
-          "count": 3,
-          "name": "/monsters/veyes",
-          "spawnedAt": 426114517678.58093,
-          "timeSpentAlive": 11306992272.913147
+          "spawnedAt": 389884405882.83594,
+          "timeSpentAlive": 6650664206.477844
         },
         {
           "alive": false,
           "count": 1,
           "name": "#40",
-          "spawnedAt": 328372099958.0999,
-          "timeSpentAlive": 25424344424.741272
+          "spawnedAt": 399535070089.3138,
+          "timeSpentAlive": 22465616593.304016
         },
         {
           "alive": false,
           "count": 1,
           "name": "#41",
-          "spawnedAt": 356796444382.8412,
+          "spawnedAt": 425000686682.6178,
           "timeSpentAlive": 6428112277.694458
         },
         {
           "alive": false,
           "count": 1,
           "name": "#42",
-          "spawnedAt": 366224556660.53564,
-          "timeSpentAlive": 4656328066.435303
+          "spawnedAt": 434428798960.31226,
+          "timeSpentAlive": 5101431924.002075
         },
         {
           "alive": false,
           "count": 1,
           "name": "#43",
-          "spawnedAt": 373880884726.97095,
-          "timeSpentAlive": 4953063971.479797
+          "spawnedAt": 442530230884.31433,
+          "timeSpentAlive": 7466687945.350281
         },
         {
           "alive": false,
           "count": 1,
           "name": "#44",
-          "spawnedAt": 381833948698.45074,
-          "timeSpentAlive": 8570816370.259277
+          "spawnedAt": 452996918829.6646,
+          "timeSpentAlive": 4730512042.696411
         },
         {
           "alive": false,
           "count": 1,
           "name": "#45",
-          "spawnedAt": 393404765068.71,
-          "timeSpentAlive": 29709752609.87091
+          "spawnedAt": 460727430872.361,
+          "timeSpentAlive": 40942560906.52295
         },
         {
           "alive": false,
           "count": 1,
           "name": "#46",
-          "spawnedAt": 426114517678.58093,
-          "timeSpentAlive": 6428112277.694458
+          "spawnedAt": 504669991778.884,
+          "timeSpentAlive": 8793368299.042664
         },
         {
           "alive": false,
           "count": 1,
           "name": "#47",
-          "spawnedAt": 435542629956.2754,
-          "timeSpentAlive": 2958727831.437256
+          "spawnedAt": 516463360077.92664,
+          "timeSpentAlive": 7244136016.566895
         },
         {
           "alive": false,
           "count": 1,
           "name": "#48",
-          "spawnedAt": 441501357787.71265,
-          "timeSpentAlive": 4507960113.913025
+          "spawnedAt": 526707496094.4935,
+          "timeSpentAlive": 7021584087.783508
         },
         {
           "alive": false,
           "count": 1,
           "name": "#49",
-          "spawnedAt": 449009317901.6257,
-          "timeSpentAlive": 4656328066.435303
+          "spawnedAt": 536729080182.27704,
+          "timeSpentAlive": 7244136016.566895
         },
         {
           "alive": false,
           "count": 1,
           "name": "#50",
-          "spawnedAt": 456665645968.061,
-          "timeSpentAlive": 29709752609.87091
+          "spawnedAt": 546973216198.84393,
+          "timeSpentAlive": 31036432963.56305
         },
         {
           "alive": false,
           "count": 1,
           "name": "/monsters/griffin",
-          "spawnedAt": 456665645968.061,
-          "timeSpentAlive": 29709752609.87091
-        },
-        {
-          "alive": false,
-          "count": 1,
-          "name": "/monsters/frog",
-          "spawnedAt": 518863670611.0657,
-          "timeSpentAlive": 4285408185.1296387
+          "spawnedAt": 546973216198.84393,
+          "timeSpentAlive": 31036432963.56305
         }
       ],
       "trialCurrentTier": 0,
