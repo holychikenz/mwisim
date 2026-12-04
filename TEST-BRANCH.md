@@ -75,3 +75,42 @@ These rules come from the game Discord, 2026-11-18, answered by a dev (Cow role)
 - The dump cross-checks in `dropCredit.test.mjs` and `guildBuffs.test.mjs` still read the **live**
   `milkyway_client_info.json`, not the test dump.
 - The live and test dumps both report `gameVersion` `v1.20260927.0`, so the version string alone does not tell them apart.
+
+## Dragon patch (test dump 2026-12-04): assumptions to confirm with the dev
+
+Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]` is a guess to put to the dev.
+
+**Tiers** (`unit.rs` `monster_pre_update`, `tier_exp_multiplier`; `shared/drops.js`)
+- Stamina level multiplier `1 + 0.5T` (was `0.25T`). `[U]` Intelligence (hence MP) stays at `0.25T`; the notes name only Stamina.
+- XP multiplier T0–T5 = 1 / 1.5 / 2.25 / 3.25 / 4.5 / 6. `[U]` The `+5T` base-XP bonus is unchanged.
+- Common drop table tier factor `1 + 0.2T` (was `0.1T`); `dropRatePerDifficultyTier` is unchanged; the rare table still takes none `[U]`.
+- Labyrinth and trial monsters spawn at tier 0, so none of this reaches them, as the notes say. Dungeon loot is chests, which are not modelled, so only stamina and XP reach dungeons.
+
+**Opening cooldowns** (`unit.rs` `reset_cooldowns`, `lib.rs`)
+- A monster's first use of each ability is at `U[0.3, 0.7)` × cooldown after spawn; specials (`isSpecialAbility`: the five auras, Insanity, Invincible, Promote, Revive) `U[0.1, 0.4)`. Haste shortens the cooldown first, as before.
+- `[U]` This now holds in the labyrinth and guild trials too (the notes retire "exactly 50%" there), so the setting's `auto` is `random` everywhere. `half` now means the midpoint (0.5, specials 0.25) `[U]`.
+
+**Overall Resistance** (`CombatDetails::overall_resistance`): `(armor + (water + nature + fire)/3) / 2`, on the post-buff totals `[U]`.
+
+**Dragonbreath** (`utilities.rs` `process_attack`, `simulator.rs` cast scheduling, `trigger.rs`)
+- Charged (`isCharged`): the 5 s `castDuration` is the charge. `[U]` Cast speed does not shorten it (the dragons have `totalCastSpeed` 0.135–0.18).
+- A stun or silence of the caster interrupts the charge. `[U]` No MP is spent and no cooldown starts (MP and cooldown are paid at cast end, which never comes), so the dragon may start a new charge as soon as it can act.
+- Hit chance: `(10 + caster Attack level)` against `(10 + target Defense level)` in the usual `^1.4` formula, with no style accuracy/evasion bonuses `[U]`.
+- Damage: `baseDamageRatio` (4, +0.04/level) × `(10 + caster Attack level)` `[U: the notes say "damage uses the caster's Attack level"]`. No amplify, no penetration, crits on the caster's flat crit rate `[U]`. Thorns do not reflect it `[U]`; retaliation does (unchanged code path) `[U]`.
+- Mitigation: the normal `100/(100+r)` with `r = target Overall Resistance + Dragonbreath Resistance` `[U]`. Dragon Scale Coffee's buff is **flat 300** Dragonbreath Resistance in the data, which only makes sense as a resistance number, not a ratio.
+- Charging Status trigger: active while a charged cast is in progress (`charge_end >= now`). Dragon Scale Coffee trigger: an exact-buff condition on `/buff_uniques/dragon_scale_coffee`, like the other coffees.
+
+**Provoke** (`simulator.rs` `apply_expose`)
+- The caster gets `/buff_types/expose` (ratio 0.04, +0.0004/level, data `ratioBoostCap` 0.5, data duration 65 s = the Provoke buff's).
+- Any enemy that attacks the caster loses `min(0.5, expose × caster OR / 100)` of its armor and of each resistance for **6 s** (the notes; the data's 65 s is the caster's buff). `[U]` Applied on a hit or a miss, by auto-attacks and abilities alike; a ratio cut of the base value like every ratio buff; a second attack refreshes rather than stacks; several provoking tanks follow the usual same-`uniqueHrid` rule.
+- The cap is hard-coded (`EXPOSE_CAP`, the data's 0.5).
+
+**Shield Bash**: bonus damage `overallResistanceDamageRatio` (1, +0.01/level) × caster OR, in place of 0.7 × armor (data). The self buffs flagged `isPerDamageDealt` give `0.2 × damage this cast dealt` flat armor and each resistance for 10 s. `[U]` A miss (0 damage) gives a 0 buff that still refreshes the old one.
+
+**Thorns and retaliation**: take the owner's amplify (thorns: of the reflected damage type; retaliation: physical) and can crit on the owner's flat crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. **Shatter is not modelled**: it exists only on talismans, which are not modelled. Smite and the talisman Attack Speed fix likewise wait for talismans.
+
+**Data vs notes discrepancies**
+- Provoke expose `duration` 65 s in the data vs "6 seconds" in the notes (modelled: 6 s on the attacker, 65 s on the caster).
+- "Removed the Defense Experience bonus from bulwarks": the data removes it only from `griffin_bulwark(_refined)` and `spiked_bulwark`; the tiered bulwarks (cheese … holy) still carry `defenseExperience` 0.01–0.06.
+- Combat zones' `baseTimeCost` dropped 15 s → 3 s in the data (no patch note; the sim does not read it; probably a test-server convenience).
+- Not in the notes (skilling): Processing Tea 15% → 12%, the processing personal buff 20% → 16%, and changed transmute tables (Ancient Log/Lumber, Eternal Milk/Cheese added).
