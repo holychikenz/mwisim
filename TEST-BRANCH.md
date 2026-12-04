@@ -88,7 +88,7 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 
 **Opening cooldowns** (`unit.rs` `reset_cooldowns`, `lib.rs`)
 - A monster's first use of each ability is at `U[0.3, 0.7)` × cooldown after spawn; specials (`isSpecialAbility`: the five auras, Insanity, Invincible, Promote, Revive) `U[0.1, 0.4)`. Haste shortens the cooldown first, as before.
-- `[U]` This now holds in the labyrinth and guild trials too (the notes retire "exactly 50%" there), so the setting's `auto` is `random` everywhere. `half` now means the midpoint (0.5, specials 0.25) `[U]`.
+- This now holds in the labyrinth and guild trials too, so the setting's `auto` is `random` everywhere (**confirmed by the dev, 2026-12-04**: no lab/normal difference any more). `half` now means the midpoint (0.5, specials 0.25) `[U]`.
 
 **Overall Resistance** (`CombatDetails::overall_resistance`): `(armor + (water + nature + fire)/3) / 2`, on the post-buff totals `[U]`.
 
