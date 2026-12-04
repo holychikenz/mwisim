@@ -4,7 +4,7 @@
 use crate::ability::AbilityEffect;
 use crate::js::{self, pow};
 use crate::rng::Mulberry32;
-use crate::unit::{style_index, Unit, MAGIC_STYLE, SMASH};
+use crate::unit::{style_index, Unit, ATTACK, DEFENSE, MAGIC_STYLE, SMASH};
 
 pub fn random_int(rng: &mut Mulberry32, mut min: f64, mut max: f64) -> f64 {
     if max < min {
@@ -63,15 +63,32 @@ pub fn process_attack(
         None => source.cd.cs.damage_type.clone(),
     };
 
-    let si = style_index(&combat_style).ok_or_else(|| format!("Unknown combat style: {combat_style}"))?;
-    let mut source_accuracy_rating = source.cd.accuracy_rating[si];
-    let source_auto_attack_max_damage = source.cd.max_damage[si];
-    let target_evasion_rating = target.cd.evasion_rating[si];
+    // Dragon patch: Dragonbreath rolls the caster's Attack level against the target's Defense level,
+    // as (10 + level) in the usual formulas, with no style bonuses [U].
+    let (mut source_accuracy_rating, source_auto_attack_max_damage, target_evasion_rating) =
+        if &*combat_style == "/combat_styles/dragonbreath" {
+            let atk = 10.0 + source.cd.levels[ATTACK];
+            (atk, atk, 10.0 + target.cd.levels[DEFENSE])
+        } else {
+            let si = style_index(&combat_style).ok_or_else(|| format!("Unknown combat style: {combat_style}"))?;
+            (source.cd.accuracy_rating[si], source.cd.max_damage[si], target.cd.evasion_rating[si])
+        };
 
     let s = &source.cd;
     let t = &target.cd;
     let (source_damage_multiplier, source_resistance, source_penetration, target_resistance, target_thorn_power, target_penetration, thorn_type) =
         match &*damage_type {
+            // Dragon patch: reduced by Overall Resistance (+ Dragonbreath Resistance), no amplify,
+            // penetration or thorns [U].
+            "/damage_types/dragonbreath" => (
+                1.0,
+                s.overall_resistance(),
+                0.0,
+                t.overall_resistance() + t.dragonbreath_resistance,
+                0.0,
+                0.0,
+                "elementalThorns",
+            ),
             "/damage_types/physical" => (
                 1.0 + s.cs.physical_amplify,
                 s.total_armor,
@@ -129,8 +146,9 @@ pub fn process_attack(
 
     let base_damage_flat = effect.map(|e| e.damage_flat).unwrap_or(0.0);
     let base_damage_ratio = effect.map(|e| e.damage_ratio).unwrap_or(1.0);
+    // Dragon patch: Shield Bash's bonus is overallResistanceDamageRatio x Overall Resistance (was armor).
     let armor_damage_ratio_flat = match effect {
-        Some(e) => e.armor_damage_ratio * s.total_armor,
+        Some(e) => e.armor_damage_ratio * s.total_armor + e.overall_resistance_damage_ratio * s.overall_resistance(),
         None => 0.0,
     };
 
@@ -185,11 +203,15 @@ pub fn process_attack(
         let target_task_damage_multiplier = 1.0;
         let source_damage_taken_multiplier = 1.0 + source.cd.cs.damage_taken;
         let target_damage_multiplier = target_task_damage_multiplier * source_damage_taken_multiplier;
-        let thorns_damage_roll = random_int(
+        // Dragon patch: thorns take the owner's amplify for the reflected type and can crit [U: as an attack crit].
+        let amp = 1.0 + reflect_amplify(target, &damage_type);
+        let (min, max) = reflect_crit(
             rng,
-            1.0,
-            target_damage_multiplier * target.cd.defensive_max_damage * (1.0 + target_resistance / 100.0) * target_thorn_power,
+            target,
+            amp,
+            amp * target_damage_multiplier * target.cd.defensive_max_damage * (1.0 + target_resistance / 100.0) * target_thorn_power,
         );
+        let thorns_damage_roll = random_int(rng, min, max);
         let mitigated_thorns_damage = (source_damage_taken_ratio * thorns_damage_roll).ceil();
         thorn_damage_done = js::min(mitigated_thorns_damage, source.cd.current_hitpoints);
         source.cd.current_hitpoints -= thorn_damage_done;
@@ -215,9 +237,12 @@ pub fn process_attack(
             let mut premitigated_damage = damage_roll;
             premitigated_damage = js::min(premitigated_damage, target.cd.defensive_max_damage * 5.0);
 
-            let retaliation_min_damage = retaliation_damage_multiplier * target.cd.cs.retaliation * premitigated_damage;
+            // Dragon patch: retaliation (physical) takes the owner's physical amplify and can crit [U].
+            let amp = 1.0 + target.cd.cs.physical_amplify;
+            let retaliation_min_damage = amp * retaliation_damage_multiplier * target.cd.cs.retaliation * premitigated_damage;
             let retaliation_max_damage =
-                retaliation_damage_multiplier * target.cd.cs.retaliation * (target.cd.defensive_max_damage + premitigated_damage);
+                amp * retaliation_damage_multiplier * target.cd.cs.retaliation * (target.cd.defensive_max_damage + premitigated_damage);
+            let (retaliation_min_damage, retaliation_max_damage) = reflect_crit(rng, target, retaliation_min_damage, retaliation_max_damage);
             let retaliation_damage_roll = random_int(rng, retaliation_min_damage, retaliation_max_damage);
             let mitigated = (source_damage_taken_ratio * retaliation_damage_roll).ceil();
             retaliation_damage_done = js::min(mitigated, source.cd.current_hitpoints);
@@ -253,6 +278,27 @@ pub fn process_attack(
         hp_drain,
         mana_leech_mana,
     })
+}
+
+/// The reflector's amplify for the incoming damage type (thorns reflect that type).
+fn reflect_amplify(owner: &Unit, damage_type: &str) -> f64 {
+    match damage_type {
+        "/damage_types/physical" => owner.cd.cs.physical_amplify,
+        "/damage_types/water" => owner.cd.cs.water_amplify,
+        "/damage_types/nature" => owner.cd.cs.nature_amplify,
+        "/damage_types/fire" => owner.cd.cs.fire_amplify,
+        _ => 0.0,
+    }
+}
+
+/// Dragon patch: a thorns/retaliation crit, as an attack crit (max x (1 + critDamage), min = max),
+/// on the owner's flat critical rate only [U]. No draw at 0% so crit-less runs keep their RNG stream.
+fn reflect_crit(rng: &mut Mulberry32, owner: &Unit, min: f64, max: f64) -> (f64, f64) {
+    if owner.cd.cs.critical_rate > 0.0 && rng.next_f64() < owner.cd.cs.critical_rate {
+        let m = max * (1.0 + owner.cd.cs.critical_damage);
+        return (m, m);
+    }
+    (min, max)
 }
 
 /// The heal roll of processHeal / processRevive (read from the source only).

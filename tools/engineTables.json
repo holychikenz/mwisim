@@ -168,7 +168,8 @@
     "/combat_trigger_conditions/fracturing_impact",
     "/combat_trigger_conditions/maim",
     "/combat_trigger_conditions/curse",
-    "/combat_trigger_conditions/weaken"
+    "/combat_trigger_conditions/weaken",
+    "/combat_trigger_conditions/dragon_scale_coffee"
   ],
   "PREFIX_BUFF_CONDITIONS": [
     "/combat_trigger_conditions/critical_aura",
@@ -197,6 +198,7 @@
     "/combat_trigger_conditions/stun_status": "STUN_STATUS",
     "/combat_trigger_conditions/blind_status": "BLIND_STATUS",
     "/combat_trigger_conditions/silence_status": "SILENCE_STATUS",
-    "/combat_trigger_conditions/boss_status": "BOSS_STATUS"
+    "/combat_trigger_conditions/boss_status": "BOSS_STATUS",
+    "/combat_trigger_conditions/charging_status": "CHARGING_STATUS"
   }
 }

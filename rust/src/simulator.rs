@@ -33,6 +33,10 @@ const MAX_PARRY_ATTEMPTS: f64 = 5.0;
 const MIN_MAX_TICKS: u64 = 5_000_000;
 const MAX_TICKS_PER_SIM_HOUR: f64 = 100_000.0;
 const EXPIRE_15S: f64 = 15000000000.0;
+/// Dragon patch notes: Provoke's debuff on attackers lasts 6 s (the data's 65 s is the caster's Expose buff).
+const EXPOSE_DURATION: f64 = 6000000000.0;
+/// The data's ratioBoostCap on /buff_uniques/provoke_expose.
+const EXPOSE_CAP: f64 = 0.5;
 
 /// A side of the fight: `this.players` or `this.enemies`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -92,6 +96,8 @@ pub struct Sim<'a> {
     dungeons_timed_out: f64,
     fresh_run_pending: bool,
     random_start: bool,
+    /// Dragon patch: damage dealt so far by the cast in progress (Shield Bash's per-damage buffs).
+    last_cast_damage: f64,
     pub trace: Option<TraceCfg>,
     pub trace_out: Vec<String>,
     events_processed: u64,
@@ -140,6 +146,7 @@ impl<'a> Sim<'a> {
             dungeons_timed_out: 0.0,
             fresh_run_pending: false,
             random_start,
+            last_cast_damage: 0.0,
             trace: None,
             trace_out: Vec::new(),
             events_processed: 0,
@@ -961,6 +968,31 @@ impl<'a> Sim<'a> {
         self.add(now + EXPIRE_15S, Kind::WeakenExpiration { src: r, amount });
     }
 
+    /// Dragon patch, Provoke: an enemy that attacks a unit with Expose loses
+    /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
+    /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
+    fn apply_expose(&mut self, source: usize, target: usize) {
+        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).iter().map(|(r, _)| r).sum();
+        if expose <= 0.0 {
+            return;
+        }
+        let cut = js::min(EXPOSE_CAP, expose * self.units[target].cd.overall_resistance() / 100.0);
+        let now = self.simulation_time;
+        let from = self.units[target].uid;
+        let buffs: Vec<Buff> = [
+            ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
+            ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
+            ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
+            ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
+        ]
+        .iter()
+        .map(|(u, t)| Buff::synth(u, t, -cut, 0.0, EXPOSE_DURATION))
+        .collect();
+        self.units[source].add_buffs(&buffs, Some(now), Some(from));
+        let r = self.uref(source);
+        self.add(now + EXPOSE_DURATION, Kind::CheckBuffExpiration { src: r });
+    }
+
     fn hit_of(r: &AttackResult) -> Hit {
         if r.did_hit {
             Hit::Dmg(r.damage_done)
@@ -1024,6 +1056,7 @@ impl<'a> Sim<'a> {
             if self.units[target].cd.cs.weaken > 0.0 {
                 self.apply_weaken(source, target);
             }
+            self.apply_expose(source, target);
 
             if !mayhem || r.did_hit || k == n_alive - 1 {
                 let ty = if parry_target.is_some() { "parry" } else { "autoAttack" };
@@ -1282,10 +1315,17 @@ impl<'a> Sim<'a> {
                 }
                 if !skip {
                     let u = &self.units[i];
-                    let mut cast = u.abilities[slot].as_ref().expect("slot").cast_duration;
-                    cast /= 1.0 + u.cd.cs.cast_speed;
+                    let a = u.abilities[slot].as_ref().expect("slot");
+                    let (mut cast, charged) = (a.cast_duration, a.is_charged);
+                    // Dragon patch: a charge lasts its full castDuration; cast speed does not shorten it [U].
+                    if !charged {
+                        cast /= 1.0 + u.cd.cs.cast_speed;
+                    }
                     let r = self.uref(i);
                     self.add(now + cast, Kind::AbilityCastEnd { src: r, slot });
+                    if charged {
+                        self.units[i].charge_end = Some(now + cast);
+                    }
                     used = true;
                 }
             }
@@ -1551,6 +1591,8 @@ impl<'a> Sim<'a> {
     // ---- abilities ----
 
     fn try_use_ability(&mut self, src0: usize, slot: usize) -> R<bool> {
+        self.units[src0].charge_end = None;
+        self.last_cast_damage = 0.0;
         if !self.can_use_ability(src0, slot, true) {
             return Ok(false);
         }
@@ -1676,7 +1718,23 @@ impl<'a> Sim<'a> {
         if &*e.target_type != "self" {
             return Err(format!("Unsupported target type for buff ability effect: {}", e.target_type));
         }
-        self.units[si].add_buffs(buffs, Some(now), None);
+        // Dragon patch: an isPerDamageDealt buff (Shield Bash) is flatBoost x the damage this cast dealt.
+        if buffs.iter().any(|b| b.is_per_damage_dealt) {
+            let dealt = self.last_cast_damage;
+            let scaled: Vec<Buff> = buffs
+                .iter()
+                .map(|b| {
+                    let mut b = b.clone();
+                    if b.is_per_damage_dealt {
+                        b.flat_boost *= dealt;
+                    }
+                    b
+                })
+                .collect();
+            self.units[si].add_buffs(&scaled, Some(now), None);
+        } else {
+            self.units[si].add_buffs(buffs, Some(now), None);
+        }
         let r = self.uref(si);
         for b in buffs {
             self.add(now + b.duration, Kind::CheckBuffExpiration { src: r });
@@ -1798,6 +1856,8 @@ impl<'a> Sim<'a> {
                 // Stun/blind/silence: guarded by `didHit && chance > 0 &&`, so no draw otherwise.
                 if r.did_hit && e.stun_chance > 0.0 && self.rng.next_f64() < (e.stun_chance * 100.0 / (100.0 + self.units[target].cd.cs.tenacity)) {
                     self.units[target].is_stunned = true;
+                    // Dragon patch: a stun interrupts a charge; no MP is spent and no cooldown starts [U].
+                    self.units[target].charge_end = None;
                     let exp = now + e.stun_duration;
                     self.units[target].stun_expire_time = Some(exp);
                     let uid = self.units[target].uid;
@@ -1821,6 +1881,7 @@ impl<'a> Sim<'a> {
                 }
                 if r.did_hit && e.silence_chance > 0.0 && self.rng.next_f64() < (e.silence_chance * 100.0 / (100.0 + self.units[target].cd.cs.tenacity)) {
                     self.units[target].is_silenced = true;
+                    self.units[target].charge_end = None;
                     let exp = now + e.silence_duration;
                     self.units[target].silence_expire_time = Some(exp);
                     self.clear_matching_type_and_source(Ty::SilenceExpiration, target);
@@ -1839,6 +1900,8 @@ impl<'a> Sim<'a> {
                 if self.units[target].cd.cs.weaken > 0.0 {
                     self.apply_weaken(si, target);
                 }
+                self.apply_expose(si, target);
+                self.last_cast_damage += r.damage_done;
                 let th = self.hrid(target);
                 self.sim_result.add_attack(&sh, &th, ahrid, Self::hit_of(&r));
                 self.record_reflects(si, target, &r);

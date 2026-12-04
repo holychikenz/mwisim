@@ -215,7 +215,7 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
     let random_start = match req.settings.monster_start_cooldown.as_str() {
         "half" => false,
         "random" => true,
-        _ => lab.is_none(), // "auto": half in the labyrinth context, random in zone, dungeon and trial
+        _ => true, // "auto": random everywhere since the dragon patch (the labyrinth was a flat half before)
     };
     let limit = if trial_req.is_some() { TRIAL_DURATION_NS } else { req.simulation_time_limit.unwrap_or(f64::NAN) };
     let run_limits = match &req.run_limits {

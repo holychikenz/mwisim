@@ -178,7 +178,16 @@ pub struct CombatDetails {
     pub ability_haste: f64,
     pub tenacity: f64,
     pub total_threat: f64,
+    /// Dragon patch: flat, from Dragon Scale Coffee; added to Overall Resistance against Dragonbreath [U].
+    pub dragonbreath_resistance: f64,
     pub cs: CombatStats,
+}
+
+impl CombatDetails {
+    /// Dragon patch: the average of armor and the average of the three elemental resistances.
+    pub fn overall_resistance(&self) -> f64 {
+        (self.total_armor + (self.total_water_resistance + self.total_nature_resistance + self.total_fire_resistance) / 3.0) / 2.0
+    }
 }
 
 impl Default for CombatDetails {
@@ -199,6 +208,7 @@ impl Default for CombatDetails {
             total_fire_resistance: 0.4,
             ability_haste: 0.0,
             tenacity: 0.0,
+            dragonbreath_resistance: 0.0,
             total_threat: 100.0,
             cs: CombatStats::default(),
         }
@@ -210,6 +220,14 @@ pub const SLASH: usize = 1;
 pub const SMASH: usize = 2;
 pub const RANGED_STYLE: usize = 3;
 pub const MAGIC_STYLE: usize = 4;
+
+/// Dragon patch XP multiplier, T0..T5 (was 1 + 0.5T). A fractional tier interpolates [U: never happens in game].
+pub fn tier_exp_multiplier(tier: f64) -> f64 {
+    const T: [f64; 6] = [1.0, 1.5, 2.25, 3.25, 4.5, 6.0];
+    let t = tier.clamp(0.0, 5.0);
+    let (i, f) = (t.floor() as usize, t.fract());
+    if f == 0.0 { T[i] } else { T[i] + f * (T[i + 1] - T[i]) }
+}
 
 pub fn style_index(hrid: &str) -> Option<usize> {
     match hrid {
@@ -260,6 +278,8 @@ pub struct Unit {
     pub blind_expire_time: Option<f64>,
     pub is_silenced: bool,
     pub silence_expire_time: Option<f64>,
+    /// Dragon patch: end time of a charged cast (Dragonbreath) in progress; the Charging Status trigger.
+    pub charge_end: Option<f64>,
     pub is_out_of_mana: bool,
     pub pending_action_count: u32,
     /// Unboosted base levels (staminaLevel .. magicLevel on the unit).
@@ -301,6 +321,7 @@ impl Unit {
             blind_expire_time: None,
             is_silenced: false,
             silence_expire_time: None,
+            charge_end: None,
             is_out_of_mana: false,
             pending_action_count: 0,
             base: [1.0; 7],
@@ -357,7 +378,7 @@ impl Unit {
     }
 
     /// `_buffBoostsFor`: the (ratio, flat) records of one type, in order.
-    fn boosts(&self, ord: u16) -> Vec<(f64, f64)> {
+    pub(crate) fn boosts(&self, ord: u16) -> Vec<(f64, f64)> {
         self.combat_buffs
             .iter()
             .filter(|(_, b)| b.type_ord == ord)
@@ -418,12 +439,14 @@ impl Unit {
         let d = &st.data.combat_details;
         let tier = m.difficulty_tier;
         let level_multiplier = 1.0 + 0.25 * tier;
+        // Dragon patch: stamina scales 50%/tier (was 25%); the other levels are unchanged [U].
+        let stamina_multiplier = 1.0 + 0.5 * tier;
         let def_level_multiplier = 1.0 + 0.15 * tier;
         let level_bonus = 20.0 * tier;
         let lsf = m.room_level / 100.0;
         let (asb, csb, ahb) = (m.trial_attack_speed_bonus, m.trial_cast_speed_bonus, m.trial_ability_haste_bonus);
 
-        self.base[STAMINA] = level_multiplier * (d.stamina_level + level_bonus) * lsf;
+        self.base[STAMINA] = stamina_multiplier * (d.stamina_level + level_bonus) * lsf;
         self.base[INTELLIGENCE] = level_multiplier * (d.intelligence_level + level_bonus) * lsf;
         self.base[ATTACK] = level_multiplier * (d.attack_level + level_bonus) * lsf;
         self.base[MELEE] = level_multiplier * (d.melee_level + level_bonus) * lsf;
@@ -431,7 +454,7 @@ impl Unit {
         self.base[RANGED] = level_multiplier * (d.ranged_level + level_bonus) * lsf;
         self.base[MAGIC] = level_multiplier * (d.magic_level + level_bonus) * lsf;
 
-        let exp_multiplier = 1.0 + 0.5 * tier;
+        let exp_multiplier = tier_exp_multiplier(tier);
         let exp_bonus = 5.0 * tier;
         self.experience = exp_multiplier * (st.data.experience + exp_bonus);
 
@@ -621,6 +644,7 @@ impl Unit {
         let threat = bst(bt!("/buff_types/threat"));
         let retaliation = bst(bt!("/buff_types/retaliation")).1;
         let tenacity = bst(bt!("/buff_types/tenacity")).1;
+        let dragonbreath_resistance = bst(bt!("/buff_types/dragonbreath_resistance")).1;
 
         let cd = &mut self.cd;
         cd.cs.physical_amplify += pa;
@@ -701,6 +725,7 @@ impl Unit {
 
         cd.cs.retaliation += retaliation;
         cd.cs.tenacity += tenacity;
+        cd.dragonbreath_resistance = dragonbreath_resistance;
     }
 
     // ---- buff instances ----
@@ -914,6 +939,7 @@ impl Unit {
         self.silence_expire_time = None;
         self.is_blinded = false;
         self.blind_expire_time = None;
+        self.charge_end = None;
         self.cd.cs.damage_taken = 0.0;
     }
 
@@ -947,10 +973,13 @@ impl Unit {
                 if haste > 0.0 {
                     cooldown = cooldown * 100.0 / (100.0 + haste);
                 }
+                // Dragon patch: first use at U[0.3, 0.7) x cooldown after spawn, specials
+                // (auras, Insanity, Invincible, Promote, Revive) U[0.1, 0.4); "half" takes the midpoint [U].
+                let (lo, hi) = if a.is_special_ability { (0.1, 0.4) } else { (0.3, 0.7) };
                 if !random_start {
-                    a.last_used = now - (cooldown * 0.5).floor();
+                    a.last_used = now - (cooldown * (1.0 - (lo + hi) / 2.0)).floor();
                 } else {
-                    a.last_used = now - (cooldown * 0.5).floor() + (rng.next_f64() * cooldown * 0.5).floor();
+                    a.last_used = now - (cooldown * (1.0 - lo)).floor() + (rng.next_f64() * cooldown * (hi - lo)).floor();
                 }
             }
         }
@@ -1245,7 +1274,8 @@ mod tests {
         assert!(stray.is_empty(), "monster zero-fill names outside EQUIPMENT_COMBAT_STATS: {stray:?}");
 
         // Every numeric stat any item grants is summed, or excluded for a stated reason.
-        const UNSUMMED: [&str; 3] = ["attackInterval", "foodSlots", "drinkSlots"]; // weapon / pouch sourced
+        // weapon / pouch sourced; then the talisman belts' stats, unmodelled on `test` until talismans are (TEST-BRANCH.md).
+        const UNSUMMED: [&str; 5] = ["attackInterval", "foodSlots", "drinkSlots", "talismanPower", "talismanSlots"];
         let items: serde_json::Value = serde_json::from_str(&crate::test_support::read("src/combatsimulator/data/itemDetailMap.json")).unwrap();
         let mut missing = std::collections::BTreeSet::new();
         for item in items.as_object().unwrap().values() {

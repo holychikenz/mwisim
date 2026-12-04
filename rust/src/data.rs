@@ -35,6 +35,9 @@ pub struct RawBuff {
     pub multiplier_for_skill_hrid: Option<String>,
     #[serde(default)]
     pub multiplier_per_skill_level: Option<f64>,
+    /// Dragon patch: Shield Bash's buffs scale with the damage the cast dealt.
+    #[serde(default)]
+    pub is_per_damage_dealt: bool,
 }
 
 /// A buff number. null is 0, as every JS use site makes it (arithmetic, `?? 0`, `|| 0`).
@@ -96,6 +99,10 @@ pub struct AbilityEffectData {
     pub armor_damage_ratio: f64,
     #[serde(default = "nan")]
     pub armor_damage_ratio_level_bonus: f64,
+    #[serde(default)]
+    pub overall_resistance_damage_ratio: f64,
+    #[serde(default)]
+    pub overall_resistance_damage_ratio_level_bonus: f64,
     #[serde(default = "nan")]
     pub hp_drain_ratio: f64,
     #[serde(default = "nan")]
@@ -132,6 +139,9 @@ pub struct AbilityData {
     pub cast_duration: f64,
     #[serde(default)]
     pub is_special_ability: bool,
+    /// Dragon patch: castDuration is a charge that stun or silence interrupts.
+    #[serde(default)]
+    pub is_charged: bool,
     #[serde(default)]
     pub ability_effects: Vec<AbilityEffectData>,
     #[serde(default)]

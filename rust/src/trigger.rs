@@ -18,6 +18,7 @@ pub enum CondKind {
     BlindStatus,
     SilenceStatus,
     BossStatus,
+    ChargingStatus,
 }
 
 fn cond_kind(hrid: &str) -> CondKind {
@@ -33,6 +34,7 @@ fn cond_kind(hrid: &str) -> CondKind {
         Some("BLIND_STATUS") => CondKind::BlindStatus,
         Some("SILENCE_STATUS") => CondKind::SilenceStatus,
         Some("BOSS_STATUS") => CondKind::BossStatus,
+        Some("CHARGING_STATUS") => CondKind::ChargingStatus,
         _ => CondKind::Unknown,
     }
 }
@@ -188,6 +190,8 @@ impl Trigger {
             CondKind::SilenceStatus => TrigVal::Bool(u.is_silenced || u.silence_expire_time == Some(now)),
             // The game data's `isBoss`; players are never bosses.
             CondKind::BossStatus => TrigVal::Bool(u.monster().is_some_and(|m| m.st.data.is_boss)),
+            // Dragon patch: a charged cast (Dragonbreath) is in progress.
+            CondKind::ChargingStatus => TrigVal::Bool(u.charge_end.is_some_and(|t| t >= now)),
             CondKind::Unknown => return Err(format!("Unknown conditionHrid in trigger: {}", self.condition_hrid)),
         })
     }
@@ -285,11 +289,11 @@ mod tests {
     // triggerKinds.test.mjs: every condition of the retired 55-arm switch has a kind, in exactly one group; + boss_status.
     #[test]
     fn every_listed_condition_has_a_kind() {
-        assert_eq!(TRIGGER_CONDITION_KINDS.len(), 56, "the retired switch's 55 arms plus boss_status");
+        assert_eq!(TRIGGER_CONDITION_KINDS.len(), 58, "the retired switch's 55 arms plus boss_status, charging_status, dragon_scale_coffee");
         let mut names: Vec<_> = TRIGGER_CONDITION_KINDS.iter().map(|(h, _)| *h).collect();
         names.sort();
         names.dedup();
-        assert_eq!(names.len(), 56, "no condition appears in two groups");
+        assert_eq!(names.len(), 58, "no condition appears in two groups");
         for (h, _) in TRIGGER_CONDITION_KINDS {
             assert_ne!(cond_kind(h), CondKind::Unknown, "{h}");
         }
