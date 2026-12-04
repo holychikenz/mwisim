@@ -54,6 +54,7 @@ async function runOn(req) {
 
 /** `jsDigest`: the result's digest as the JS engine produced it under seed 1, re-pinned when audit-8 stopped
  *  a parry-killed caster dying twice (only monster deaths/timeSpentAlive moved). */
+// The digests are re-pinned on `test` for the dragon patch (monster opening cooldowns move every seeded stream).
 async function assertSame(req, jsDigest) {
   assert.equal(digest(canonical(await runOn(req))), jsDigest);
 }
@@ -66,13 +67,13 @@ test('a loose DTO (locked/unused slots without triggers, array achievements, nul
   p.abilities[1].level = null;
   p.equipment['/equipment_types/pouch'] = null; // one food slot
   p.food[2] = { hrid: p.food[0].hrid };
-  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'bcfd83ef2285a681f46282240106fda7d2633494c55873a339ad532f81eecec7');
+  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, '5eb8dc237e72f8a6ef92be2bc97e6521e5ecf6b032b0c454e1621d759eaeb01b');
 });
 
 const dojo = (over) => ({ uniqueHrid: '/buff_uniques/guild_building_dojo', typeHrid: '/buff_types/attack_level', ratioBoost: null, ratioBoostLevelBonus: null, flatBoost: 4, flatBoostLevelBonus: 0, duration: null, ...over });
 
 test('a null buff number is 0, as in JS; a string one is refused', { skip }, async () => {
-  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'f0cb224c4db8cd058f6cf61fc418ee250e024fa62a1962b3d23c378740784b0d');
+  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, '953c3680c49022192227dbcdf036e7b3b7955ce70ba39d676669c40303614edb');
   await assert.rejects(runOn({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo({ flatBoost: '4' })] }), /number or null/);
 });
 
@@ -246,7 +247,7 @@ test('a chunked trial batch fires onIteration once per iteration, in order, and 
   };
   const tw = await go();
   assert.deepEqual(tw.seen, Array.from({ length: iterations }, (_, i) => i + 1));
-  assert.equal(tw.d, 'f281c4f92df342e3d637b8bcb2d50c1c96e4389c117c143004f3a46157707aee'); // the JS loop's summaries
+  assert.equal(tw.d, '21972fdb2734bd0475e978d620bb21c6368a1ea3b9f8b44d3a44492bdfd87386'); // the JS loop's summaries, re-pinned on `test` for the dragon patch
 });
 
 test('the native backend refuses to run when pow differs from Math.pow', { skip }, async (t) => {

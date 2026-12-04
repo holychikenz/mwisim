@@ -161,8 +161,9 @@ fn gap_wipe_restart(seed: u32) -> Option<(f64, (f64, f64))> {
 // dungeonGapWipe.test.mjs, audit-1: a gap wipe in a dungeon neither throws nor skips wave 1.
 #[test]
 fn dungeon_gap_wipe_restarts_at_wave_1() {
-    // Seed 5 is the JS repro (pirate_cove T0, L150 magic, 2 h); the twin replays the same stream.
-    let (w, next) = gap_wipe_restart(5).expect("the seeded run must still hit a gap wipe");
+    // Seed 5 was the JS repro (pirate_cove T0, L150 magic, 2 h); the dragon patch's monster opening
+    // cooldowns moved the stream, and seed 7 is the first that still gap-wipes.
+    let (w, next) = gap_wipe_restart(7).expect("the seeded run must still hit a gap wipe");
     assert_eq!(next, (w + 3e9, 1.0), "the restart is wave 1, 3 s after the wipe");
 }
 
@@ -937,4 +938,152 @@ fn a_caster_killed_by_a_parry_dies_once() {
     assert!(sim.try_use_ability(1, slot).unwrap(), "the cast went off");
     assert_eq!(sim.units[1].cd.current_hitpoints, 0.0, "the parry killed the caster");
     assert_eq!(death_count(&sim, "/monsters/alligator"), Some(1.0));
+}
+
+// ---- Dragon patch (test dump 2026-12-04): one test per modelled mechanic --------------------------
+
+fn dragon(sim: &mut Sim, hrid: &str, tier: f64) -> usize {
+    sim.units.truncate(sim.n);
+    let uid = sim.next_uid;
+    sim.next_uid += 1;
+    let mut m = create_monster(sim.data, &mut sim.ability_cache, hrid, tier, 0.0, uid).expect("monster");
+    m.update_combat_details();
+    sim.units.push(m);
+    sim.enemies_on = true;
+    sim.units.len() - 1
+}
+
+/// (player 0, enemy m) as two mutable units.
+fn pm<'s>(sim: &'s mut Sim, m: usize) -> (&'s mut Unit, &'s mut Unit) {
+    let (p, e) = sim.units.split_at_mut(m);
+    (&mut p[0], &mut e[0])
+}
+
+#[test]
+fn dragon_patch_tier_scaling_stamina_and_xp() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 5.0);
+    let u = &sim.units[m];
+    assert_eq!(u.cd.levels[crate::unit::STAMINA], 3.5 * (325.0 + 100.0), "stamina 1 + 0.5T");
+    assert_eq!(u.cd.levels[crate::unit::INTELLIGENCE], 2.25 * (325.0 + 100.0), "intelligence still 1 + 0.25T");
+    assert_eq!(u.experience, 6.0 * (2375.0 + 25.0), "T5 XP x6");
+    let t: Vec<f64> = (0..6).map(|t| crate::unit::tier_exp_multiplier(t as f64)).collect();
+    assert_eq!(t, vec![1.0, 1.5, 2.25, 3.25, 4.5, 6.0]);
+}
+
+#[test]
+fn dragon_patch_opening_cooldowns() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    let m = dragon(&mut sim, "/monsters/elder_dragon", 2.0); // fierce_aura (special) from T2
+    let mut rng = Mulberry32::new(3);
+    sim.units[m].reset(0.0, false, &mut rng);
+    for a in sim.units[m].abilities.iter().flatten() {
+        let mid = if a.is_special_ability { 0.25 } else { 0.5 };
+        assert_eq!(a.last_used + a.cooldown_duration, a.cooldown_duration - (a.cooldown_duration * (1.0 - mid)).floor(), "{}", a.hrid);
+    }
+    for _ in 0..200 {
+        sim.units[m].reset(0.0, true, &mut rng);
+        for a in sim.units[m].abilities.iter().flatten() {
+            let f = (a.last_used + a.cooldown_duration) / a.cooldown_duration;
+            let (lo, hi) = if a.is_special_ability { (0.1, 0.4) } else { (0.3, 0.7) };
+            assert!(f >= lo - 1e-9 && f < hi + 1e-9, "{} ready at {f} x cd", a.hrid);
+        }
+    }
+}
+
+#[test]
+fn dragon_patch_overall_resistance() {
+    let mut u = blank_player(1, "p");
+    (u.cd.total_armor, u.cd.total_water_resistance, u.cd.total_nature_resistance, u.cd.total_fire_resistance) = (100.0, 40.0, 50.0, 60.0);
+    assert_eq!(u.cd.overall_resistance(), 75.0);
+}
+
+#[test]
+fn dragon_patch_dragonbreath_levels_and_resistance() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
+    let breath = Ability::new(sim.data, "/abilities/dragonbreath", 1.0, None).unwrap();
+    let e = &breath.effects[0];
+    let (b, a) = pm(&mut sim, m);
+    b.cd.evasion_rating = [1e12; 5]; // ignored: Dragonbreath rolls Attack level against Defense level
+    b.cd.current_hitpoints = 1e9;
+    let (mut hits, mut dmg) = (0, 0.0);
+    for seed in 0..50 {
+        let r = utilities::process_attack(&mut Mulberry32::new(seed), a, b, Some(e)).unwrap();
+        hits += r.did_hit as u32;
+        dmg += r.damage_done;
+    }
+    assert!(hits > 25, "style evasion must not apply: {hits}/50");
+    b.cd.dragonbreath_resistance = 300.0;
+    let mut dmg_res = 0.0;
+    for seed in 0..50 {
+        dmg_res += utilities::process_attack(&mut Mulberry32::new(seed), a, b, Some(e)).unwrap().damage_done;
+    }
+    assert!(dmg_res < 0.6 * dmg, "Dragonbreath Resistance adds to Overall Resistance: {dmg_res} vs {dmg}");
+}
+
+#[test]
+fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
+    let slot = sim.units[m].abilities.iter().position(|a| a.as_ref().is_some_and(|a| &*a.hrid == "/abilities/dragonbreath")).unwrap();
+    for (k, a) in sim.units[m].abilities.iter_mut().enumerate() {
+        if let Some(a) = a {
+            a.last_used = if k == slot { crate::js::MIN_SAFE_INTEGER } else { 1e18 };
+        }
+    }
+    sim.units[m].cd.current_manapoints = 1e6;
+    sim.simulation_time = 1e9;
+    sim.add_next_attack_event(m).unwrap();
+    assert_eq!(sim.units[m].charge_end, Some(6e9), "5 s charge, not shortened by cast speed 0.135");
+    let t = crate::trigger::Trigger::new(sim.data, &trigger("targeted_enemy", "charging_status", "is_active", 0.0));
+    assert!(t.is_active(&sim.units[0], Some(&sim.units[m]), None, None, 2e9).unwrap());
+    sim.units[m].clear_ccs(); // what a stun/silence does to the charge
+    assert!(!t.is_active(&sim.units[0], Some(&sim.units[m]), None, None, 2e9).unwrap());
+}
+
+#[test]
+fn dragon_patch_provoke_expose_cuts_attacker_armor() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/thorn_dragon", 0.0);
+    let expose = Buff::synth("/buff_uniques/provoke_expose", "/buff_types/expose", 0.04, 0.0, 65e9);
+    sim.units[0].add_buff(&expose, Some(0.0), None);
+    let or = sim.units[0].cd.overall_resistance();
+    let before = sim.units[m].cd.total_armor;
+    let base = 0.2 * sim.units[m].cd.levels[crate::unit::DEFENSE] + sim.units[m].cd.cs.armor;
+    sim.apply_expose(m, 0);
+    let cut = (0.04 * or / 100.0).min(0.5);
+    assert!((sim.units[m].cd.total_armor - (before - base * cut)).abs() < 1e-9, "{} {before} {cut}", sim.units[m].cd.total_armor);
+    let before_twice = sim.units[m].cd.total_armor;
+    sim.apply_expose(m, 0);
+    assert_eq!(sim.units[m].cd.total_armor, before_twice, "a second attack refreshes, it does not stack");
+}
+
+#[test]
+fn dragon_patch_shield_bash_buff_scales_with_damage() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let bash = Ability::new(sim.data, "/abilities/shield_bash", 1.0, None).unwrap();
+    assert_eq!(bash.effects[0].overall_resistance_damage_ratio, 1.0);
+    let before = sim.units[0].cd.total_fire_resistance;
+    sim.last_cast_damage = 500.0;
+    sim.ability_buff(0, false, &bash.effects[1]).unwrap();
+    assert_eq!(sim.units[0].cd.total_fire_resistance, before + 100.0, "20% of 500 damage");
+}
+
+#[test]
+fn dragon_patch_thorns_can_crit() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/thorn_dragon", 0.0); // physicalThorns 0.05
+    let (a, b) = pm(&mut sim, m);
+    (a.cd.total_armor, a.cd.cs.damage_taken, a.cd.current_hitpoints) = (0.0, 0.0, 1e9);
+    b.cd.current_hitpoints = 1e9;
+    let cap: f64 = b.cd.defensive_max_damage * (1.0 + b.cd.total_armor / 100.0) * b.cd.cs.physical_thorns;
+    (b.cd.cs.critical_rate, b.cd.cs.critical_damage) = (1.0, 1.0);
+    let r = utilities::process_attack(&mut Mulberry32::new(1), a, b, None).unwrap();
+    assert!(r.thorn_damage_done >= (2.0 * cap).floor(), "a certain crit doubles thorns: {} vs cap {cap}", r.thorn_damage_done);
 }

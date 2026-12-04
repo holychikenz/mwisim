@@ -94,14 +94,14 @@ test('a best-combination pass past the cap is refused; one swap at a time is cap
   const base = { ...BASE, simPlayers: [withGear(subject(), 'pouch', 'guzzling_pouch')] };
   const best = prepareSwapRun(base, { search: 'best', owned: consumables });
   // Every coordinate less what it never offers: the slotted stamina coffee, and the worn body, bow and pouch.
-  assert.equal(best.workload.candidates, 3 * 29 + 3 * 26);
+  assert.equal(best.workload.candidates, 3 * 30 + 3 * 26); // 30 drinks since Dragon Scale Coffee (test dump 2026-12-04)
   assert.ok(best.workload.candidates > 151);
   assert.match(best.refusal, /Untick some items/);
   assert.equal(prepareSwapRun(base, { search: 'best', owned: consumables, allowed: [] }).refusal, null);
   const swaps = prepareSwapRun(base, { search: 'swaps', owned: consumables });
   assert.equal(swaps.refusal, null);
   assert.equal(swaps.candidates.length, 150);
-  assert.equal(swaps.echo.skipped, 9);
+  assert.equal(swaps.echo.skipped, 12); // +3: Dragon Scale Coffee in each drink slot
 });
 
 test('a labyrinth swaps gear only', () => {

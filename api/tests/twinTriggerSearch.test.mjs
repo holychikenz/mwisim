@@ -43,10 +43,11 @@ async function search(engine) {
 
 test('a seeded trigger search ranks exactly as recorded on the twin', { skip, timeout: 300_000 }, async () => {
   const native = await search('native');
-  assert.equal(native.rows.length, 2);
+  assert.equal(native.rows.length, 3);
   // 31 search simulations + verification: the baseline and one finalist on 6 paired seeds (was 2 on one seed).
-  assert.equal(native.simulationsRun, 43);
+  assert.equal(native.simulationsRun, 62);
   // Re-pinned for audit-9 (paired, replicated verification): stages 1-3 are unchanged; the verify rows are
   // now replicate means with paired statistics, and the finalist's -0.9% is no longer called significant.
-  assert.equal(digest(canonical(native)), '187df3a7531e50a71e4630b637034801aae591c860c51b36fd700763082eb5e3');
+  // Re-pinned on `test` for the dragon patch: monster opening cooldowns moved every seeded stream.
+  assert.equal(digest(canonical(native)), '8f27570294a97757beaa8ee4d92306a95acba66e3069306b87c1b8b6402eeccb');
 });
