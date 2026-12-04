@@ -52,13 +52,20 @@ function guard(f) {
   }
 }
 
+/** `run` without the await, for callers that must stay synchronous (api/lib/unitDetails.js); load with wasmBackend() first. */
+export function runSync(json) {
+  if (!wasm) throw new Error('csim wasm engine not loaded (or dropped after a trap): await wasmBackend() first');
+  const m = wasm;
+  return guard(() => m.run(json, null));
+}
+
 export async function wasmBackend() {
   await load();
   return {
     run: async (json, onProgress) => { const m = await load(); return guard(() => m.run(json, onProgress ?? null)); },
     selftest: async (json) => { const m = await load(); return guard(() => m.selftest(json)); },
     itemValues: async (client, character, overrides = '') => { const m = await load(); return guard(() => m.item_values(client, character, overrides)); },
-    enhanceConfig: async (character) => { const m = await load(); return guard(() => m.enhance_config(character)); },
+    enhanceConfig: async (client, character) => { const m = await load(); return guard(() => m.enhance_config(client, character)); },
     enhanceCalculate: async (client, character, body) => { const m = await load(); return guard(() => m.enhance_calculate(client, character, body)); },
   };
 }

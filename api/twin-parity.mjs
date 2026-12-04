@@ -1,54 +1,56 @@
 #!/usr/bin/env node
 // =============================================================================
-// twin-parity — differential harness: the Rust twin (rust/) against the JS
-// engine, bit for bit, on the same seeded random stream.
+// twin-parity — differential harness: the Rust twin (rust/) against frozen
+// goldens (fixtures/twin/goldens.json), bit for bit, on the same seeded random
+// stream. The goldens were frozen on the retired JS engine and the twin matched
+// them before it was deleted; an intentional change re-freezes them.
 //
 //   npm run twin:check -- selftest [--engine=native|wasm]
 //   npm run twin:check -- check [--only=a,b] [--seeds=N] [--engines=native,wasm]
-//   npm run twin:trace -- <caseId> [--seed=N] [--limit=300000] [--engine=native|wasm]
+//   npm run twin:freeze -- [--only=a,b] [--seeds=N] [--engine=native|wasm]
+//   npm run twin:trace -- <caseId> [--seed=N] [--limit=300000] [--engines=native,wasm]
 //
-// `check` runs every case on both engines under withSeed and compares
+// `check` runs every case under withSeed on each engine and compares it with
+// the goldens, which `freeze` records (on wasm unless --engine says otherwise;
+// with --only it updates just those cases). Compared:
 // digest(canonical(result)) AND the end Math.random.state(): equal digests
 // with unequal end states mean the twin drew a different number of randoms
 // and happened to land on the same tree. Trial cases also compare the digest
 // of extractTrialSummary(result) and of aggregateTrialResults over 3
 // iterations on one stream. Exit 1 on any mismatch.
 //
-// `trace` records one line per processed event on both sides — time, type,
-// unit, rng state, heap size, HPs — finds the first record that differs, and
-// re-runs a deep window (heap contents) around it. The JS side is traced by
-// wrapping CombatSimulator.prototype.processEvent for the run; nothing is
-// installed otherwise, so this costs the engine nothing.
+// `trace` records one line per processed event on two twin backends (native
+// and wasm by default) — time, type, unit, rng state, heap size, HPs — finds
+// the first record that differs, and re-runs a deep window (heap contents)
+// around it.
 //
-// Both sides call the SAME product entry points (runSimulation,
-// runGuildTrialSimulation, the eval engine's runZone/runTrial); the only
-// difference is the backend registered in shared/twinEngine.js, which is what
-// CSIM_ENGINE sets in production. So the seams themselves are under test.
+// Every case calls the product entry points (runSimulation,
+// runGuildTrialSimulation, the eval engine's runZone/runTrial) with the backend
+// registered in shared/twinEngine.js, which is what CSIM_ENGINE sets in
+// production. So the seams themselves are under test.
 // =============================================================================
 
-import { readdirSync, readFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname, basename } from 'path';
 import { fileURLToPath } from 'url';
 
-import { withSeed, canonical, digest, firstDiffs, mulberry32 } from './lib/determinism.mjs';
+import { withSeed, canonical, digest, mulberry32 } from './lib/determinism.mjs';
 import { runSimulation, runGuildTrialSimulation, loadGameData } from './lib/simulator.js';
 import { allEvalCases, seedsFor, EVAL_HOURS, buildNamesFor, BUILDS } from './eval/cases.mjs';
 import { loadEngine } from './eval/engine.mjs';
 import { toCsimPlayer } from './bench/builds.mjs';
 import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest } from '../shared/twinEngine.js';
+import { TRIAL_START_TIER } from '../shared/trialLadder.js';
 import { nativeBackend } from './lib/twin/native.mjs';
 import { wasmBackend } from './lib/twin/wasm.mjs';
 
-const CombatSimulator = (await import('../src/combatsimulator/combatSimulator.js')).default;
-const GuildTrial = (await import('../src/combatsimulator/guildTrial.js')).default;
-const Labyrinth = (await import('../src/combatsimulator/labyrinth.js')).default;
-const Player = (await import('../src/combatsimulator/player.js')).default;
-const { extractTrialSummary, aggregateTrialResults } = await import('../src/combatsimulator/guildTrialStats.js');
+const { extractTrialSummary, aggregateTrialResults } = await import('../shared/guildTrialStats.js');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const DATA_DIR = join(ROOT, 'src', 'combatsimulator', 'data');
 const FIX_DIR = join(ROOT, 'fixtures', 'sim');
+const GOLDEN_FILE = join(ROOT, 'fixtures', 'twin', 'goldens.json');
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt = null) => {
@@ -66,7 +68,7 @@ const makeBackend = async (name) => {
   return make();
 };
 
-/** Run fn with backend b registered (null = the JS engine). */
+/** Run fn with backend b registered. */
 async function on(b, fn) {
   setTwinBackend(b);
   try {
@@ -82,12 +84,12 @@ async function on(b, fn) {
 
 const engine = await loadEngine(ROOT);
 const { gameData } = engine;
-setTwinBackend(null); // CSIM_ENGINE may be set; this harness picks per side
+setTwinBackend(null); // CSIM_ENGINE may be set; this harness picks per engine
 
 const trialAgg = (kase) => async () => {
   const summaries = [];
   for (let i = 0; i < 3; i++) summaries.push(extractTrialSummary(await engine.runTrial(kase)));
-  return aggregateTrialResults(summaries, { startTier: kase.startTier ?? GuildTrial.START_TIER });
+  return aggregateTrialResults(summaries, { startTier: kase.startTier ?? TRIAL_START_TIER });
 };
 
 function fixtureCases() {
@@ -135,19 +137,7 @@ function extraCases(nSeeds) {
   const jelly = { players: party(5, 600), trialHrid: '/guild_combat/jellyfish', startTier: 100, trialOptions: { enemyScale: 0.8 } };
   // A labyrinth with house rooms, achievements and a guild buff, so buffSources has every source.
   const labHouses = { players: [{ ...houses, food: [null, null, null], drinks: [null, null, null] }], labyrinth: { labyrinthHrid: '/monsters/cyclops', roomLevel: 60, crates: ['/items/expert_coffee_crate'] }, simulationTimeLimit: 1800e9 };
-  const lab = (spec) => () => {
-    const b = getTwinBackend();
-    if (b) return runTwin(b, twinRunRequest(structuredClone(spec)));
-    const { labyrinthHrid, roomLevel, crates } = spec.labyrinth;
-    const labyrinth = new Labyrinth(labyrinthHrid, roomLevel, crates);
-    const players = spec.players.map((dto) => {
-      const p = Player.createFromDTO(structuredClone(dto));
-      p.zoneBuffs = labyrinth.buffs;
-      p.extraBuffs = dto.extraBuffs || [];
-      return p;
-    });
-    return new CombatSimulator(players, null, labyrinth).simulate(spec.simulationTimeLimit);
-  };
+  const lab = (spec) => () => runTwin(getTwinBackend(), twinRunRequest(structuredClone(spec)));
   const trial = (spec, iterations) => () => runGuildTrialSimulation({ ...structuredClone(spec), iterations });
   return [
     { id: 'twin-houses', seeds: seeds('twin-houses'), run: () => runSimulation(structuredClone(housesReq)) },
@@ -172,22 +162,65 @@ async function seeded(b, seed, fn) {
   );
 }
 
-// ---- check ------------------------------------------------------------------
+// ---- check / freeze -----------------------------------------------------------
+
+/** The cases --only names, or all; exits 2 on an unknown id. */
+function selectCases(nSeeds) {
+  const only = flag('only');
+  const cases = allCases(nSeeds);
+  if (!only) return cases;
+  const want = new Set(only.split(','));
+  const missing = [...want].filter((id) => !cases.some((c) => c.id === id));
+  if (missing.length) {
+    console.error(`twin: unknown case id(s): ${missing.join(', ')}`);
+    process.exit(2);
+  }
+  return cases.filter((c) => want.has(c.id));
+}
+
+/** One case and seed on backend b: the golden record (digests and end rng states). */
+async function observe(b, kase, seed) {
+  const r = await seeded(b, seed, kase.run);
+  const rec = { digest: digest(canonical(r.value)), rng: r.state };
+  if (kase.trialResult) rec.summary = digest(canonical(extractTrialSummary(r.value)));
+  if (kase.agg) {
+    const a = await seeded(b, seed, kase.agg);
+    rec.agg = digest(canonical(a.value));
+    rec.aggRng = a.state;
+  }
+  return rec;
+}
+
+const readGoldens = () => (existsSync(GOLDEN_FILE) ? JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) : {});
+
+async function cmdFreeze() {
+  const nSeeds = Number(flag('seeds', '4'));
+  const engineName = flag('engine', 'wasm');
+  const cases = selectCases(nSeeds).filter((c) => !c.skip);
+  // --only updates those cases and keeps the rest; a full freeze rewrites the file, dropping retired cases.
+  const goldens = flag('only') ? readGoldens() : {};
+  const b = await makeBackend(engineName);
+  for (const kase of cases) {
+    goldens[kase.id] = {};
+    for (const seed of kase.seeds) goldens[kase.id][seed] = await observe(b, kase, seed);
+    console.log(`  FROZE    ${engineName} ${kase.id} (${kase.seeds.length} seeds)`);
+  }
+  b.close?.();
+  const sorted = Object.fromEntries(Object.keys(goldens).sort().map((id) => [id, goldens[id]]));
+  mkdirSync(dirname(GOLDEN_FILE), { recursive: true });
+  // One case per line: a re-freeze diffs as the cases it changed.
+  const lines = Object.entries(sorted).map(([id, bySeed]) => `  ${JSON.stringify(id)}: ${JSON.stringify(bySeed)}`);
+  writeFileSync(GOLDEN_FILE, `{\n${lines.join(',\n')}\n}\n`);
+  console.log(`\ntwin:freeze ${engineName}: ${cases.length} cases -> ${GOLDEN_FILE}`);
+}
+
+const FIELDS = [['digest', 'result'], ['rng', 'rng end state'], ['summary', 'trial summary'], ['agg', 'aggregate x3'], ['aggRng', 'aggregate x3 rng end state']];
 
 async function cmdCheck() {
   const nSeeds = Number(flag('seeds', '4'));
-  const only = flag('only');
   const engines = flag('engines', 'native').split(',');
-  let cases = allCases(nSeeds);
-  if (only) {
-    const want = new Set(only.split(','));
-    cases = cases.filter((c) => want.has(c.id));
-    const missing = [...want].filter((id) => !cases.some((c) => c.id === id));
-    if (missing.length) {
-      console.error(`twin: unknown case id(s): ${missing.join(', ')}`);
-      process.exit(2);
-    }
-  }
+  const cases = selectCases(nSeeds);
+  const goldens = readGoldens();
 
   let match = 0;
   let bad = 0;
@@ -201,96 +234,44 @@ async function cmdCheck() {
         continue;
       }
       for (const seed of kase.seeds) {
-        const problems = [];
-        let js;
-        let tw;
+        let want;
+        let got;
         try {
-          js = await seeded(null, seed, kase.run);
-          tw = await seeded(b, seed, kase.run);
+          want = goldens[kase.id]?.[seed];
+          if (!want) {
+            console.log(`  MISSING  ${engineName} ${kase.id} seed=${seed}: no golden (npm run twin:freeze -- --only=${kase.id} --seeds=${nSeeds})`);
+            bad++;
+            continue;
+          }
+          got = await observe(b, kase, seed);
         } catch (err) {
           console.log(`  ERROR    ${engineName} ${kase.id} seed=${seed}: ${err?.message ?? err}`);
           bad++;
           continue;
         }
-        const cj = canonical(js.value);
-        const ct = canonical(tw.value);
-        const dj = digest(cj);
-        const dt = digest(ct);
-        if (dj !== dt) problems.push(['result', cj, ct]);
-        if (js.state !== tw.state) problems.push(['rng end state', js.state, tw.state]);
-        if (kase.trialResult && dj === dt) {
-          const sj = digest(canonical(extractTrialSummary(js.value)));
-          const st = digest(canonical(extractTrialSummary(tw.value)));
-          if (sj !== st) problems.push(['trial summary', sj, st]);
-        }
-        if (kase.agg && dj === dt) {
-          const aj = await seeded(null, seed, kase.agg);
-          const at = await seeded(b, seed, kase.agg);
-          if (digest(canonical(aj.value)) !== digest(canonical(at.value)) || aj.state !== at.state) {
-            problems.push(['aggregate x3', canonical(aj.value), canonical(at.value)]);
-          }
-        }
+        const problems = FIELDS.filter(([k]) => want[k] !== got[k]);
         if (problems.length === 0) {
           match++;
-          console.log(`  MATCH    ${engineName} ${kase.id} seed=${seed} ${dj.slice(0, 16)} rng=${js.state}`);
+          console.log(`  MATCH    ${engineName} ${kase.id} seed=${seed} ${got.digest.slice(0, 16)} rng=${got.rng}`);
           continue;
         }
         bad++;
         console.log(`  MISMATCH ${engineName} ${kase.id} seed=${seed}`);
-        for (const [what, a, c] of problems) {
-          if (what === 'rng end state') {
-            console.log(`           rng end state: js ${a} twin ${c}`);
-          } else if (typeof a === 'string') {
-            console.log(`           ${what}: js ${a.slice(0, 16)} twin ${c.slice(0, 16)}`);
-          } else {
-            console.log(`           ${what}:`);
-            for (const d of firstDiffs(a, c)) {
-              console.log(`             ${d.path}: js ${String(d.expected).slice(0, 90)} twin ${String(d.got).slice(0, 90)}`);
-            }
-          }
+        for (const [k, what] of problems) {
+          console.log(`           ${what}: golden ${String(want[k]).slice(0, 16)} ${engineName} ${String(got[k]).slice(0, 16)}`);
         }
       }
     }
     b.close?.();
   }
   console.log(`\n${'='.repeat(60)}`);
-  console.log(`twin:check ${engines.join(',')}: ${match} match, ${bad} mismatch, ${skipped} skipped`);
+  console.log(`twin:check ${engines.join(',')} vs golden: ${match} match, ${bad} mismatch, ${skipped} skipped`);
   process.exit(bad ? 1 : 0);
 }
 
 // ---- trace ------------------------------------------------------------------
 
-/** Record [n, time, type, unit, rng, heapLen, playerHp[], enemyHp[]|null, (heap)] per event. */
-async function jsTrace(kase, seed, from, to, deep) {
-  const out = [];
-  const real = CombatSimulator.prototype.processEvent;
-  let n = 0;
-  CombatSimulator.prototype.processEvent = function (event) {
-    if (n >= from && n < to) {
-      const who = (event.source ?? event.target)?.hrid ?? event.hrid ?? null;
-      const rec = [
-        n,
-        event.time,
-        event.type,
-        who,
-        Math.random.state(),
-        this.eventQueue.minHeap.heapArray.length,
-        this.players.map((p) => p.combatDetails.currentHitpoints),
-        this.enemies ? this.enemies.map((e) => e.combatDetails.currentHitpoints) : null,
-      ];
-      if (deep) rec.push(this.eventQueue.minHeap.heapArray.map((e) => [e.type, e.time]));
-      out.push(rec);
-    }
-    n++;
-    return real.call(this, event);
-  };
-  try {
-    await on(null, () => withSeed(seed, kase.run));
-  } finally {
-    CombatSimulator.prototype.processEvent = real;
-  }
-  return out;
-}
+// A trace record: [n, time, type, unit, rng, heapLen, playerHp[], enemyHp[]|null, (heap)] per event.
 
 /** The product call on backend b, with the trace window injected into its one twin request. */
 async function twinTrace(b, kase, seed, from, to, deep) {
@@ -316,8 +297,10 @@ async function cmdTrace() {
   }
   const seed = Number(flag('seed', String(kase.seeds[0])));
   const limit = Number(flag('limit', '300000'));
-  const b = await makeBackend(flag('engine', 'native'));
-  const sj = await jsTrace(kase, seed, 0, limit, false);
+  const [na, nb] = flag('engines', 'native,wasm').split(',');
+  const a = await makeBackend(na);
+  const b = await makeBackend(nb);
+  const sj = await twinTrace(a, kase, seed, 0, limit, false);
   const st = await twinTrace(b, kase, seed, 0, limit, false);
   const len = Math.min(sj.length, st.length);
   let k = -1;
@@ -328,24 +311,26 @@ async function cmdTrace() {
     }
   }
   if (k === -1 && sj.length === st.length) {
-    console.log(`twin:trace ${id} seed=${seed}: ${len} events, no divergence`);
+    console.log(`twin:trace ${id} seed=${seed}: ${len} events, no divergence (${na} vs ${nb})`);
+    a.close?.();
     b.close?.();
     process.exit(0);
   }
   if (k === -1) k = len;
   const from = Math.max(0, k - 20);
-  const dj = await jsTrace(kase, seed, from, k + 1, true);
+  const dj = await twinTrace(a, kase, seed, from, k + 1, true);
   const dt = await twinTrace(b, kase, seed, from, k + 1, true);
-  console.log(`twin:trace ${id} seed=${seed}: first divergence at event ${k} (js ${sj.length} events, twin ${st.length})`);
+  console.log(`twin:trace ${id} seed=${seed}: first divergence at event ${k} (${na} ${sj.length} events, ${nb} ${st.length})`);
   for (let i = 0; i < Math.max(dj.length, dt.length); i++) {
-    const a = JSON.stringify(dj[i]?.slice(0, 8));
-    const c = JSON.stringify(dt[i]?.slice(0, 8));
-    console.log(`${a === c ? ' ' : '>'} js   ${a}`);
-    if (a !== c) console.log(`> twin ${c}`);
+    const x = JSON.stringify(dj[i]?.slice(0, 8));
+    const y = JSON.stringify(dt[i]?.slice(0, 8));
+    console.log(`${x === y ? ' ' : '>'} ${na} ${x}`);
+    if (x !== y) console.log(`> ${nb} ${y}`);
   }
   const hj = dj[dj.length - 1]?.[8];
   const ht = dt[dt.length - 1]?.[8];
-  console.log(`heap at ${k}:\n  js   ${JSON.stringify(hj)}\n  twin ${JSON.stringify(ht)}`);
+  console.log(`heap at ${k}:\n  ${na} ${JSON.stringify(hj)}\n  ${nb} ${JSON.stringify(ht)}`);
+  a.close?.();
   b.close?.();
   process.exit(1);
 }
@@ -392,11 +377,13 @@ const cmd = argv.find((a) => !a.startsWith('--'));
 switch (cmd) {
   case 'selftest': await cmdSelftest(); break;
   case 'check': await cmdCheck(); break;
+  case 'freeze': await cmdFreeze(); break;
   case 'trace': await cmdTrace(); break;
   default:
     console.log('Usage:');
     console.log('  npm run twin:check -- selftest [--engine=native|wasm]');
     console.log('  npm run twin:check -- check [--only=a,b] [--seeds=N] [--engines=native,wasm]');
-    console.log('  npm run twin:trace -- <caseId> [--seed=N] [--limit=300000] [--engine=native|wasm]');
+    console.log('  npm run twin:freeze -- [--only=a,b] [--seeds=N] [--engine=native|wasm]');
+    console.log('  npm run twin:trace -- <caseId> [--seed=N] [--limit=300000] [--engines=native,wasm]');
     process.exit(cmd ? 2 : 0);
 }

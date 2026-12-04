@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         csim import — game character → csim
 // @namespace    local.holychikenz.csim
-// @version      0.3.0
+// @version      0.3.1
 // @description  Captures your character from Milky Way Idle (allowlisted fields only) and hands it to csim. Reload the game to refresh it.
 // @author       holychikenz
 // @updateURL    https://raw.githubusercontent.com/holychikenz/mwisim/main/userscript/csim-import.user.js
@@ -11,7 +11,7 @@
 // @match        https://www.milkywayidlecn.com/*
 // @match        https://holychikenz.github.io/mwisim/*
 // @match        http://localhost:5173/*
-// @match        http://127.0.0.1:17645/sim/*
+// @match        http://127.0.0.1:12345/sim/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addValueChangeListener

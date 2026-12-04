@@ -16,24 +16,10 @@ import { createHash } from 'crypto';
 
 // ---- deterministic randomness ----------------------------------------------
 
-// mulberry32 — small, fast, and good enough that a seed change visibly
-// reshuffles the run. The engine only ever needs a uniform in [0, 1).
-//
-// `.state()` reads the whole generator state (one u32) and `.state(v)` sets it.
-// The Rust twin (shared/twinEngine.js) uses it to continue this exact stream
-// and hand the advanced state back. It changes no output.
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  const next = function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.state = (v) => (v === undefined ? a : (a = v >>> 0));
-  return next;
-}
+// mulberry32 lives in triggerSearch/rng.js, which the browser optimiser imports
+// without this file's node:crypto.
+export { mulberry32 } from './triggerSearch/rng.js';
+import { mulberry32 } from './triggerSearch/rng.js';
 
 // Install over the global Math.random for the duration of `fn`. Every engine
 // call site uses the global, so this captures all 26 of them without the
@@ -54,10 +40,9 @@ export async function withSeed(seed, fn) {
 
 // ---- canonical serialisation -----------------------------------------------
 
-// Fields older engines emit and the current one no longer does (audit2-5,
-// audit2-17). eval/backrun.mjs still loads those engines, so they are dropped
-// before hashing; otherwise every pre-audit2 ref mismatches on their presence
-// alone (wipeEvents also carried a wall-clock timestamp).
+// Fields older engines emitted and the current one does not (audit2-5,
+// audit2-17). They are dropped before hashing, as when the recorded digests
+// were made (wipeEvents also carried a wall-clock timestamp).
 const DROPPED_KEYS = new Set(['wipeEvents', 'timeSeriesData']);
 
 // Key-sorted, with the JSON-hostile values the engine can produce spelled out

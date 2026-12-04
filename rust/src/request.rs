@@ -42,19 +42,19 @@ pub struct AbilityDto {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerDto {
     pub hrid: String,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub stamina_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub intelligence_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub attack_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub melee_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub defense_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub ranged_level: f64,
-    #[serde(default = "nan", deserialize_with = "num_or_nan")]
+    #[serde(deserialize_with = "strict_level")]
     pub magic_level: f64,
     pub equipment: OrderedMap<Option<EquipmentDto>>,
     /// Raw: a slot DTO is parsed only when JS would read it (truthy, in a usable slot).
@@ -85,6 +85,10 @@ fn strict_num<'de, D: serde::Deserializer<'de>>(d: D, field: &str) -> Result<f64
         Value::Number(n) => Ok(n.as_f64().unwrap_or(f64::NAN)),
         v => Err(serde::de::Error::custom(format!("{field} must be a number, got {v}"))),
     }
+}
+
+fn strict_level<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    strict_num(d, "player level")
 }
 
 fn strict_tier<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
@@ -181,6 +185,34 @@ pub struct Request {
     pub iterations: Option<u32>,
     #[serde(default)]
     pub trace: Option<TraceReq>,
+}
+
+/// `player_details` / `monster_details`: derived stats only, no simulation.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DetailsReq {
+    /// Raw, so one malformed DTO is a per-entry error, not a refused request.
+    #[serde(default)]
+    pub players: Vec<Value>,
+    #[serde(default)]
+    pub party_buffs: Vec<RawBuff>,
+    #[serde(default)]
+    pub zone_buffs: Vec<RawBuff>,
+    #[serde(default)]
+    pub monsters: Vec<MonsterReq>,
+    /// Players only: `createFromDTO(dto); updateCombatDetails()` alone (no buffs, no reset).
+    #[serde(default)]
+    pub bare: bool,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct MonsterReq {
+    pub hrid: String,
+    #[serde(default)]
+    pub difficulty_tier: f64,
+    #[serde(default)]
+    pub room_level: f64,
 }
 
 #[cfg(test)]

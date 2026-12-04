@@ -2,10 +2,10 @@
 // twinWasm — the browser worker's loader for the wasm Rust twin (rust/pkg/,
 // built by `./build.sh wasm`). The globs are empty in a checkout without that
 // build, so the UI still builds; loadWasmTwin() then throws instead.
-// No top-level await: workers build as iife.
+// No top-level await here: it is statically imported by src/worker.js, whose onmessage must be set before any await.
 // =============================================================================
 
-import * as dataProvider from "./combatsimulator/dataProvider";
+import * as dataProvider from "../shared/dataProvider.js";
 import { TWIN_DATA_NAMES } from "../shared/twinEngine.js";
 
 const pkg = Object.values(import.meta.glob("../rust/pkg/csim_twin.js", { eager: true }))[0];
@@ -23,10 +23,18 @@ let loads = 0;
 export function loadWasmTwin() {
     loading ??= (async () => {
         if (!pkg || !wasmUrl) throw new Error("The Rust (wasm) engine is not in this build: run ./build.sh wasm ui");
-        const mod = loads++ === 0 ? pkg : await import(/* @vite-ignore */ URL.createObjectURL(new Blob([pkgSource], { type: "text/javascript" })));
+        let mod = pkg;
+        if (loads++ > 0) {
+            const url = URL.createObjectURL(new Blob([pkgSource], { type: "text/javascript" }));
+            try {
+                mod = await import(/* @vite-ignore */ url);
+            } finally {
+                URL.revokeObjectURL(url); // the module is evaluated by now; the URL is only needed to fetch it
+            }
+        }
         await mod.default({ module_or_path: wasmUrl });
         // shortcut: each worker re-stringifies the 13 maps (~5 ms of a ~20 ms load, measured in Node); pass raw text or a filtered subset (plan R3) if per-worker start-up on wasm starts to matter.
-        // The live dataProvider maps, so the twin sees what the JS engine in this realm sees.
+        // The live dataProvider maps, so the twin sees what the rest of this realm sees.
         const data = {};
         for (const name of TWIN_DATA_NAMES) data[name] = dataProvider[EXPORT_NAME[name] ?? name];
         mod.load_data(JSON.stringify(data));
@@ -46,8 +54,9 @@ export function loadWasmTwin() {
         };
         return {
             run: async (json, onProgress) => guard(() => mod.run(json, onProgress ?? null)),
+            runSync: (json) => guard(() => mod.run(json, null)),
             itemValues: (character, overrides = "") => guard(() => mod.item_values(clientJson(), character, overrides)),
-            enhanceConfig: (character) => guard(() => mod.enhance_config(character)),
+            enhanceConfig: (character) => guard(() => mod.enhance_config(clientJson(), character)),
             enhanceCalculate: (character, body) => guard(() => mod.enhance_calculate(clientJson(), character, body)),
         };
     })();
