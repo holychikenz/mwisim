@@ -223,7 +223,7 @@ pub const MAGIC_STYLE: usize = 4;
 
 /// Dragon patch XP multiplier, T0..T5 (was 1 + 0.5T). A fractional tier interpolates [U: never happens in game].
 pub fn tier_exp_multiplier(tier: f64) -> f64 {
-    const T: [f64; 6] = [1.0, 1.5, 2.25, 3.25, 4.5, 6.0];
+    const T: [f64; 6] = [1.0, 1.6, 2.5, 3.7, 5.2, 7.0];
     let t = tier.clamp(0.0, 5.0);
     let (i, f) = (t.floor() as usize, t.fract());
     if f == 0.0 { T[i] } else { T[i] + f * (T[i + 1] - T[i]) }

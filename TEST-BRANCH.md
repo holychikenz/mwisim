@@ -82,7 +82,7 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 
 **Tiers** (`unit.rs` `monster_pre_update`, `tier_exp_multiplier`; `shared/drops.js`)
 - Stamina level multiplier `1 + 0.5T` (was `0.25T`). `[U]` Intelligence (hence MP) stays at `0.25T`; the notes name only Stamina.
-- XP multiplier T0–T5 = 1 / 1.5 / 2.25 / 3.25 / 4.5 / 6. `[U]` The `+5T` base-XP bonus is unchanged.
+- XP multiplier T0–T5 = 1 / 1.6 / 2.5 / 3.7 / 5.2 / 7 (patch notes, 2026-12-06 test). `[U]` The `+5T` base-XP bonus is unchanged.
 - Common drop table tier factor `1 + 0.2T` (was `0.1T`); `dropRatePerDifficultyTier` is unchanged; the rare table still takes none `[U]`.
 - Labyrinth and trial monsters spawn at tier 0, so none of this reaches them, as the notes say. Dungeon loot is chests, which are not modelled, so only stamina and XP reach dungeons.
 

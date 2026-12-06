@@ -966,9 +966,9 @@ fn dragon_patch_tier_scaling_stamina_and_xp() {
     let u = &sim.units[m];
     assert_eq!(u.cd.levels[crate::unit::STAMINA], 3.5 * (325.0 + 100.0), "stamina 1 + 0.5T");
     assert_eq!(u.cd.levels[crate::unit::INTELLIGENCE], 2.25 * (325.0 + 100.0), "intelligence still 1 + 0.25T");
-    assert_eq!(u.experience, 6.0 * (2375.0 + 25.0), "T5 XP x6");
+    assert_eq!(u.experience, 7.0 * (2500.0 + 25.0), "T5 XP x7");
     let t: Vec<f64> = (0..6).map(|t| crate::unit::tier_exp_multiplier(t as f64)).collect();
-    assert_eq!(t, vec![1.0, 1.5, 2.25, 3.25, 4.5, 6.0]);
+    assert_eq!(t, vec![1.0, 1.6, 2.5, 3.7, 5.2, 7.0]);
 }
 
 #[test]
@@ -1048,7 +1048,7 @@ fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
 fn dragon_patch_provoke_expose_cuts_attacker_armor() {
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
-    let m = dragon(&mut sim, "/monsters/thorn_dragon", 0.0);
+    let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0);
     let expose = Buff::synth("/buff_uniques/provoke_expose", "/buff_types/expose", 0.04, 0.0, 65e9);
     sim.units[0].add_buff(&expose, Some(0.0), None);
     let or = sim.units[0].cd.overall_resistance();
@@ -1078,7 +1078,7 @@ fn dragon_patch_shield_bash_buff_scales_with_damage() {
 fn dragon_patch_thorns_can_crit() {
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
-    let m = dragon(&mut sim, "/monsters/thorn_dragon", 0.0); // physicalThorns 0.05
+    let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0); // physicalThorns 0.05
     let (a, b) = pm(&mut sim, m);
     (a.cd.total_armor, a.cd.cs.damage_taken, a.cd.current_hitpoints) = (0.0, 0.0, 1e9);
     b.cd.current_hitpoints = 1e9;

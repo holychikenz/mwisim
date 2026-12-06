@@ -1058,7 +1058,7 @@
     "extra": {}
   },
   "expected": {
-    "sha256": "053ad32595c92f71421babdecc9ae95c44a3347f6987e74e049937864a1c72a7",
+    "sha256": "1f7a30213225b6660da40300e0b93b1174cff6258b27104774a0acb41b939efe",
     "headline": {
       "encounters": 52,
       "simulatedTime": 600000000000,
@@ -4371,48 +4371,48 @@
       "encounters": 52,
       "experienceGained": {
         "player1": {
-          "attack": 30514.70110131479,
+          "attack": 27396.63933991803,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11845.769061069408,
+          "ranged": 10635.341358663833,
           "stamina": 0
         },
         "player2": {
-          "attack": 30514.70110131479,
+          "attack": 27396.63933991803,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11845.769061069408,
+          "ranged": 10635.341358663833,
           "stamina": 0
         },
         "player3": {
-          "attack": 30514.70110131479,
+          "attack": 27396.63933991803,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11845.769061069408,
+          "ranged": 10635.341358663833,
           "stamina": 0
         },
         "player4": {
-          "attack": 30514.70110131479,
+          "attack": 27396.63933991803,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11845.769061069408,
+          "ranged": 10635.341358663833,
           "stamina": 0
         },
         "player5": {
-          "attack": 30514.70110131479,
+          "attack": 27396.63933991803,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 11845.769061069408,
+          "ranged": 10635.341358663833,
           "stamina": 0
         }
       },
