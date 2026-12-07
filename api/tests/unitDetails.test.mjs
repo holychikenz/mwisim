@@ -51,12 +51,13 @@ const loaded = (dto) => ({
   extraBuffs: resolveGuildBuffs(Object.fromEntries(GUILD_COMBAT_BUFFS.map((b) => [b.hrid, MAX_GUILD_BUFF_LEVEL])))
     .concat(resolveSealBuffs(SEAL_OPTIONS.map((o) => o.value))),
 });
-const zoneWithBuffs = Object.values(dp.actionDetailMap).find((a) => a.combatZoneInfo && a.buffs?.length);
+// The 2026-12-06 test dump has no zone buffs at all, so fall back to none rather than crash.
+const zoneBuffs = Object.values(dp.actionDetailMap).find((a) => a.combatZoneInfo && a.buffs?.length)?.buffs ?? [];
 const VARIANTS = [
   ['bare', (d) => d, [], []],
-  ['zone buffs', (d) => d, zoneWithBuffs.buffs, []],
+  ['zone buffs', (d) => d, zoneBuffs, []],
   ['all crates + lab upgrades', (d) => d, buildCrateBuffs(knownCrates()), buildLabUpgradeBuffs({ combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 })],
-  ['houses, achievements, shrines, seals, community', loaded, zoneWithBuffs.buffs, buildCommunityBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
+  ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, buildCommunityBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
 ];
 
 test('player_details answers ok on every fixture build, with and without buffs', { skip }, () => {
