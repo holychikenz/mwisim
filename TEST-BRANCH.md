@@ -102,7 +102,7 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 
 **Provoke** (`simulator.rs` `apply_expose`)
 - The caster gets `/buff_types/expose` (ratio 0.04, +0.0004/level, data `ratioBoostCap` 0.5, data duration 65 s = the Provoke buff's).
-- Any enemy that attacks the caster loses `min(0.5, expose × caster OR / 100)` of its armor and of each resistance for **6 s** (the notes; the data's 65 s is the caster's buff). `[U]` Applied on a hit or a miss, by auto-attacks and abilities alike; a ratio cut of the base value like every ratio buff; a second attack refreshes rather than stacks; several provoking tanks follow the usual same-`uniqueHrid` rule.
+- Any enemy that attacks the caster loses `min(0.5, expose × caster OR / 100)` of its armor and of each resistance for **6 s**, re-applied by every further attack (**confirmed by Morgan, 2026-12-07**: the caster holds Expose for the data's 65 s; the attacker's debuff is 6 s, not in the data). `[U]` Applied on a hit or a miss, by auto-attacks and abilities alike; a ratio cut of the base value like every ratio buff; a re-application refreshes rather than stacks; several provoking tanks follow the usual same-`uniqueHrid` rule.
 - The cap is hard-coded (`EXPOSE_CAP`, the data's 0.5).
 
 **Shield Bash**: bonus damage `overallResistanceDamageRatio` (1, +0.01/level) × caster OR, in place of 0.7 × armor (data). The self buffs flagged `isPerDamageDealt` give `0.2 × damage this cast dealt` flat armor and each resistance for 10 s. `[U]` A miss (0 damage) gives a 0 buff that still refreshes the old one.
@@ -110,7 +110,7 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 **Thorns and retaliation**: take the owner's amplify (thorns: of the reflected damage type; retaliation: physical) and can crit on the owner's flat crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. **Shatter is not modelled**: it exists only on talismans, which are not modelled. Smite and the talisman Attack Speed fix likewise wait for talismans.
 
 **Data vs notes discrepancies**
-- Provoke expose `duration` 65 s in the data vs "6 seconds" in the notes (modelled: 6 s on the attacker, 65 s on the caster).
+- Provoke expose `duration` 65 s in the data vs "6 seconds" in the notes: not a conflict. 65 s is the caster's Expose; 6 s is the attacker's debuff, re-applied on each attack (confirmed 2026-12-07).
 - "Removed the Defense Experience bonus from bulwarks": the data removes it only from `griffin_bulwark(_refined)` and `spiked_bulwark`; the tiered bulwarks (cheese … holy) still carry `defenseExperience` 0.01–0.06.
-- Combat zones' `baseTimeCost` dropped 15 s → 3 s in the data (no patch note; the sim does not read it; probably a test-server convenience).
+- Combat zones' `baseTimeCost` dropped 15 s → 3 s in the data. **A test-server-only convenience (confirmed by Morgan, 2026-12-07); live stays 15 s.** The one exception to "game data wins"; the sim does not read it.
 - Not in the notes (skilling): Processing Tea 15% → 12%, the processing personal buff 20% → 16%, and changed transmute tables (Ancient Log/Lumber, Eternal Milk/Cheese added).
