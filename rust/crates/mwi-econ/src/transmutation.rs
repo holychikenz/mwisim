@@ -511,10 +511,11 @@ mod tests {
         // catalyst and a 0.0558 Catalytic Tea bonus gave Δessence 459,006 over Δattempts 29,028 at 25 essence
         // per success, so p = 0.6325 ± 0.0028.
         let observed = 459_006.0 / 25.0 / 29_028.0;
-        let sigma = 0.0028;
-        assert!((decompose_success_rate(1.0, 0.0558) - observed).abs() < sigma);
-        // The old enhance-page rule, 0.5 x 1.05 tea, is about 38 sigma off.
-        assert!((0.5 * 1.0558 - observed).abs() > 30.0 * sigma);
+        // Binomial standard error at the observed rate: sqrt(p(1-p)/n) = 0.00283.
+        let sigma = (observed * (1.0 - observed) / 29_028.0_f64).sqrt();
+        assert!((decompose_success_rate(1.0, 0.0558) - observed).abs() < sigma); // 0.35 sigma
+        // The old enhance-page rule, 0.5 x 1.05 (a fixed tea factor), is 38.0 sigma off.
+        assert!((0.5 * 1.05 - observed).abs() > 30.0 * sigma);
     }
 
     #[test]
