@@ -473,12 +473,17 @@ pub type Items = IndexMap<String, (String, i64)>;
 const TWO_HAND: &str = "/item_locations/two_hand";
 const ONE_HANDS: [&str; 2] = ["/item_locations/main_hand", "/item_locations/off_hand"];
 
-/// What is worn now: every item in a non-inventory location with count > 0.
+/// A missing or null `count` is one copy (snapshots that omit it); an explicit 0 is not held.
+fn held(it: &Value) -> bool {
+    it.get("count").is_none_or(|c| c.is_null() || py_int(c) > 0)
+}
+
+/// What is worn now: every item in a non-inventory location with count > 0, or no count.
 pub fn worn_items(character: &Value) -> Items {
     let mut out = Items::new();
     for it in arr(child(character, "characterItems")) {
         let loc = it.get("itemLocationHrid").and_then(Value::as_str).unwrap_or("");
-        if loc.is_empty() || loc == "/item_locations/inventory" || py_int(child(it, "count")) <= 0 {
+        if loc.is_empty() || loc == "/item_locations/inventory" || !held(it) {
             continue;
         }
         let hrid = it.get("itemHrid").and_then(Value::as_str).unwrap_or("").to_string();
@@ -490,14 +495,14 @@ pub fn worn_items(character: &Value) -> Items {
 fn highest_owned_enhancement(character: &Value, item_hrid: &str) -> Option<i64> {
     arr(child(character, "characterItems"))
         .iter()
-        .filter(|it| it.get("itemHrid").and_then(Value::as_str) == Some(item_hrid) && py_int(child(it, "count")) > 0)
+        .filter(|it| it.get("itemHrid").and_then(Value::as_str) == Some(item_hrid) && held(it))
         .map(|it| py_int(child(it, "enhancementLevel")))
         .max()
 }
 
 /// `_resolve_loadout_items`: only the pieces the loadout itself names, in `wearableMap` order.
 /// Each is `<charID>::<source>::<itemHrid>::<enhanceLevel>`; the level is the encoded one under
-/// `useExactEnhancement`, else the highest owned copy (count > 0), else the encoded one.
+/// `useExactEnhancement`, else the highest owned copy (count > 0, or no count), else the encoded one.
 pub fn loadout_own_items(character: &Value, loadout: &Value) -> Items {
     let use_exact = truthy(child(loadout, "useExactEnhancement"));
     let mut out = Items::new();
@@ -660,6 +665,19 @@ pub(crate) mod tests {
         let mut exact = lo.clone();
         exact["useExactEnhancement"] = json!(true);
         assert_eq!(resolve_loadout_items(&ch, &exact)["/item_locations/milking_tool"], ("/items/brush".to_string(), 1));
+    }
+
+    #[test]
+    fn a_missing_count_is_one_copy_and_an_explicit_zero_is_none() {
+        let inv = "/item_locations/inventory";
+        let ch = json!({"characterItems": [
+            {"itemHrid": "/items/legs_a", "itemLocationHrid": "/item_locations/legs", "enhancementLevel": 3},
+            {"itemHrid": "/items/hat", "itemLocationHrid": "/item_locations/head", "enhancementLevel": 1, "count": 0},
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 4},
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 7, "count": 0}]});
+        let lo = json!({"wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/brush::1"}});
+        assert_eq!(resolve_loadout_items(&ch, &lo),
+                   items(&[("/item_locations/milking_tool", "/items/brush", 4), ("/item_locations/legs", "/items/legs_a", 3)]));
     }
 
     #[test]
