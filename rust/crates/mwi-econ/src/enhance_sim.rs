@@ -5,7 +5,7 @@
 //! seeded Monte Carlo matches bit for bit. The legacy stub API
 //! (enhance_sim.py:1081+) is not ported.
 
-use crate::character_stats::CharacterStats;
+use crate::character_stats::{CharacterStats, resolve_loadout_items, worn_items};
 use crate::item_value::ItemValueCalculator;
 use crate::mt19937::Mt19937;
 use crate::transmutation::{DECOMPOSE_BASE_SUCCESS_RATE, decompose_catalyst_multiplier, decompose_success_rate};
@@ -879,17 +879,12 @@ impl<'a> EnhanceSim<'a> {
         // shortcut: levels clamp to the 0..20 table; Python would index (or IndexError) past it.
         let mut detected: IndexMap<String, (String, usize)> = IndexMap::new();
         let stats = CharacterStats::new(self.gdc);
-        if let Some(lo) = stats.loadout_for_action("/action_types/enhancing") {
-            for (slot, h, l) in stats.resolve_loadout_items(lo) {
-                detected.insert(h, (slot, l.clamp(0, 20) as usize));
-            }
-        } else {
-            for it in list(child(ch, "characterItems")) {
-                let loc = str_of(it, "itemLocationHrid");
-                if !loc.starts_with("/item_locations/inventory") {
-                    detected.insert(str_of(it, "itemHrid").to_string(), (loc.to_string(), int_of(it.get("enhancementLevel"), 0).clamp(0, 20) as usize));
-                }
-            }
+        let items = match stats.loadout_for_action("/action_types/enhancing") {
+            Some(lo) => resolve_loadout_items(ch, lo),
+            None => worn_items(ch),
+        };
+        for (slot, (h, l)) in items {
+            detected.insert(h, (slot, l.clamp(0, 20) as usize));
         }
 
         let mut counted: Vec<&str> = vec![HRID_GUZZLING_POUCH, HRID_ENCHANTED_GLOVES, HRID_ENHANCERS_TOP, HRID_ENHANCERS_BOTTOMS, HRID_PHILOSOPHERS_NECKLACE];
@@ -1200,37 +1195,31 @@ mod tests {
         }
     }
 
-    // Python: cow/enhance_sim.py::config_from_character on the parity fixture plus an enhancing loadout (Phase 1, cowstuff 1fb1e20)
-    // Python ignores the loadout and has no extra_speed / extra_xp; Rust reads both (inventory disagreement 3).
+    // The parity fixture plus an enhancing loadout "44" that names only the enhancing tool and the back slot
+    // (fixture from Phase 1, cowstuff 1fb1e20). Python ignored the loadout; Rust equips it over the worn gear.
     #[test]
-    #[ignore = "Phase 2: inventory disagreement config_from_character (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
-    fn config_from_character_uses_worn_gear_like_python() {
-        use crate::character_stats::tests::{close, parity_gdc};
+    fn config_from_character_keeps_worn_gear_in_slots_the_loadout_leaves_empty() {
+        use crate::character_stats::tests::parity_gdc;
         let base = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"character_patch": {"characterLoadoutMap": {"11": {"actionTypeHrid": "/action_types/milking", "isDefault": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::0"}}, "22": {"actionTypeHrid": "/action_types/milking", "isDefault": true, "useExactEnhancement": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::1", "/item_locations/body": "1::/item_locations/inventory::/items/dairy_top::0", "/item_locations/neck": "1::/item_locations/inventory::/items/philosophers_necklace::0", "/item_locations/feet": "", "/item_locations/charm": "1::/item_locations/inventory::/items/trainee_milking_charm::2", "/item_locations/ring": "1::/item_locations/inventory::/items/no_such_ring::4"}}, "33": {"actionTypeHrid": "/action_types/cooking", "isDefault": false, "useExactEnhancement": true, "wearableMap": {"/item_locations/head": "1::/item_locations/inventory::/items/chef_hat::1"}}, "44": {"actionTypeHrid": "/action_types/enhancing", "isDefault": true, "wearableMap": {"/item_locations/enhancing_tool": "1::/item_locations/inventory::/items/cheese_enhancer::0", "/item_locations/back": "1::/item_locations/inventory::/items/enhancing_cape::0"}}}, "houseActionTypeBuffsMap": {"/action_types/milking": [{"typeHrid": "/buff_types/efficiency", "uniqueHrid": "/buff_uniques/dairy_barn", "flatBoost": 0.06, "ratioBoost": 0}, {"typeHrid": "/buff_types/rare_find", "uniqueHrid": "", "flatBoost": 0.008, "ratioBoost": 0}, {"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.002, "ratioBoost": 0}], "/action_types/enhancing": [{"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.004, "ratioBoost": 0}]}}, "extra_items": [{"itemHrid": "/items/cheese_enhancer", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 0, "count": 1}, {"itemHrid": "/items/enhancing_cape", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 2, "count": 1}], "config": {"enhancing_level": 45, "observatory_level": 3, "enhancer_hrid": "/items/holy_enhancer", "enhancer_level": 4, "use_enchanted": true, "enchanted_level": 3, "use_guzzling": true, "guzzling_level": 5, "use_enhancer_top": true, "enhancer_top_level": 1, "use_enhancer_bot": true, "enhancer_bot_level": 6, "use_philo_neck": true, "philo_neck_level": 2, "use_charm": true, "charm_tier": "advanced", "charm_level": 2, "use_enhancing_buff": true, "enhancing_buff_level": 10, "use_experience_buff": true, "experience_buff_level": 5, "use_achievement_success": true, "tea_enhancing": false, "tea_super_enhancing": false, "tea_ultra_enhancing": true, "tea_blessed": true, "tea_wisdom": false, "hourly_rate": 5000000, "percent_rate": 2.0}, "attempt_time_il30": 6.506957021548873, "xp_bonus": 0.36044, "total_bonus_il30": 1.05476}"#).unwrap();
+        let fx: Value = serde_json::from_str(r#"{"character_patch": {"characterLoadoutMap": {"11": {"actionTypeHrid": "/action_types/milking", "isDefault": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::0"}}, "22": {"actionTypeHrid": "/action_types/milking", "isDefault": true, "useExactEnhancement": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::1", "/item_locations/body": "1::/item_locations/inventory::/items/dairy_top::0", "/item_locations/neck": "1::/item_locations/inventory::/items/philosophers_necklace::0", "/item_locations/feet": "", "/item_locations/charm": "1::/item_locations/inventory::/items/trainee_milking_charm::2", "/item_locations/ring": "1::/item_locations/inventory::/items/no_such_ring::4"}}, "33": {"actionTypeHrid": "/action_types/cooking", "isDefault": false, "useExactEnhancement": true, "wearableMap": {"/item_locations/head": "1::/item_locations/inventory::/items/chef_hat::1"}}, "44": {"actionTypeHrid": "/action_types/enhancing", "isDefault": true, "wearableMap": {"/item_locations/enhancing_tool": "1::/item_locations/inventory::/items/cheese_enhancer::0", "/item_locations/back": "1::/item_locations/inventory::/items/enhancing_cape::0"}}}, "houseActionTypeBuffsMap": {"/action_types/milking": [{"typeHrid": "/buff_types/efficiency", "uniqueHrid": "/buff_uniques/dairy_barn", "flatBoost": 0.06, "ratioBoost": 0}, {"typeHrid": "/buff_types/rare_find", "uniqueHrid": "", "flatBoost": 0.008, "ratioBoost": 0}, {"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.002, "ratioBoost": 0}], "/action_types/enhancing": [{"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.004, "ratioBoost": 0}]}}, "extra_items": [{"itemHrid": "/items/cheese_enhancer", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 0, "count": 1}, {"itemHrid": "/items/enhancing_cape", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 2, "count": 1}]}"#).unwrap();
         let mut ch = (*base.character).clone();
         for k in ["characterLoadoutMap", "houseActionTypeBuffsMap"] {
-            ch[k] = want["character_patch"][k].clone();
+            ch[k] = fx["character_patch"][k].clone();
         }
-        ch["characterItems"].as_array_mut().unwrap().extend(want["extra_items"].as_array().unwrap().iter().cloned());
+        ch["characterItems"].as_array_mut().unwrap().extend(fx["extra_items"].as_array().unwrap().iter().cloned());
         let g = Gdc::new(base.data.clone(), Arc::new(ch));
-        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
-        let cfg = sim.config_from_character();
-        let mut got = serde_json::to_value(&cfg).unwrap();
-        let o = got.as_object_mut().unwrap();
-        let extras = (o.remove("extra_speed"), o.remove("extra_xp"));
-        let got = json!({
-            "character_patch": want["character_patch"],
-            "extra_items": want["extra_items"],
-            "config": got,
-            "attempt_time_il30": sim.compute_attempt_time(&cfg, 30),
-            "xp_bonus": sim.compute_xp_bonus(&cfg),
-            "total_bonus_il30": sim.compute_total_bonus(&cfg, 30),
-        });
-        for (k, w) in want.as_object().unwrap() {
-            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
-        }
-        assert_eq!(extras, (Some(json!(0.0)), Some(json!(0.0))), "extra_speed / extra_xp (Python has none)");
+        let cfg = EnhanceSim::new(&g, &PARITY_MARKET, false, None).config_from_character();
+        // The loadout's tool replaces the worn holy_enhancer +4.
+        assert_eq!((cfg.enhancer_hrid.as_str(), cfg.enhancer_level), ("/items/cheese_enhancer", 0));
+        // Slots the loadout leaves empty keep the worn pieces.
+        assert_eq!((cfg.use_enchanted, cfg.enchanted_level), (true, 3));
+        assert_eq!((cfg.use_enhancer_top, cfg.enhancer_top_level), (true, 1));
+        assert_eq!((cfg.use_enhancer_bot, cfg.enhancer_bot_level), (true, 6));
+        assert_eq!((cfg.use_philo_neck, cfg.philo_neck_level), (true, 2));
+        assert_eq!((cfg.use_charm, cfg.charm_tier.as_str(), cfg.charm_level), (true, "advanced", 2));
+        assert_eq!((cfg.use_guzzling, cfg.guzzling_level), (true, 5));
+        // The loadout's cape at its highest owned level, +2: (0.05 + 0.001 x 2.1) x 100.
+        assert!((cfg.extra_speed - 5.21).abs() < 1e-9, "extra_speed {}", cfg.extra_speed);
     }
 
     // Python: cow/enhance_sim.py::expected_outcome and ::expected_grid on the parity fixture (Phase 1, cowstuff 1fb1e20)
