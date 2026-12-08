@@ -48,6 +48,7 @@ impl SkillStats {
 }
 
 const POUCH_EQUIPMENT_TYPE: &str = "/equipment_types/pouch";
+const POUCH_LOCATION: &str = "/item_locations/pouch";
 
 pub const SKILL_TO_ACTION_TYPE: [(&str, &str); 10] = [
     ("/skills/milking", "/action_types/milking"),
@@ -122,6 +123,10 @@ impl<'a> CharacterStats<'a> {
 
     fn calc_drink_concentration(&self) -> (f64, Option<String>) {
         for item in arr(child(self.char(), "characterItems")) {
+            // The worn pouch only: the tea totals this splits are the snapshot's, computed with what was worn.
+            if item.get("itemLocationHrid").and_then(Value::as_str) != Some(POUCH_LOCATION) || !held(item) {
+                continue;
+            }
             let hrid = item.get("itemHrid").and_then(Value::as_str).unwrap_or("");
             let Some(info) = self.gdc.get_item(hrid) else { continue };
             let equip = child(info, "equipmentDetail");
@@ -614,6 +619,22 @@ pub(crate) mod tests {
         let (dc, name) = cs.get_drink_concentration();
         assert!((dc - (0.1 + 0.002 * 6.0)).abs() < 1e-12);
         assert_eq!(name, Some("Guzzling Pouch +5"));
+    }
+
+    #[test]
+    fn drink_concentration_ignores_a_pouch_in_the_inventory() {
+        let base = sample_gdc(true);
+        let pouch = |loc: &str, lvl: i64| json!({"itemHrid": "/items/guzzling_pouch", "enhancementLevel": lvl, "count": 1, "itemLocationHrid": loc});
+        let dc = |its: Value| {
+            let mut ch = (*base.character).clone();
+            ch["characterItems"] = its;
+            let g = Gdc::new(base.data.clone(), Arc::new(ch));
+            let cs = CharacterStats::new(&g);
+            let (dc, name) = cs.get_drink_concentration();
+            (dc, name.map(str::to_string))
+        };
+        assert_eq!(dc(json!([pouch("/item_locations/inventory", 5), pouch(POUCH_LOCATION, 0)])), (0.1, Some("Guzzling Pouch".into())));
+        assert_eq!(dc(json!([pouch("/item_locations/inventory", 5)])), (0.0, None));
     }
 
     #[test]
