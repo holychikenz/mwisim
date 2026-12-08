@@ -5,8 +5,8 @@ use crate::character_stats::BonusSource;
 use crate::item_value::{ItemValueCalculator, MINIMUM_ACTION_TIMER, format_time};
 use crate::Gdc;
 use crate::transmutation::{
-    DECOMPOSE_BASE_SUCCESS_RATE, DECOMPOSE_BASE_TIME_SECONDS, ESSENCE_CATEGORIES, decompose_catalyst_multiplier,
-    decompose_outcome_for_input, format_decompose_outcome,
+    DECOMPOSE_BASE_TIME_SECONDS, ESSENCE_CATEGORIES, decompose_catalyst_multiplier, decompose_outcome_for_input,
+    decompose_success_rate, format_decompose_outcome,
 };
 use crate::util::{child, from_hrid, py_round};
 use indexmap::IndexMap;
@@ -57,7 +57,7 @@ impl<'a> DecomposeParams<'a> {
         let calculator = ItemValueCalculator::new(gdc, bootstraps);
         let stats = &calculator.stats;
         let (alchemy_bonus, alchemy_sources) = stats.get_alchemy_success_bonus();
-        let pvalue = (DECOMPOSE_BASE_SUCCESS_RATE * (catalyst_mult + alchemy_bonus)).min(1.0);
+        let pvalue = decompose_success_rate(catalyst_mult, alchemy_bonus).min(1.0);
         let action_time = DECOMPOSE_BASE_TIME_SECONDS * stats.get_action_time_multiplier("/action_types/alchemy");
         let alchemy_level = stats.get_skill_stats("/skills/alchemy").map(|_| stats.get_effective_level("/skills/alchemy", 0.0));
         DecomposeParams {

@@ -8,6 +8,7 @@
 use crate::character_stats::CharacterStats;
 use crate::item_value::ItemValueCalculator;
 use crate::mt19937::Mt19937;
+use crate::transmutation::{DECOMPOSE_BASE_SUCCESS_RATE, decompose_catalyst_multiplier, decompose_success_rate};
 use crate::Gdc;
 use crate::util::{child, from_hrid, get_or, py_float, py_int, py_round_int, truthy};
 use indexmap::IndexMap;
@@ -37,15 +38,12 @@ pub const HRID_COIN: &str = "/items/coin";
 pub const CHARM_TIERS: [&str; 6] = ["trainee", "basic", "advanced", "expert", "master", "grandmaster"];
 const ENHANCING_TOOL_TYPE: &str = "/equipment_types/enhancing_tool";
 
-/// `DECOMP_CATALYSTS`: (key, multiplier, hrid, label).
-const DECOMP_CATALYSTS: [(&str, f64, Option<&str>, &str); 3] = [
-    ("none", 1.0, None, "No catalyst"),
-    ("decomposition", 1.15, Some("/items/catalyst_of_decomposition"), "Catalyst of Decomposition"),
-    ("prime", 1.25, Some("/items/prime_catalyst"), "Prime Catalyst"),
+/// `DECOMP_CATALYSTS`: (key, hrid, label); the multiplier is `decompose_catalyst_multiplier(key)`.
+const DECOMP_CATALYSTS: [(&str, Option<&str>, &str); 3] = [
+    ("none", None, "No catalyst"),
+    ("decomposition", Some("/items/catalyst_of_decomposition"), "Catalyst of Decomposition"),
+    ("prime", Some("/items/prime_catalyst"), "Prime Catalyst"),
 ];
-/// Deliberately 1.05 and 0.5 here (the alchemy page uses 0.6); kept as Python has them.
-pub const CATALYTIC_TEA_MULTIPLIER: f64 = 1.05;
-pub const BASE_DECOMP_SUCCESS_RATE: f64 = 0.5;
 
 /// `EnhancementConfig`. Unknown keys are ignored, missing keys take the defaults.
 /// The seven table-index levels are `usize` (validated <= 20); the other
@@ -630,9 +628,11 @@ impl<'a> EnhanceSim<'a> {
 
     /// Essence yield when decomposing a +target item (an unknown catalyst means `none`).
     pub fn decomposition_value(&mut self, item_level: i64, target: usize, catalyst: &str) -> Value {
-        let (key, mult, hrid, label) = DECOMP_CATALYSTS.iter().copied().find(|c| c.0 == catalyst).unwrap_or(DECOMP_CATALYSTS[0]);
+        let (key, hrid, label) = DECOMP_CATALYSTS.iter().copied().find(|c| c.0 == catalyst).unwrap_or(DECOMP_CATALYSTS[0]);
+        let mult = decompose_catalyst_multiplier(key);
+        let bonus = CharacterStats::new(self.gdc).get_alchemy_success_bonus().0;
         let idealised = py_round_int(2.0 * (0.5 + 0.1 * 1.05f64.powf(item_level as f64)) * 2f64.powi(target as i32));
-        let raw_rate = BASE_DECOMP_SUCCESS_RATE * CATALYTIC_TEA_MULTIPLIER * mult;
+        let raw_rate = decompose_success_rate(mult, bonus);
         let effective = raw_rate.min(1.0);
         let realised = (idealised as f64 * effective).floor() as i64;
         let essence_price = self.full_item_price(HRID_ENHANCING_ESSENCE);
@@ -640,8 +640,8 @@ impl<'a> EnhanceSim<'a> {
         json!({
             "essence_count_idealised": idealised,
             "essence_count": realised,
-            "base_success_rate": BASE_DECOMP_SUCCESS_RATE,
-            "tea_multiplier": CATALYTIC_TEA_MULTIPLIER,
+            "base_success_rate": DECOMPOSE_BASE_SUCCESS_RATE,
+            "alchemy_bonus": bonus,
             "catalyst_multiplier": mult,
             "effective_success_rate": effective,
             "cap_hit": raw_rate > 1.0,
@@ -1037,19 +1037,25 @@ mod tests {
     }
 
     #[test]
-    fn decomposition_value_floor_round() {
-        let g = gdc();
+    fn decomposition_value_uses_the_alchemy_rule() {
+        // The enhance page and the alchemy page now share one rule, with the character's own tea bonus.
+        use crate::character_stats::tests::sample_gdc;
+        let g = sample_gdc(true);
+        let mut sim = EnhanceSim::new(&g, &NO_MARKET, false, None);
+        for c in ["default", "prime"] {
+            let key = if c == "default" { "none" } else { c };
+            let d = sim.decomposition_value(100, 20, key);
+            assert_eq!(d["effective_success_rate"].as_f64(), Some(crate::alchemy::DecomposeParams::new(&g, c, None).pvalue), "{c}");
+        }
+        let g = sample_gdc(false);
         let mut sim = EnhanceSim::new(&g, &NO_MARKET, false, None);
         let d = sim.decomposition_value(100, 20, "none");
         let idealised = (2.0 * (0.5 + 0.1 * 1.05f64.powf(100.0)) * 2f64.powi(20)).round_ties_even() as i64;
         assert_eq!(d["essence_count_idealised"], json!(idealised));
-        assert_eq!(d["essence_count"], json!((idealised as f64 * 0.525).floor() as i64));
-        assert_eq!(d["essence_price"], json!(40.0));
+        assert_eq!(d["effective_success_rate"], json!(0.6));
+        assert_eq!(d["essence_count"], json!((idealised as f64 * 0.6).floor() as i64));
         assert_eq!(d["catalyst_hrid"], Value::Null);
         assert_eq!(sim.decomposition_value(100, 20, "bogus")["catalyst"], "none");
-        let prime = sim.decomposition_value(100, 20, "prime");
-        assert_eq!(prime["cap_hit"], false);
-        assert!((prime["effective_success_rate"].as_f64().unwrap() - 0.65625).abs() < 1e-12);
     }
 
     #[test]
@@ -1150,7 +1156,7 @@ mod tests {
             "ENHANCE_BONUS": ENHANCE_BONUS,
             "SUCCESS_RATE_PCT": SUCCESS_RATE_PCT,
             "default_config": python_cfg(&EnhancementConfig::default()),
-            "decomp_catalyst_hrids": DECOMP_CATALYSTS.iter().map(|(k, _, h, _)| (k.to_string(), json!(h))).collect::<Map<_, _>>(),
+            "decomp_catalyst_hrids": DECOMP_CATALYSTS.iter().map(|(k, h, _)| (k.to_string(), json!(h))).collect::<Map<_, _>>(),
         });
         for (k, w) in want.as_object().unwrap() {
             assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
@@ -1371,7 +1377,7 @@ mod tests {
     fn decomposition_and_prices_match_python() {
         use crate::character_stats::tests::{close, parity_gdc};
         let g = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"decomp_l50_t10": {"none": {"essence_count_idealised": 3373, "essence_count": 1770, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomposition": {"essence_count_idealised": 3373, "essence_count": 2036, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.15, "effective_success_rate": 0.60375, "cap_hit": false, "catalyst": "decomposition", "catalyst_label": "Catalyst of Decomposition", "catalyst_hrid": "/items/catalyst_of_decomposition", "catalyst_price": 60.0, "essence_price": 40.0}, "prime": {"essence_count_idealised": 3373, "essence_count": 2213, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.25, "effective_success_rate": 0.65625, "cap_hit": false, "catalyst": "prime", "catalyst_label": "Prime Catalyst", "catalyst_hrid": "/items/prime_catalyst", "catalyst_price": 90.0, "essence_price": 40.0}}, "decomp_l10_t10_none": {"essence_count_idealised": 1358, "essence_count": 712, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomp_l10_t5_bogus": {"essence_count_idealised": 42, "essence_count": 22, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "market_price": {"/items/cheese": 25.0, "/items/cheese_sword": 250.0, "/items/verdant_sword": 750.0, "/items/egg": 0.0, "/items/mirror_of_protection": 5000.0, "/items/philosophers_mirror": 9000.0}, "iron_price": {"/items/cheese": 8.829820201014421, "/items/cheese_sword": 87.57368393942409, "/items/coin": 0.0, "/items/relic": 0.0}, "item_value_cheese": 8.829820201014421, "iron_attach_costs": {"actions": 100, "protects": 5, "xp": 50, "attempt_time": 12, "mat_cost": 700.0, "total_cost": 1907.0}}"#).unwrap();
+        let want: Value = serde_json::from_str(r#"{"decomp_l50_t10": {"none": {"essence_count_idealised": 3373, "essence_count": 2023, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomposition": {"essence_count_idealised": 3373, "essence_count": 2327, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.15, "effective_success_rate": 0.69, "cap_hit": false, "catalyst": "decomposition", "catalyst_label": "Catalyst of Decomposition", "catalyst_hrid": "/items/catalyst_of_decomposition", "catalyst_price": 60.0, "essence_price": 40.0}, "prime": {"essence_count_idealised": 3373, "essence_count": 2529, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.25, "effective_success_rate": 0.75, "cap_hit": false, "catalyst": "prime", "catalyst_label": "Prime Catalyst", "catalyst_hrid": "/items/prime_catalyst", "catalyst_price": 90.0, "essence_price": 40.0}}, "decomp_l10_t10_none": {"essence_count_idealised": 1358, "essence_count": 814, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomp_l10_t5_bogus": {"essence_count_idealised": 42, "essence_count": 25, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "market_price": {"/items/cheese": 25.0, "/items/cheese_sword": 250.0, "/items/verdant_sword": 750.0, "/items/egg": 0.0, "/items/mirror_of_protection": 5000.0, "/items/philosophers_mirror": 9000.0}, "iron_price": {"/items/cheese": 8.829820201014421, "/items/cheese_sword": 87.57368393942409, "/items/coin": 0.0, "/items/relic": 0.0}, "item_value_cheese": 8.829820201014421, "iron_attach_costs": {"actions": 100, "protects": 5, "xp": 50, "attempt_time": 12, "mat_cost": 700.0, "total_cost": 1907.0}}"#).unwrap();
         let mut m = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
         let mut iron = EnhanceSim::new(&g, &PARITY_MARKET, true, None);
         let mut o = ExpectedOutcome { actions: 100.0, protects: 5.0, xp: 50.0, attempt_time: 12.0, ..Default::default() };
@@ -1394,11 +1400,10 @@ mod tests {
         for (k, w) in want.as_object().unwrap() {
             assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
         }
-        // test_decomposition_value_user_example (Python patches the tea factor to 1.0; Rust keeps 1.05 and asserts 0.5 x 1.05).
+        // test_decomposition_value_user_example, through the real Rust function. The decomp_* keys hold Rust values:
+        // Python enhance_sim.py's 0.5 x 1.05 rule lost in Phase 2; this fixture has no Catalytic Tea, so the rate is 0.6.
         let ex = &got["decomp_l10_t10_none"];
-        assert_eq!((ex["essence_count_idealised"].as_i64(), ex["base_success_rate"].as_f64(), ex["essence_count"].as_i64()),
-                   (Some(1358), Some(0.5), Some(712)));
-        // Python's own expectation at tea 1.0: rate 0.5 gives idealised // 2. Only the formula is portable (the 1.05 is a const).
-        assert_eq!((1358.0_f64 * 0.5).floor(), 679.0);
+        assert_eq!((ex["essence_count_idealised"].as_i64(), ex["effective_success_rate"].as_f64(), ex["essence_count"].as_i64()),
+                   (Some(1358), Some(0.6), Some(814)));
     }
 }

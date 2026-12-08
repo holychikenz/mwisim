@@ -345,6 +345,15 @@ pub fn decompose_catalyst_multiplier(name: &str) -> f64 {
     }
 }
 
+/// Decompose success chance before the cap: `0.6 * (catalyst + alchemy bonus)`, the
+/// catalyst multiplier and the alchemy success bonus (Catalytic Tea) adding. A capture
+/// (`decompose_success_matches_the_captured_rate`) measured 0.6325 with no catalyst and a
+/// 0.0558 tea bonus, which rules out the old `0.5 * 1.05` rule. Whether the tea adds to
+/// or multiplies a catalyst is not captured [U].
+pub fn decompose_success_rate(catalyst_mult: f64, alchemy_bonus: f64) -> f64 {
+    DECOMPOSE_BASE_SUCCESS_RATE * (catalyst_mult + alchemy_bonus)
+}
+
 /// `alchemyDetail.bulkMultiplier`, coerced as Python's `float(x or 1)`, default 1.
 pub fn decompose_bulk_multiplier(item_info: &Value) -> f64 {
     let raw = child(child(item_info, "alchemyDetail"), "bulkMultiplier");
@@ -487,10 +496,23 @@ mod tests {
     #[test]
     fn decompose_success_matches_game_panel() {
         // 0.6 * (1.00 + 0.0556) = 0.63336 -> 63.34%
-        let p = (DECOMPOSE_BASE_SUCCESS_RATE * (decompose_catalyst_multiplier("default") + 0.0556)).min(1.0);
+        let p = decompose_success_rate(decompose_catalyst_multiplier("default"), 0.0556).min(1.0);
         assert!((p - 0.63336).abs() < 1e-12);
         assert_eq!(decompose_catalyst_multiplier("prime"), 1.25);
         assert_eq!(decompose_catalyst_multiplier("bogus"), 1.0);
+    }
+
+    #[test]
+    fn decompose_success_matches_the_captured_rate() {
+        // characterId 284084 (CowMcBellfarmer), cowstuff/tampermonkey/.captures/wslog-20261206.jsonl ..
+        // wslog-20261208.jsonl, init_character_data snapshots: decomposing catalyst_of_decomposition with no
+        // catalyst and a 0.0558 Catalytic Tea bonus gave Δessence 459,006 over Δattempts 29,028 at 25 essence
+        // per success, so p = 0.6325 ± 0.0028.
+        let observed = 459_006.0 / 25.0 / 29_028.0;
+        let sigma = 0.0028;
+        assert!((decompose_success_rate(1.0, 0.0558) - observed).abs() < sigma);
+        // The old enhance-page rule, 0.5 x 1.05 tea, is about 38 sigma off.
+        assert!((0.5 * 1.0558 - observed).abs() > 30.0 * sigma);
     }
 
     #[test]
