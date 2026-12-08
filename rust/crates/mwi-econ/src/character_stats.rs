@@ -1,7 +1,7 @@
 //! `cow/character_stats.py`: per-skill speed/efficiency/level stats and their sources (WP1).
 
 use crate::Gdc;
-use crate::util::{child, py_round, py_title, truthy};
+use crate::util::{child, py_int, py_int_str, py_round, py_title, truthy};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
@@ -274,53 +274,13 @@ impl<'a> CharacterStats<'a> {
         candidates.iter().find(|lo| truthy(child(lo, "isDefault"))).or(candidates.first()).copied()
     }
 
-    fn highest_owned_enhancement(&self, item_hrid: &str) -> Option<i64> {
-        arr(child(self.char(), "characterItems"))
-            .iter()
-            .filter(|it| it.get("itemHrid").and_then(Value::as_str) == Some(item_hrid))
-            .map(|it| it.get("enhancementLevel").and_then(Value::as_i64).unwrap_or(0))
-            .max()
-    }
-
-    /// `_resolve_loadout_items`: slot order, `(slot, item_hrid, effective level)`.
-    pub(crate) fn resolve_loadout_items(&self, loadout: &Value) -> Vec<(String, String, i64)> {
-        let use_exact = truthy(child(loadout, "useExactEnhancement"));
-        let mut out = Vec::new();
-        let Some(map) = child(loadout, "wearableMap").as_object() else { return out };
-        for (slot, item_str) in map {
-            let Some(s) = item_str.as_str().filter(|s| !s.is_empty()) else { continue };
-            // <charID>::<source>::<itemHrid>::<enhanceLevel>
-            let parts: Vec<&str> = s.split("::").collect();
-            if parts.len() < 4 || parts[2].is_empty() {
-                continue;
-            }
-            let encoded = crate::util::py_int_str(parts[3]).unwrap_or(0);
-            let lvl = if use_exact { encoded } else { self.highest_owned_enhancement(parts[2]).unwrap_or(encoded) };
-            out.push((slot.clone(), parts[2].to_string(), lvl));
-        }
-        out
-    }
-
-    /// The skill's loadout pieces, else the currently equipped items.
+    /// The skill's loadout (with worn gear in the slots it leaves empty), else what is worn now.
     fn iter_loadout_pieces(&self, action_type: &str) -> Vec<(&'a Value, i64)> {
-        if let Some(lo) = self.loadout_for_action(action_type) {
-            return self
-                .resolve_loadout_items(lo)
-                .into_iter()
-                .filter_map(|(_, h, l)| self.gdc.get_item(&h).map(|i| (i, l)))
-                .collect();
-        }
-        arr(child(self.char(), "characterItems"))
-            .iter()
-            .filter(|it| {
-                let loc = it.get("itemLocationHrid").and_then(Value::as_str).unwrap_or("");
-                !loc.is_empty() && loc != "/item_locations/inventory"
-            })
-            .filter_map(|it| {
-                let info = self.gdc.get_item(it.get("itemHrid").and_then(Value::as_str).unwrap_or(""))?;
-                Some((info, it.get("enhancementLevel").and_then(Value::as_i64).unwrap_or(0)))
-            })
-            .collect()
+        let items = match self.loadout_for_action(action_type) {
+            Some(lo) => resolve_loadout_items(self.char(), lo),
+            None => worn_items(self.char()),
+        };
+        items.into_values().filter_map(|(h, l)| self.gdc.get_item(&h).map(|i| (i, l))).collect()
     }
 
     fn piece_contribution(&self, info: &Value, lvl: i64, keys: &[String]) -> f64 {
@@ -507,6 +467,88 @@ impl<'a> CharacterStats<'a> {
     }
 }
 
+/// slot -> (item hrid, enhancement level), in slot order.
+pub type Items = IndexMap<String, (String, i64)>;
+
+const TWO_HAND: &str = "/item_locations/two_hand";
+const ONE_HANDS: [&str; 2] = ["/item_locations/main_hand", "/item_locations/off_hand"];
+
+/// A missing or null `count` is one copy (snapshots that omit it); an explicit 0 is not held.
+fn held(it: &Value) -> bool {
+    it.get("count").is_none_or(|c| c.is_null() || py_int(c) > 0)
+}
+
+/// What is worn now: every item in a non-inventory location with count > 0, or no count.
+pub fn worn_items(character: &Value) -> Items {
+    let mut out = Items::new();
+    for it in arr(child(character, "characterItems")) {
+        let loc = it.get("itemLocationHrid").and_then(Value::as_str).unwrap_or("");
+        if loc.is_empty() || loc == "/item_locations/inventory" || !held(it) {
+            continue;
+        }
+        let hrid = it.get("itemHrid").and_then(Value::as_str).unwrap_or("").to_string();
+        out.insert(loc.to_string(), (hrid, py_int(child(it, "enhancementLevel"))));
+    }
+    out
+}
+
+fn highest_owned_enhancement(character: &Value, item_hrid: &str) -> Option<i64> {
+    arr(child(character, "characterItems"))
+        .iter()
+        .filter(|it| it.get("itemHrid").and_then(Value::as_str) == Some(item_hrid) && held(it))
+        .map(|it| py_int(child(it, "enhancementLevel")))
+        .max()
+}
+
+/// `_resolve_loadout_items`: only the pieces the loadout itself names, in `wearableMap` order.
+/// Each is `<charID>::<source>::<itemHrid>::<enhanceLevel>`; the level is the encoded one under
+/// `useExactEnhancement`, else the highest owned copy (count > 0, or no count), else the encoded one.
+pub fn loadout_own_items(character: &Value, loadout: &Value) -> Items {
+    let use_exact = truthy(child(loadout, "useExactEnhancement"));
+    let mut out = Items::new();
+    let Some(map) = child(loadout, "wearableMap").as_object() else { return out };
+    for (slot, item_str) in map {
+        let Some(s) = item_str.as_str().filter(|s| !s.is_empty()) else { continue };
+        let parts: Vec<&str> = s.split("::").collect();
+        if parts.len() < 4 || parts[2].is_empty() {
+            continue;
+        }
+        let encoded = py_int_str(parts[3]).unwrap_or(0);
+        let lvl = if use_exact { encoded } else { highest_owned_enhancement(character, parts[2]).unwrap_or(encoded) };
+        out.insert(slot.clone(), (parts[2].to_string(), lvl));
+    }
+    out
+}
+
+/// What the character wears once the loadout is equipped: the loadout's own pieces, and the worn
+/// piece in every slot the loadout leaves empty (listed in `wearableMap` order, then the worn slots
+/// it does not list). The snapshot's worn gear is the best estimate of what stays in such a slot;
+/// it depends on what was worn before the swap. A two-hander from the loadout drops worn main- and
+/// off-hand pieces, and a main- or off-hand from it drops a worn two-hander (an assumption; not captured).
+pub fn resolve_loadout_items(character: &Value, loadout: &Value) -> Items {
+    let own = loadout_own_items(character, loadout);
+    let mut worn = worn_items(character);
+    if own.contains_key(TWO_HAND) {
+        ONE_HANDS.iter().for_each(|s| {
+            worn.shift_remove(*s);
+        });
+    }
+    if ONE_HANDS.iter().any(|s| own.contains_key(*s)) {
+        worn.shift_remove(TWO_HAND);
+    }
+    let mut out = Items::new();
+    let listed = child(loadout, "wearableMap").as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+    for slot in listed.iter().chain(worn.keys()) {
+        if out.contains_key(slot) {
+            continue;
+        }
+        if let Some(v) = own.get(slot).or_else(|| worn.get(slot)) {
+            out.insert(slot.clone(), v.clone());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -592,6 +634,75 @@ pub(crate) mod tests {
         assert_eq!(rows[0]["artisan_pct"], "-");
     }
 
+    fn loadout_character(worn: Value, owned: Value) -> Value {
+        let mut items: Vec<Value> = worn.as_array().unwrap().iter().map(|w| {
+            json!({"itemHrid": w[1], "itemLocationHrid": w[0], "enhancementLevel": w[2], "count": 1})
+        }).collect();
+        items.extend(owned.as_array().unwrap().iter().map(|o| {
+            json!({"itemHrid": o[0], "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": o[1], "count": o[2]})
+        }));
+        json!({"characterItems": items})
+    }
+
+    fn items(pairs: &[(&str, &str, i64)]) -> Items {
+        pairs.iter().map(|(s, h, l)| (s.to_string(), (h.to_string(), *l))).collect()
+    }
+
+    #[test]
+    fn an_empty_loadout_slot_keeps_the_worn_piece() {
+        let ch = loadout_character(
+            json!([["/item_locations/legs", "/items/legs_a", 3], ["/item_locations/body", "/items/body_a", 2],
+                   ["/item_locations/milking_tool", "/items/brush_old", 1]]),
+            // A brush at +7 with count 0 is not owned; +4 is the highest owned copy.
+            json!([["/items/brush", 4, 1], ["/items/brush", 2, 1], ["/items/brush", 7, 0]]),
+        );
+        let lo = json!({"wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/brush::1",
+                                        "/item_locations/legs": ""}});
+        let want = items(&[("/item_locations/milking_tool", "/items/brush", 4), ("/item_locations/legs", "/items/legs_a", 3),
+                           ("/item_locations/body", "/items/body_a", 2)]);
+        assert_eq!(resolve_loadout_items(&ch, &lo), want);
+        assert_eq!(loadout_own_items(&ch, &lo), items(&[("/item_locations/milking_tool", "/items/brush", 4)]));
+        let mut exact = lo.clone();
+        exact["useExactEnhancement"] = json!(true);
+        assert_eq!(resolve_loadout_items(&ch, &exact)["/item_locations/milking_tool"], ("/items/brush".to_string(), 1));
+    }
+
+    #[test]
+    fn a_missing_count_is_one_copy_and_an_explicit_zero_is_none() {
+        let inv = "/item_locations/inventory";
+        let ch = json!({"characterItems": [
+            {"itemHrid": "/items/legs_a", "itemLocationHrid": "/item_locations/legs", "enhancementLevel": 3},
+            {"itemHrid": "/items/hat", "itemLocationHrid": "/item_locations/head", "enhancementLevel": 1, "count": 0},
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 4},
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 7, "count": 0}]});
+        let lo = json!({"wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/brush::1"}});
+        assert_eq!(resolve_loadout_items(&ch, &lo),
+                   items(&[("/item_locations/milking_tool", "/items/brush", 4), ("/item_locations/legs", "/items/legs_a", 3)]));
+    }
+
+    #[test]
+    fn a_loadout_two_hander_displaces_worn_main_and_off_hand() {
+        let ch = loadout_character(
+            json!([["/item_locations/main_hand", "/items/sword", 1], ["/item_locations/off_hand", "/items/shield", 2],
+                   ["/item_locations/head", "/items/hat", 0]]),
+            json!([]),
+        );
+        let lo = json!({"wearableMap": {"/item_locations/two_hand": "1::/item_locations/inventory::/items/bow::5"}});
+        assert_eq!(resolve_loadout_items(&ch, &lo),
+                   items(&[("/item_locations/two_hand", "/items/bow", 5), ("/item_locations/head", "/items/hat", 0)]));
+    }
+
+    #[test]
+    fn a_loadout_main_hand_displaces_a_worn_two_hander() {
+        let ch = loadout_character(
+            json!([["/item_locations/two_hand", "/items/bow", 5], ["/item_locations/head", "/items/hat", 0]]),
+            json!([]),
+        );
+        let lo = json!({"wearableMap": {"/item_locations/main_hand": "1::/item_locations/inventory::/items/sword::1"}});
+        assert_eq!(resolve_loadout_items(&ch, &lo),
+                   items(&[("/item_locations/main_hand", "/items/sword", 1), ("/item_locations/head", "/items/hat", 0)]));
+    }
+
     /// The Phase 1 parity fixture (`econ_parity_expected.py fixture`), pasted verbatim.
     pub(crate) fn parity_gdc() -> Gdc {
         let data: Value = serde_json::from_str(r#"{"itemDetailMap": {"/items/milk": {"hrid": "/items/milk", "name": "Milk", "itemLevel": 1, "sellPrice": 3, "alchemyDetail": {"transmuteSuccessRate": 0.5, "transmuteDropTable": [{"itemHrid": "/items/cheese", "dropRate": 1.0, "minCount": 1, "maxCount": 1}], "bulkMultiplier": 2, "decomposeItems": [{"itemHrid": "/items/milking_essence", "count": 3}]}}, "/items/cheese": {"hrid": "/items/cheese", "name": "Cheese", "sellPrice": 8, "alchemyDetail": null}, "/items/egg": {"hrid": "/items/egg", "name": "Egg"}, "/items/wheat": {"hrid": "/items/wheat", "name": "Wheat"}, "/items/donut": {"hrid": "/items/donut", "name": "Donut"}, "/items/tonic": {"hrid": "/items/tonic", "name": "Tonic"}, "/items/star_shard": {"hrid": "/items/star_shard", "name": "Star Shard"}, "/items/relic": {"hrid": "/items/relic", "name": "Relic"}, "/items/relic_blade": {"hrid": "/items/relic_blade", "name": "Relic Blade"}, "/items/milking_essence": {"hrid": "/items/milking_essence", "name": "Milking Essence"}, "/items/cheese_sword": {"hrid": "/items/cheese_sword", "name": "Cheese Sword", "itemLevel": 5, "sortIndex": 20, "categoryHrid": "/item_categories/equipment", "sellPrice": 100, "enhancementCosts": [{"itemHrid": "/items/cheese", "count": 2}, {"itemHrid": "/items/coin", "count": 10}], "protectionItemHrids": ["/items/cheese_sword", "/items/cheese_sword_refined", "/items/egg"]}, "/items/cheese_sword_refined": {"hrid": "/items/cheese_sword_refined", "name": "Cheese Sword Refined", "sellPrice": 1}, "/items/verdant_sword": {"hrid": "/items/verdant_sword", "name": "Verdant Sword", "itemLevel": 30, "sortIndex": 10, "categoryHrid": "/item_categories/equipment", "enhancementCosts": [{"itemHrid": "/items/cheese", "count": 2}, {"itemHrid": "/items/coin", "count": 10}]}, "/items/cheese_brush": {"hrid": "/items/cheese_brush", "name": "Cheese Brush", "equipmentDetail": {"type": "/equipment_types/milking_tool", "noncombatStats": {"milkingSpeed": 0.15}, "noncombatEnhancementBonuses": {"milkingSpeed": 0.003}}}, "/items/dairy_top": {"hrid": "/items/dairy_top", "name": "Dairyhand's Top", "equipmentDetail": {"type": "/equipment_types/body", "noncombatStats": {"milkingEfficiency": 0.1, "milkingRareFind": 0.02}, "noncombatEnhancementBonuses": {"milkingEfficiency": 0.002, "milkingRareFind": 0.0004}}}, "/items/trainee_milking_charm": {"hrid": "/items/trainee_milking_charm", "name": "Trainee Milking Charm", "equipmentDetail": {"type": "/equipment_types/charm", "noncombatStats": {"milkingEfficiency": 0.01}, "noncombatEnhancementBonuses": {"milkingEfficiency": 0.001}}}, "/items/chef_hat": {"hrid": "/items/chef_hat", "name": "Chef's Hat", "equipmentDetail": {"type": "/equipment_types/head", "noncombatStats": {"cookingEfficiency": 0.08}, "noncombatEnhancementBonuses": {"cookingEfficiency": 0.0016}}}, "/items/philosophers_necklace": {"hrid": "/items/philosophers_necklace", "name": "Philosopher's Necklace", "equipmentDetail": {"type": "/equipment_types/neck", "noncombatStats": {"skillingSpeed": 0.04, "skillingEfficiency": 0.02, "skillingRareFind": 0.01, "skillingExperience": 0.03}, "noncombatEnhancementBonuses": {"skillingSpeed": 0.004, "skillingEfficiency": 0.002, "skillingRareFind": 0.001, "skillingExperience": 0.003}}}, "/items/guzzling_pouch": {"hrid": "/items/guzzling_pouch", "name": "Guzzling Pouch", "equipmentDetail": {"type": "/equipment_types/pouch", "noncombatStats": {"drinkConcentration": 0.1}, "noncombatEnhancementBonuses": {"drinkConcentration": 0.002}}}, "/items/cheese_enhancer": {"hrid": "/items/cheese_enhancer", "name": "Cheese Enhancer", "sortIndex": 2, "equipmentDetail": {"type": "/equipment_types/enhancing_tool", "noncombatStats": {"enhancingSuccess": 0.006}, "noncombatEnhancementBonuses": {"enhancingSuccess": 0.00012}}}, "/items/holy_enhancer": {"hrid": "/items/holy_enhancer", "name": "Holy Enhancer", "sortIndex": 1, "equipmentDetail": {"type": "/equipment_types/enhancing_tool", "noncombatStats": {"enhancingSuccess": 0.036, "enhancingExperience": 0.02}, "noncombatEnhancementBonuses": {"enhancingSuccess": 0.00072}}}, "/items/enchanted_gloves": {"hrid": "/items/enchanted_gloves", "name": "Enchanted Gloves", "equipmentDetail": {"type": "/equipment_types/hands", "noncombatStats": {"enhancingSpeed": 0.1}, "noncombatEnhancementBonuses": {"enhancingSpeed": 0.002}}}, "/items/enhancers_top": {"hrid": "/items/enhancers_top", "name": "Enhancer's Top", "equipmentDetail": {"type": "/equipment_types/body", "noncombatStats": {"enhancingSpeed": 0.05}, "noncombatEnhancementBonuses": {"enhancingSpeed": 0.001}}}, "/items/enhancers_bottoms": {"hrid": "/items/enhancers_bottoms", "name": "Enhancer's Bottoms", "equipmentDetail": {"type": "/equipment_types/legs", "noncombatStats": {"enhancingSpeed": 0.05, "enhancingExperience": 0.04}, "noncombatEnhancementBonuses": {"enhancingSpeed": 0.001, "enhancingExperience": 0.0008}}}, "/items/advanced_enhancing_charm": {"hrid": "/items/advanced_enhancing_charm", "name": "Advanced Enhancing Charm", "equipmentDetail": {"type": "/equipment_types/charm", "noncombatStats": {"enhancingExperience": 0.03}, "noncombatEnhancementBonuses": {"enhancingExperience": 0.003}}}, "/items/enhancing_cape": {"hrid": "/items/enhancing_cape", "name": "Enhancing Cape", "equipmentDetail": {"type": "/equipment_types/back", "noncombatStats": {"enhancingSpeed": 0.05, "enhancingExperience": 0.01}, "noncombatEnhancementBonuses": {"enhancingSpeed": 0.001, "enhancingExperience": 0.0002}}}, "/items/mirror_of_protection": {"hrid": "/items/mirror_of_protection", "name": "Mirror Of Protection", "sellPrice": 5000}, "/items/philosophers_mirror": {"hrid": "/items/philosophers_mirror", "name": "Philosophers Mirror", "sellPrice": 9000}, "/items/enhancing_essence": {"hrid": "/items/enhancing_essence", "name": "Enhancing Essence", "sellPrice": 40}, "/items/catalyst_of_decomposition": {"hrid": "/items/catalyst_of_decomposition", "name": "Catalyst Of Decomposition", "sellPrice": 60}, "/items/prime_catalyst": {"hrid": "/items/prime_catalyst", "name": "Prime Catalyst", "sellPrice": 90}}, "actionDetailMap": {"/actions/milking/cow": {"hrid": "/actions/milking/cow", "type": "/action_types/milking", "baseTimeCost": 6000000000, "levelRequirement": {"skillHrid": "/skills/milking", "level": 1}, "dropTable": [{"itemHrid": "/items/milk", "dropRate": 1.0, "minCount": 1, "maxCount": 2}], "rareDropTable": [{"itemHrid": "/items/star_shard", "dropRate": 0.01, "minCount": 1, "maxCount": 1}]}, "/actions/milking/big_cow": {"hrid": "/actions/milking/big_cow", "type": "/action_types/milking", "baseTimeCost": 9000000000, "levelRequirement": {"skillHrid": "/skills/milking", "level": 40}, "dropTable": [{"itemHrid": "/items/milk", "dropRate": 1.0, "minCount": 2, "maxCount": 2}]}, "/actions/milking/twin_cow": {"hrid": "/actions/milking/twin_cow", "type": "/action_types/milking", "baseTimeCost": 20000000000, "levelRequirement": {"skillHrid": "/skills/milking", "level": 60}, "dropTable": [{"itemHrid": "/items/milk", "dropRate": 1.0, "minCount": 2, "maxCount": 2}]}, "/actions/foraging/farm": {"hrid": "/actions/foraging/farm", "type": "/action_types/foraging", "baseTimeCost": 10000000000, "levelRequirement": {"skillHrid": "/skills/foraging", "level": 1}, "dropTable": [{"itemHrid": "/items/egg", "dropRate": 0.5, "minCount": 1, "maxCount": 3}, {"itemHrid": "/items/wheat", "dropRate": 1.0, "minCount": 1, "maxCount": 1}], "rareDropTable": [{"itemHrid": "/items/star_shard", "dropRate": 0.02, "minCount": 1, "maxCount": 1}]}, "/actions/cheesesmithing/cheese": {"hrid": "/actions/cheesesmithing/cheese", "type": "/action_types/cheesesmithing", "baseTimeCost": 8000000000, "levelRequirement": {"skillHrid": "/skills/cheesesmithing", "level": 1}, "function": "/action_functions/production", "inputItems": [{"itemHrid": "/items/milk", "count": 2}], "outputItems": [{"itemHrid": "/items/cheese", "count": 1}]}, "/actions/cheesesmithing/cheese_sword": {"hrid": "/actions/cheesesmithing/cheese_sword", "type": "/action_types/cheesesmithing", "baseTimeCost": 12000000000, "levelRequirement": {"skillHrid": "/skills/cheesesmithing", "level": 5}, "function": "/action_functions/production", "inputItems": [{"itemHrid": "/items/cheese", "count": 10}], "outputItems": [{"itemHrid": "/items/cheese_sword", "count": 1}]}, "/actions/cheesesmithing/verdant_sword": {"hrid": "/actions/cheesesmithing/verdant_sword", "type": "/action_types/cheesesmithing", "baseTimeCost": 20000000000, "levelRequirement": {"skillHrid": "/skills/cheesesmithing", "level": 30}, "function": "/action_functions/production", "inputItems": [{"itemHrid": "/items/cheese", "count": 20}], "upgradeItemHrid": "/items/cheese_sword", "outputItems": [{"itemHrid": "/items/verdant_sword", "count": 1}]}, "/actions/cooking/donut": {"hrid": "/actions/cooking/donut", "type": "/action_types/cooking", "baseTimeCost": 2500000000, "levelRequirement": {"skillHrid": "/skills/cooking", "level": 10}, "function": "/action_functions/production", "inputItems": [{"itemHrid": "/items/egg", "count": 1}, {"itemHrid": "/items/wheat", "count": 2}], "outputItems": [{"itemHrid": "/items/donut", "count": 2}]}, "/actions/crafting/tonic": {"hrid": "/actions/crafting/tonic", "type": "/action_types/crafting", "baseTimeCost": 4000000000, "levelRequirement": {"skillHrid": "/skills/crafting", "level": 1}, "inputItems": [{"itemHrid": "/items/relic", "count": 1}], "outputItems": [{"itemHrid": "/items/tonic", "count": 1}]}, "/actions/brewing/tonic": {"hrid": "/actions/brewing/tonic", "type": "/action_types/brewing", "baseTimeCost": 10000000000, "levelRequirement": {"skillHrid": "/skills/brewing", "level": 1}, "inputItems": [{"itemHrid": "/items/wheat", "count": 1}], "outputItems": [{"itemHrid": "/items/tonic", "count": 1}]}, "/actions/crafting/relic_blade": {"hrid": "/actions/crafting/relic_blade", "type": "/action_types/crafting", "baseTimeCost": 15000000000, "levelRequirement": {"skillHrid": "/skills/crafting", "level": 1}, "inputItems": [{"itemHrid": "/items/relic", "count": 1}, {"itemHrid": "/items/cheese", "count": 1}], "outputItems": [{"itemHrid": "/items/relic_blade", "count": 1}]}}, "enhancementLevelTotalBonusMultiplierTable": [0, 1, 2.1, 3.3, 4.6, 6, 7.5, 9.1, 10.8, 12.6, 14.5, 16.7, 19.2, 22, 25.1, 28.5, 32.2, 36.2, 40.5, 45.1, 50]}"#).unwrap();
@@ -601,6 +712,8 @@ pub(crate) mod tests {
 
     /// Python-parity equality: numbers as f64 within 1e-9 relative (absolute floor 1e-12, so 0 == 0.0);
     /// everything else exact, with equal array lengths and key sets.
+    /// Null equals null also when a Rust NaN serialised to null (`json!(f64::NAN)` is null); that is safe
+    /// here because every null in the Python expectations is an Option field.
     pub(crate) fn close(a: &Value, b: &Value) -> bool {
         match (a, b) {
             (Value::Number(x), Value::Number(y)) => {
@@ -616,11 +729,13 @@ pub(crate) mod tests {
     }
 
     // Python: cow/character_stats.py::CharacterStats on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    // Rust values for cooking (Phase 2): loadout "33" names only the head, so the worn Philosopher's Necklace +2
+    // stays on for cooking. Python ignores worn gear in empty loadout slots.
     #[test]
     fn stats_summary_matches_python() {
         let g = parity_gdc();
         let cs = CharacterStats::new(&g);
-        let want: Value = serde_json::from_str(r#"{"summary": [{"skill_hrid": "/skills/milking", "skill_name": "Milking", "level": 50, "speed": 1.2583, "speed_pct": "+25.8%", "speed_sources": [{"source": "equipment", "name": "Cheese Brush +3", "value": 0.1599}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}, {"source": "guild", "name": "Guild Tempo", "value": 0.05}], "efficiency": 0.3339, "efficiency_pct": "+33.4%", "efficiency_sources": [{"source": "house", "name": "Dairy Barn", "value": 0.06}, {"source": "tea", "name": "Milking Tea", "value": 0.019999999999999997}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.0022400000000000024}, {"source": "tea", "name": "Efficiency Tea", "value": 0.09999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.011200000000000002}, {"source": "equipment", "name": "Dairyhand's Top +2", "value": 0.1042}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}, {"source": "equipment", "name": "Trainee Milking Charm +2", "value": 0.0121}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.4668, "gathering_pct": "+46.7%", "gathering_sources": [{"source": "equipment", "name": "Earrings/Ring", "value": 0.08}, {"source": "community", "name": "Gathering Community Buff", "value": 0.2}, {"source": "achievement", "name": "Achievement Gathering", "value": 0.02}, {"source": "tea", "name": "Gathering Tea", "value": 0.15}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.01680000000000001}], "rare_find": 0.0409, "rare_find_pct": "+4.1%", "rare_find_sources": [{"source": "equipment", "name": "Dairyhand's Top +2", "value": 0.02084}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}, {"source": "house", "name": "House Bonus", "value": 0.008}], "processing": 0.1668, "processing_pct": "+16.7%", "processing_sources": [{"source": "tea", "name": "Processing Tea", "value": 0.15}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.01680000000000001}], "level_bonus": 3.34, "level_sources": [{"source": "tea", "name": "Milking Tea", "value": 2.9999999999999996}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.3360000000000003}], "is_gathering": true}, {"skill_hrid": "/skills/enhancing", "skill_name": "Enhancing", "level": 45, "speed": 1.4601, "speed_pct": "+46.0%", "speed_sources": [{"source": "equipment", "name": "Enchanted Gloves +3", "value": 0.1066}, {"source": "equipment", "name": "Enhancer's Top +1", "value": 0.051000000000000004}, {"source": "equipment", "name": "Enhancer's Bottoms +6", "value": 0.0575}, {"source": "community", "name": "Enhancing Community Buff", "value": 0.245}], "efficiency": 0.0, "efficiency_pct": "+0.0%", "efficiency_sources": [], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0121, "rare_find_pct": "+1.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 0.0, "level_sources": [], "is_gathering": false}, {"skill_hrid": "/skills/foraging", "skill_name": "Foraging", "level": 40, "speed": 1.0484, "speed_pct": "+4.8%", "speed_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}], "efficiency": 0.0242, "efficiency_pct": "+2.4%", "efficiency_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.08, "gathering_pct": "+8.0%", "gathering_sources": [{"source": "equipment", "name": "Earrings/Ring", "value": 0.08}], "rare_find": 0.0621, "rare_find_pct": "+6.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}, {"source": "moo_pass", "name": "Moo Pass Bonus", "value": 0.05}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 0.0, "level_sources": [], "is_gathering": true}, {"skill_hrid": "/skills/cooking", "skill_name": "Cooking", "level": 30, "speed": 1.0, "speed_pct": "+0.0%", "speed_sources": [], "efficiency": 0.1116, "efficiency_pct": "+11.2%", "efficiency_sources": [{"source": "personal", "name": "Personal Force", "value": 0.03}, {"source": "equipment", "name": "Chef's Hat +1", "value": 0.0816}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.1334, "gourmet_pct": "+13.3%", "gourmet_sources": [{"source": "tea", "name": "Gourmet Tea", "value": 0.12}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.013440000000000007}], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0, "rare_find_pct": "-", "rare_find_sources": [], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 3.34, "level_sources": [{"source": "tea", "name": "Skill Tea", "value": 2.9999999999999996}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.3360000000000003}], "is_gathering": false}, {"skill_hrid": "/skills/cheesesmithing", "skill_name": "Cheesesmithing", "level": 20, "speed": 1.0484, "speed_pct": "+4.8%", "speed_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}], "efficiency": 0.1642, "efficiency_pct": "+16.4%", "efficiency_sources": [{"source": "community", "name": "Production Efficiency Community Buff", "value": 0.14}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}], "artisan": 0.1112, "artisan_pct": "+11.1%", "artisan_sources": [{"source": "tea", "name": "Artisan Tea", "value": 0.09999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.011200000000000002}], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0121, "rare_find_pct": "+1.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": -5.56, "level_sources": [{"source": "tea", "name": "Artisan Tea", "value": -4.999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": -0.5600000000000005}], "is_gathering": false}], "all_stats_keys": ["/skills/milking", "/skills/foraging", "/skills/cheesesmithing", "/skills/cooking", "/skills/enhancing"], "milking_speed_raw": 1.2583, "attack_stats_is_none": true, "drink_concentration": [0.112, "Guzzling Pouch +5"], "multipliers": {"milking": {"time": 0.5957712033681434, "ingredient": 1.0, "output": 1.0, "gathering": 1.4668, "rare_find": 1.04094, "processing": 0.1668, "effective_level_req30": 53.336}, "foraging": {"time": 0.931297026308992, "ingredient": 1.0, "output": 1.0, "gathering": 1.08, "rare_find": 1.0621, "processing": 0.0, "effective_level_req30": 40.0}, "cheesesmithing": {"time": 0.8193045991630902, "ingredient": 0.8888, "output": 1.0, "gathering": 1.0, "rare_find": 1.0121, "processing": 0.0, "effective_level_req30": 24.44}, "cooking": {"time": 0.8996041741633681, "ingredient": 1.0, "output": 1.13344, "gathering": 1.0, "rare_find": 1.0, "processing": 0.0, "effective_level_req30": 33.336}, "enhancing": {"time": 0.6848845969454146, "ingredient": 1.0, "output": 1.0, "gathering": 1.0, "rare_find": 1.0121, "processing": 0.0, "effective_level_req30": 45.0}, "attack": {"time": 1.0, "ingredient": 1.0, "output": 1.0, "gathering": 1.0, "rare_find": 1.0, "processing": 0.0, "effective_level_req30": 30.0}}}"#).unwrap();
+        let want: Value = serde_json::from_str(r#"{"summary": [{"skill_hrid": "/skills/milking", "skill_name": "Milking", "level": 50, "speed": 1.2583, "speed_pct": "+25.8%", "speed_sources": [{"source": "equipment", "name": "Cheese Brush +3", "value": 0.1599}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}, {"source": "guild", "name": "Guild Tempo", "value": 0.05}], "efficiency": 0.3339, "efficiency_pct": "+33.4%", "efficiency_sources": [{"source": "house", "name": "Dairy Barn", "value": 0.06}, {"source": "tea", "name": "Milking Tea", "value": 0.019999999999999997}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.0022400000000000024}, {"source": "tea", "name": "Efficiency Tea", "value": 0.09999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.011200000000000002}, {"source": "equipment", "name": "Dairyhand's Top +2", "value": 0.1042}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}, {"source": "equipment", "name": "Trainee Milking Charm +2", "value": 0.0121}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.4668, "gathering_pct": "+46.7%", "gathering_sources": [{"source": "equipment", "name": "Earrings/Ring", "value": 0.08}, {"source": "community", "name": "Gathering Community Buff", "value": 0.2}, {"source": "achievement", "name": "Achievement Gathering", "value": 0.02}, {"source": "tea", "name": "Gathering Tea", "value": 0.15}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.01680000000000001}], "rare_find": 0.0409, "rare_find_pct": "+4.1%", "rare_find_sources": [{"source": "equipment", "name": "Dairyhand's Top +2", "value": 0.02084}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}, {"source": "house", "name": "House Bonus", "value": 0.008}], "processing": 0.1668, "processing_pct": "+16.7%", "processing_sources": [{"source": "tea", "name": "Processing Tea", "value": 0.15}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.01680000000000001}], "level_bonus": 3.34, "level_sources": [{"source": "tea", "name": "Milking Tea", "value": 2.9999999999999996}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.3360000000000003}], "is_gathering": true}, {"skill_hrid": "/skills/enhancing", "skill_name": "Enhancing", "level": 45, "speed": 1.4601, "speed_pct": "+46.0%", "speed_sources": [{"source": "equipment", "name": "Enchanted Gloves +3", "value": 0.1066}, {"source": "equipment", "name": "Enhancer's Top +1", "value": 0.051000000000000004}, {"source": "equipment", "name": "Enhancer's Bottoms +6", "value": 0.0575}, {"source": "community", "name": "Enhancing Community Buff", "value": 0.245}], "efficiency": 0.0, "efficiency_pct": "+0.0%", "efficiency_sources": [], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0121, "rare_find_pct": "+1.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 0.0, "level_sources": [], "is_gathering": false}, {"skill_hrid": "/skills/foraging", "skill_name": "Foraging", "level": 40, "speed": 1.0484, "speed_pct": "+4.8%", "speed_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}], "efficiency": 0.0242, "efficiency_pct": "+2.4%", "efficiency_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.08, "gathering_pct": "+8.0%", "gathering_sources": [{"source": "equipment", "name": "Earrings/Ring", "value": 0.08}], "rare_find": 0.0621, "rare_find_pct": "+6.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}, {"source": "moo_pass", "name": "Moo Pass Bonus", "value": 0.05}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 0.0, "level_sources": [], "is_gathering": true}, {"skill_hrid": "/skills/cooking", "skill_name": "Cooking", "level": 30, "speed": 1.0484, "speed_pct": "+4.8%", "speed_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}], "efficiency": 0.1358, "efficiency_pct": "+13.6%", "efficiency_sources": [{"source": "personal", "name": "Personal Force", "value": 0.03}, {"source": "equipment", "name": "Chef's Hat +1", "value": 0.0816}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}], "artisan": 0.0, "artisan_pct": "-", "artisan_sources": [], "gourmet": 0.1334, "gourmet_pct": "+13.3%", "gourmet_sources": [{"source": "tea", "name": "Gourmet Tea", "value": 0.12}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.013440000000000007}], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0121, "rare_find_pct": "+1.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": 3.34, "level_sources": [{"source": "tea", "name": "Skill Tea", "value": 2.9999999999999996}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.3360000000000003}], "is_gathering": false}, {"skill_hrid": "/skills/cheesesmithing", "skill_name": "Cheesesmithing", "level": 20, "speed": 1.0484, "speed_pct": "+4.8%", "speed_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0484}], "efficiency": 0.1642, "efficiency_pct": "+16.4%", "efficiency_sources": [{"source": "community", "name": "Production Efficiency Community Buff", "value": 0.14}, {"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0242}], "artisan": 0.1112, "artisan_pct": "+11.1%", "artisan_sources": [{"source": "tea", "name": "Artisan Tea", "value": 0.09999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": 0.011200000000000002}], "gourmet": 0.0, "gourmet_pct": "-", "gourmet_sources": [], "gathering": 0.0, "gathering_pct": "-", "gathering_sources": [], "rare_find": 0.0121, "rare_find_pct": "+1.2%", "rare_find_sources": [{"source": "equipment", "name": "Philosopher's Necklace +2", "value": 0.0121}], "processing": 0.0, "processing_pct": "-", "processing_sources": [], "level_bonus": -5.56, "level_sources": [{"source": "tea", "name": "Artisan Tea", "value": -4.999999999999999}, {"source": "pouch", "name": "Guzzling Pouch +5", "value": -0.5600000000000005}], "is_gathering": false}], "all_stats_keys": ["/skills/milking", "/skills/foraging", "/skills/cheesesmithing", "/skills/cooking", "/skills/enhancing"], "milking_speed_raw": 1.2583, "attack_stats_is_none": true, "drink_concentration": [0.112, "Guzzling Pouch +5"], "multipliers": {"milking": {"time": 0.5957712033681434, "ingredient": 1.0, "output": 1.0, "gathering": 1.4668, "rare_find": 1.04094, "processing": 0.1668, "effective_level_req30": 53.336}, "foraging": {"time": 0.931297026308992, "ingredient": 1.0, "output": 1.0, "gathering": 1.08, "rare_find": 1.0621, "processing": 0.0, "effective_level_req30": 40.0}, "cheesesmithing": {"time": 0.8193045991630902, "ingredient": 0.8888, "output": 1.0, "gathering": 1.0, "rare_find": 1.0121, "processing": 0.0, "effective_level_req30": 24.44}, "cooking": {"time": 0.8397908208713416, "ingredient": 1.0, "output": 1.13344, "gathering": 1.0, "rare_find": 1.0121, "processing": 0.0, "effective_level_req30": 33.336}, "enhancing": {"time": 0.6848845969454146, "ingredient": 1.0, "output": 1.0, "gathering": 1.0, "rare_find": 1.0121, "processing": 0.0, "effective_level_req30": 45.0}, "attack": {"time": 1.0, "ingredient": 1.0, "output": 1.0, "gathering": 1.0, "rare_find": 1.0, "processing": 0.0, "effective_level_req30": 30.0}}}"#).unwrap();
         let (dc, pouch) = cs.get_drink_concentration();
         let mut multipliers = serde_json::Map::new();
         for s in ["milking", "foraging", "cheesesmithing", "cooking", "enhancing", "attack"] {

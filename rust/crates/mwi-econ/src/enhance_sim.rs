@@ -5,9 +5,10 @@
 //! seeded Monte Carlo matches bit for bit. The legacy stub API
 //! (enhance_sim.py:1081+) is not ported.
 
-use crate::character_stats::CharacterStats;
+use crate::character_stats::{CharacterStats, resolve_loadout_items, worn_items};
 use crate::item_value::ItemValueCalculator;
 use crate::mt19937::Mt19937;
+use crate::transmutation::{DECOMPOSE_BASE_SUCCESS_RATE, decompose_catalyst_multiplier, decompose_success_rate};
 use crate::Gdc;
 use crate::util::{child, from_hrid, get_or, py_float, py_int, py_round_int, truthy};
 use indexmap::IndexMap;
@@ -37,15 +38,12 @@ pub const HRID_COIN: &str = "/items/coin";
 pub const CHARM_TIERS: [&str; 6] = ["trainee", "basic", "advanced", "expert", "master", "grandmaster"];
 const ENHANCING_TOOL_TYPE: &str = "/equipment_types/enhancing_tool";
 
-/// `DECOMP_CATALYSTS`: (key, multiplier, hrid, label).
-const DECOMP_CATALYSTS: [(&str, f64, Option<&str>, &str); 3] = [
-    ("none", 1.0, None, "No catalyst"),
-    ("decomposition", 1.15, Some("/items/catalyst_of_decomposition"), "Catalyst of Decomposition"),
-    ("prime", 1.25, Some("/items/prime_catalyst"), "Prime Catalyst"),
+/// `DECOMP_CATALYSTS`: (key, hrid, label); the multiplier is `decompose_catalyst_multiplier(key)`.
+const DECOMP_CATALYSTS: [(&str, Option<&str>, &str); 3] = [
+    ("none", None, "No catalyst"),
+    ("decomposition", Some("/items/catalyst_of_decomposition"), "Catalyst of Decomposition"),
+    ("prime", Some("/items/prime_catalyst"), "Prime Catalyst"),
 ];
-/// Deliberately 1.05 and 0.5 here (the alchemy page uses 0.6); kept as Python has them.
-pub const CATALYTIC_TEA_MULTIPLIER: f64 = 1.05;
-pub const BASE_DECOMP_SUCCESS_RATE: f64 = 0.5;
 
 /// `EnhancementConfig`. Unknown keys are ignored, missing keys take the defaults.
 /// The seven table-index levels are `usize` (validated <= 20); the other
@@ -630,9 +628,11 @@ impl<'a> EnhanceSim<'a> {
 
     /// Essence yield when decomposing a +target item (an unknown catalyst means `none`).
     pub fn decomposition_value(&mut self, item_level: i64, target: usize, catalyst: &str) -> Value {
-        let (key, mult, hrid, label) = DECOMP_CATALYSTS.iter().copied().find(|c| c.0 == catalyst).unwrap_or(DECOMP_CATALYSTS[0]);
+        let (key, hrid, label) = DECOMP_CATALYSTS.iter().copied().find(|c| c.0 == catalyst).unwrap_or(DECOMP_CATALYSTS[0]);
+        let mult = decompose_catalyst_multiplier(key);
+        let bonus = CharacterStats::new(self.gdc).get_alchemy_success_bonus().0;
         let idealised = py_round_int(2.0 * (0.5 + 0.1 * 1.05f64.powf(item_level as f64)) * 2f64.powi(target as i32));
-        let raw_rate = BASE_DECOMP_SUCCESS_RATE * CATALYTIC_TEA_MULTIPLIER * mult;
+        let raw_rate = decompose_success_rate(mult, bonus);
         let effective = raw_rate.min(1.0);
         let realised = (idealised as f64 * effective).floor() as i64;
         let essence_price = self.full_item_price(HRID_ENHANCING_ESSENCE);
@@ -640,8 +640,8 @@ impl<'a> EnhanceSim<'a> {
         json!({
             "essence_count_idealised": idealised,
             "essence_count": realised,
-            "base_success_rate": BASE_DECOMP_SUCCESS_RATE,
-            "tea_multiplier": CATALYTIC_TEA_MULTIPLIER,
+            "base_success_rate": DECOMPOSE_BASE_SUCCESS_RATE,
+            "alchemy_bonus": bonus,
             "catalyst_multiplier": mult,
             "effective_success_rate": effective,
             "cap_hit": raw_rate > 1.0,
@@ -879,17 +879,12 @@ impl<'a> EnhanceSim<'a> {
         // shortcut: levels clamp to the 0..20 table; Python would index (or IndexError) past it.
         let mut detected: IndexMap<String, (String, usize)> = IndexMap::new();
         let stats = CharacterStats::new(self.gdc);
-        if let Some(lo) = stats.loadout_for_action("/action_types/enhancing") {
-            for (slot, h, l) in stats.resolve_loadout_items(lo) {
-                detected.insert(h, (slot, l.clamp(0, 20) as usize));
-            }
-        } else {
-            for it in list(child(ch, "characterItems")) {
-                let loc = str_of(it, "itemLocationHrid");
-                if !loc.starts_with("/item_locations/inventory") {
-                    detected.insert(str_of(it, "itemHrid").to_string(), (loc.to_string(), int_of(it.get("enhancementLevel"), 0).clamp(0, 20) as usize));
-                }
-            }
+        let items = match stats.loadout_for_action("/action_types/enhancing") {
+            Some(lo) => resolve_loadout_items(ch, lo),
+            None => worn_items(ch),
+        };
+        for (slot, (h, l)) in items {
+            detected.insert(h, (slot, l.clamp(0, 20) as usize));
         }
 
         let mut counted: Vec<&str> = vec![HRID_GUZZLING_POUCH, HRID_ENCHANTED_GLOVES, HRID_ENHANCERS_TOP, HRID_ENHANCERS_BOTTOMS, HRID_PHILOSOPHERS_NECKLACE];
@@ -1028,8 +1023,15 @@ mod tests {
 
     #[test]
     fn mirror_fib_counts() {
+        // /items/philosophers_mirror (cowstuff/milkyway_client_info.json): "When used as protection, the
+        // enhancement is guaranteed to succeed and the enhancing cost changes to a copy of the base item at one
+        // enhancement level below the primary item." So +k needs one +(k-1), one +(k-2) and one mirror:
+        // M(k) = M(k-1) + M(k-2) + 1 with M(0) = 1, M(1) = 2 (Python's nested mirror_fib differs; Phase 2).
         assert_eq!((0..6).map(fib).collect::<Vec<_>>(), [1, 1, 2, 3, 5, 8]);
         assert_eq!((0..5).map(mirror_fib).collect::<Vec<_>>(), [1, 2, 4, 7, 12]);
+        for k in 2..12 {
+            assert_eq!(mirror_fib(k), mirror_fib(k - 1) + mirror_fib(k - 2) + 1, "k = {k}");
+        }
         // A mirror joins two items, so a plan with lower + upper fodder needs one fewer mirror.
         for d in 0..8 {
             assert_eq!(mirror_fib(d), fib(d) + fib(d + 1) - 1);
@@ -1037,19 +1039,25 @@ mod tests {
     }
 
     #[test]
-    fn decomposition_value_floor_round() {
-        let g = gdc();
+    fn decomposition_value_uses_the_alchemy_rule() {
+        // The enhance page and the alchemy page now share one rule, with the character's own tea bonus.
+        use crate::character_stats::tests::sample_gdc;
+        let g = sample_gdc(true);
+        let mut sim = EnhanceSim::new(&g, &NO_MARKET, false, None);
+        for c in ["default", "prime"] {
+            let key = if c == "default" { "none" } else { c };
+            let d = sim.decomposition_value(100, 20, key);
+            assert_eq!(d["effective_success_rate"].as_f64(), Some(crate::alchemy::DecomposeParams::new(&g, c, None).pvalue), "{c}");
+        }
+        let g = sample_gdc(false);
         let mut sim = EnhanceSim::new(&g, &NO_MARKET, false, None);
         let d = sim.decomposition_value(100, 20, "none");
         let idealised = (2.0 * (0.5 + 0.1 * 1.05f64.powf(100.0)) * 2f64.powi(20)).round_ties_even() as i64;
         assert_eq!(d["essence_count_idealised"], json!(idealised));
-        assert_eq!(d["essence_count"], json!((idealised as f64 * 0.525).floor() as i64));
-        assert_eq!(d["essence_price"], json!(40.0));
+        assert_eq!(d["effective_success_rate"], json!(0.6));
+        assert_eq!(d["essence_count"], json!((idealised as f64 * 0.6).floor() as i64));
         assert_eq!(d["catalyst_hrid"], Value::Null);
         assert_eq!(sim.decomposition_value(100, 20, "bogus")["catalyst"], "none");
-        let prime = sim.decomposition_value(100, 20, "prime");
-        assert_eq!(prime["cap_hit"], false);
-        assert!((prime["effective_success_rate"].as_f64().unwrap() - 0.65625).abs() < 1e-12);
     }
 
     #[test]
@@ -1150,7 +1158,7 @@ mod tests {
             "ENHANCE_BONUS": ENHANCE_BONUS,
             "SUCCESS_RATE_PCT": SUCCESS_RATE_PCT,
             "default_config": python_cfg(&EnhancementConfig::default()),
-            "decomp_catalyst_hrids": DECOMP_CATALYSTS.iter().map(|(k, _, h, _)| (k.to_string(), json!(h))).collect::<Map<_, _>>(),
+            "decomp_catalyst_hrids": DECOMP_CATALYSTS.iter().map(|(k, h, _)| (k.to_string(), json!(h))).collect::<Map<_, _>>(),
         });
         for (k, w) in want.as_object().unwrap() {
             assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
@@ -1194,37 +1202,31 @@ mod tests {
         }
     }
 
-    // Python: cow/enhance_sim.py::config_from_character on the parity fixture plus an enhancing loadout (Phase 1, cowstuff 1fb1e20)
-    // Python ignores the loadout and has no extra_speed / extra_xp; Rust reads both (inventory disagreement 3).
+    // The parity fixture plus an enhancing loadout "44" that names only the enhancing tool and the back slot
+    // (fixture from Phase 1, cowstuff 1fb1e20). Python ignored the loadout; Rust equips it over the worn gear.
     #[test]
-    #[ignore = "Phase 2: inventory disagreement config_from_character (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
-    fn config_from_character_uses_worn_gear_like_python() {
-        use crate::character_stats::tests::{close, parity_gdc};
+    fn config_from_character_keeps_worn_gear_in_slots_the_loadout_leaves_empty() {
+        use crate::character_stats::tests::parity_gdc;
         let base = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"character_patch": {"characterLoadoutMap": {"11": {"actionTypeHrid": "/action_types/milking", "isDefault": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::0"}}, "22": {"actionTypeHrid": "/action_types/milking", "isDefault": true, "useExactEnhancement": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::1", "/item_locations/body": "1::/item_locations/inventory::/items/dairy_top::0", "/item_locations/neck": "1::/item_locations/inventory::/items/philosophers_necklace::0", "/item_locations/feet": "", "/item_locations/charm": "1::/item_locations/inventory::/items/trainee_milking_charm::2", "/item_locations/ring": "1::/item_locations/inventory::/items/no_such_ring::4"}}, "33": {"actionTypeHrid": "/action_types/cooking", "isDefault": false, "useExactEnhancement": true, "wearableMap": {"/item_locations/head": "1::/item_locations/inventory::/items/chef_hat::1"}}, "44": {"actionTypeHrid": "/action_types/enhancing", "isDefault": true, "wearableMap": {"/item_locations/enhancing_tool": "1::/item_locations/inventory::/items/cheese_enhancer::0", "/item_locations/back": "1::/item_locations/inventory::/items/enhancing_cape::0"}}}, "houseActionTypeBuffsMap": {"/action_types/milking": [{"typeHrid": "/buff_types/efficiency", "uniqueHrid": "/buff_uniques/dairy_barn", "flatBoost": 0.06, "ratioBoost": 0}, {"typeHrid": "/buff_types/rare_find", "uniqueHrid": "", "flatBoost": 0.008, "ratioBoost": 0}, {"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.002, "ratioBoost": 0}], "/action_types/enhancing": [{"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.004, "ratioBoost": 0}]}}, "extra_items": [{"itemHrid": "/items/cheese_enhancer", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 0, "count": 1}, {"itemHrid": "/items/enhancing_cape", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 2, "count": 1}], "config": {"enhancing_level": 45, "observatory_level": 3, "enhancer_hrid": "/items/holy_enhancer", "enhancer_level": 4, "use_enchanted": true, "enchanted_level": 3, "use_guzzling": true, "guzzling_level": 5, "use_enhancer_top": true, "enhancer_top_level": 1, "use_enhancer_bot": true, "enhancer_bot_level": 6, "use_philo_neck": true, "philo_neck_level": 2, "use_charm": true, "charm_tier": "advanced", "charm_level": 2, "use_enhancing_buff": true, "enhancing_buff_level": 10, "use_experience_buff": true, "experience_buff_level": 5, "use_achievement_success": true, "tea_enhancing": false, "tea_super_enhancing": false, "tea_ultra_enhancing": true, "tea_blessed": true, "tea_wisdom": false, "hourly_rate": 5000000, "percent_rate": 2.0}, "attempt_time_il30": 6.506957021548873, "xp_bonus": 0.36044, "total_bonus_il30": 1.05476}"#).unwrap();
+        let fx: Value = serde_json::from_str(r#"{"character_patch": {"characterLoadoutMap": {"11": {"actionTypeHrid": "/action_types/milking", "isDefault": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::0"}}, "22": {"actionTypeHrid": "/action_types/milking", "isDefault": true, "useExactEnhancement": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::1", "/item_locations/body": "1::/item_locations/inventory::/items/dairy_top::0", "/item_locations/neck": "1::/item_locations/inventory::/items/philosophers_necklace::0", "/item_locations/feet": "", "/item_locations/charm": "1::/item_locations/inventory::/items/trainee_milking_charm::2", "/item_locations/ring": "1::/item_locations/inventory::/items/no_such_ring::4"}}, "33": {"actionTypeHrid": "/action_types/cooking", "isDefault": false, "useExactEnhancement": true, "wearableMap": {"/item_locations/head": "1::/item_locations/inventory::/items/chef_hat::1"}}, "44": {"actionTypeHrid": "/action_types/enhancing", "isDefault": true, "wearableMap": {"/item_locations/enhancing_tool": "1::/item_locations/inventory::/items/cheese_enhancer::0", "/item_locations/back": "1::/item_locations/inventory::/items/enhancing_cape::0"}}}, "houseActionTypeBuffsMap": {"/action_types/milking": [{"typeHrid": "/buff_types/efficiency", "uniqueHrid": "/buff_uniques/dairy_barn", "flatBoost": 0.06, "ratioBoost": 0}, {"typeHrid": "/buff_types/rare_find", "uniqueHrid": "", "flatBoost": 0.008, "ratioBoost": 0}, {"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.002, "ratioBoost": 0}], "/action_types/enhancing": [{"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.004, "ratioBoost": 0}]}}, "extra_items": [{"itemHrid": "/items/cheese_enhancer", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 0, "count": 1}, {"itemHrid": "/items/enhancing_cape", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 2, "count": 1}]}"#).unwrap();
         let mut ch = (*base.character).clone();
         for k in ["characterLoadoutMap", "houseActionTypeBuffsMap"] {
-            ch[k] = want["character_patch"][k].clone();
+            ch[k] = fx["character_patch"][k].clone();
         }
-        ch["characterItems"].as_array_mut().unwrap().extend(want["extra_items"].as_array().unwrap().iter().cloned());
+        ch["characterItems"].as_array_mut().unwrap().extend(fx["extra_items"].as_array().unwrap().iter().cloned());
         let g = Gdc::new(base.data.clone(), Arc::new(ch));
-        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
-        let cfg = sim.config_from_character();
-        let mut got = serde_json::to_value(&cfg).unwrap();
-        let o = got.as_object_mut().unwrap();
-        let extras = (o.remove("extra_speed"), o.remove("extra_xp"));
-        let got = json!({
-            "character_patch": want["character_patch"],
-            "extra_items": want["extra_items"],
-            "config": got,
-            "attempt_time_il30": sim.compute_attempt_time(&cfg, 30),
-            "xp_bonus": sim.compute_xp_bonus(&cfg),
-            "total_bonus_il30": sim.compute_total_bonus(&cfg, 30),
-        });
-        for (k, w) in want.as_object().unwrap() {
-            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
-        }
-        assert_eq!(extras, (Some(json!(0.0)), Some(json!(0.0))), "extra_speed / extra_xp (Python has none)");
+        let cfg = EnhanceSim::new(&g, &PARITY_MARKET, false, None).config_from_character();
+        // The loadout's tool replaces the worn holy_enhancer +4.
+        assert_eq!((cfg.enhancer_hrid.as_str(), cfg.enhancer_level), ("/items/cheese_enhancer", 0));
+        // Slots the loadout leaves empty keep the worn pieces.
+        assert_eq!((cfg.use_enchanted, cfg.enchanted_level), (true, 3));
+        assert_eq!((cfg.use_enhancer_top, cfg.enhancer_top_level), (true, 1));
+        assert_eq!((cfg.use_enhancer_bot, cfg.enhancer_bot_level), (true, 6));
+        assert_eq!((cfg.use_philo_neck, cfg.philo_neck_level), (true, 2));
+        assert_eq!((cfg.use_charm, cfg.charm_tier.as_str(), cfg.charm_level), (true, "advanced", 2));
+        assert_eq!((cfg.use_guzzling, cfg.guzzling_level), (true, 5));
+        // The loadout's cape at its highest owned level, +2: (0.05 + 0.001 x 2.1) x 100.
+        assert!((cfg.extra_speed - 5.21).abs() < 1e-9, "extra_speed {}", cfg.extra_speed);
     }
 
     // Python: cow/enhance_sim.py::expected_outcome and ::expected_grid on the parity fixture (Phase 1, cowstuff 1fb1e20)
@@ -1346,32 +1348,12 @@ mod tests {
         }
     }
 
-    // Python: cow/enhance_sim.py::mirror_plan's nested mirror_fib, and mirror_plan at depth 3, on the parity fixture (Phase 1, cowstuff 1fb1e20)
-    #[test]
-    #[ignore = "Phase 2: inventory disagreement mirror_fib (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
-    fn mirror_fib_matches_python() {
-        use crate::character_stats::tests::{close, parity_gdc};
-        let g = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"tmax2": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax5_never": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax4_depth0": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 1, "num_mirrors": 1, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 1768.1799564906632}, "tmax5_depth1": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 2, "num_mirrors": 2, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 2919.5276026353054}, "tmax7_depth3_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 3, "num_upper_fodder": 5, "num_mirrors": 4, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 7606.235161761275}, "tmax12_depth8_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 34, "num_upper_fodder": 55, "num_mirrors": 54, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 84295.41908972003}, "python_mirror_fib_0_to_8": [1, 2, 2, 4, 7, 12, 20, 33, 54]}"#).unwrap();
-        let cfg = EnhancementConfig { hourly_rate: 0.0, percent_rate: 0.0, ..Default::default() };
-        let sword = g.get_item("/items/cheese_sword").unwrap();
-        let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
-        let tmax7 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 7, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
-        let tmax12 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 12, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
-        let fibs: Vec<u64> = (0..=8).map(mirror_fib).collect();
-        assert!(close(&json!(fibs), &want["python_mirror_fib_0_to_8"]), "mirror_fib(0..=8): got {fibs:?}");
-        let k = "tmax7_depth3_DISAGREES_mirror_fib";
-        assert!(close(&tmax7, &want[k]), "{k}:\n got  {tmax7}\n want {}", want[k]);
-        let k = "tmax12_depth8_DISAGREES_mirror_fib";
-        assert!(close(&tmax12, &want[k]), "{k}:\n got  {tmax12}\n want {}", want[k]);
-    }
-
     // Python: cow/enhance_sim.py::decomposition_value, ::full_item_price, ::attach_costs and cow/item_value.py::calculate_item_value on the parity fixture (Phase 1, cowstuff 1fb1e20)
     #[test]
     fn decomposition_and_prices_match_python() {
         use crate::character_stats::tests::{close, parity_gdc};
         let g = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"decomp_l50_t10": {"none": {"essence_count_idealised": 3373, "essence_count": 1770, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomposition": {"essence_count_idealised": 3373, "essence_count": 2036, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.15, "effective_success_rate": 0.60375, "cap_hit": false, "catalyst": "decomposition", "catalyst_label": "Catalyst of Decomposition", "catalyst_hrid": "/items/catalyst_of_decomposition", "catalyst_price": 60.0, "essence_price": 40.0}, "prime": {"essence_count_idealised": 3373, "essence_count": 2213, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.25, "effective_success_rate": 0.65625, "cap_hit": false, "catalyst": "prime", "catalyst_label": "Prime Catalyst", "catalyst_hrid": "/items/prime_catalyst", "catalyst_price": 90.0, "essence_price": 40.0}}, "decomp_l10_t10_none": {"essence_count_idealised": 1358, "essence_count": 712, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomp_l10_t5_bogus": {"essence_count_idealised": 42, "essence_count": 22, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "market_price": {"/items/cheese": 25.0, "/items/cheese_sword": 250.0, "/items/verdant_sword": 750.0, "/items/egg": 0.0, "/items/mirror_of_protection": 5000.0, "/items/philosophers_mirror": 9000.0}, "iron_price": {"/items/cheese": 8.829820201014421, "/items/cheese_sword": 87.57368393942409, "/items/coin": 0.0, "/items/relic": 0.0}, "item_value_cheese": 8.829820201014421, "iron_attach_costs": {"actions": 100, "protects": 5, "xp": 50, "attempt_time": 12, "mat_cost": 700.0, "total_cost": 1907.0}}"#).unwrap();
+        let want: Value = serde_json::from_str(r#"{"decomp_l50_t10": {"none": {"essence_count_idealised": 3373, "essence_count": 2023, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomposition": {"essence_count_idealised": 3373, "essence_count": 2327, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.15, "effective_success_rate": 0.69, "cap_hit": false, "catalyst": "decomposition", "catalyst_label": "Catalyst of Decomposition", "catalyst_hrid": "/items/catalyst_of_decomposition", "catalyst_price": 60.0, "essence_price": 40.0}, "prime": {"essence_count_idealised": 3373, "essence_count": 2529, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.25, "effective_success_rate": 0.75, "cap_hit": false, "catalyst": "prime", "catalyst_label": "Prime Catalyst", "catalyst_hrid": "/items/prime_catalyst", "catalyst_price": 90.0, "essence_price": 40.0}}, "decomp_l10_t10_none": {"essence_count_idealised": 1358, "essence_count": 814, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomp_l10_t5_bogus": {"essence_count_idealised": 42, "essence_count": 25, "base_success_rate": 0.6, "alchemy_bonus": 0.0, "catalyst_multiplier": 1.0, "effective_success_rate": 0.6, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "market_price": {"/items/cheese": 25.0, "/items/cheese_sword": 250.0, "/items/verdant_sword": 750.0, "/items/egg": 0.0, "/items/mirror_of_protection": 5000.0, "/items/philosophers_mirror": 9000.0}, "iron_price": {"/items/cheese": 8.829820201014421, "/items/cheese_sword": 87.57368393942409, "/items/coin": 0.0, "/items/relic": 0.0}, "item_value_cheese": 8.829820201014421, "iron_attach_costs": {"actions": 100, "protects": 5, "xp": 50, "attempt_time": 12, "mat_cost": 700.0, "total_cost": 1907.0}}"#).unwrap();
         let mut m = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
         let mut iron = EnhanceSim::new(&g, &PARITY_MARKET, true, None);
         let mut o = ExpectedOutcome { actions: 100.0, protects: 5.0, xp: 50.0, attempt_time: 12.0, ..Default::default() };
@@ -1394,11 +1376,10 @@ mod tests {
         for (k, w) in want.as_object().unwrap() {
             assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
         }
-        // test_decomposition_value_user_example (Python patches the tea factor to 1.0; Rust keeps 1.05 and asserts 0.5 x 1.05).
+        // test_decomposition_value_user_example, through the real Rust function. The decomp_* keys hold Rust values:
+        // Python enhance_sim.py's 0.5 x 1.05 rule lost in Phase 2; this fixture has no Catalytic Tea, so the rate is 0.6.
         let ex = &got["decomp_l10_t10_none"];
-        assert_eq!((ex["essence_count_idealised"].as_i64(), ex["base_success_rate"].as_f64(), ex["essence_count"].as_i64()),
-                   (Some(1358), Some(0.5), Some(712)));
-        // Python's own expectation at tea 1.0: rate 0.5 gives idealised // 2. Only the formula is portable (the 1.05 is a const).
-        assert_eq!((1358.0_f64 * 0.5).floor(), 679.0);
+        assert_eq!((ex["essence_count_idealised"].as_i64(), ex["effective_success_rate"].as_f64(), ex["essence_count"].as_i64()),
+                   (Some(1358), Some(0.6), Some(814)));
     }
 }

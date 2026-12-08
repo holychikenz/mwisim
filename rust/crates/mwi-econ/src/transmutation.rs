@@ -250,7 +250,9 @@ pub fn transmute_sources(
 }
 
 /// `profitable_retries`: by-products worth re-transmuting when a target is worth
-/// `target_seconds` (value iteration). Iterates in sorted hrid order (Python: set order).
+/// `target_seconds` (value iteration). Iterates in sorted hrid order on purpose: the sweep
+/// updates in place, so where it stops depends on the order, and Python's set order is
+/// arbitrary; Rust pins one (`profitable_retries_stops_by_sorted_hrid_order`).
 #[allow(clippy::too_many_arguments)]
 pub fn profitable_retries(
     gdc: &Gdc,
@@ -343,6 +345,15 @@ pub fn decompose_catalyst_multiplier(name: &str) -> f64 {
         "prime" => 1.25,
         _ => 1.0,
     }
+}
+
+/// Decompose success chance before the cap: `0.6 * (catalyst + alchemy bonus)`, the
+/// catalyst multiplier and the alchemy success bonus (Catalytic Tea) adding. A capture
+/// (`decompose_success_matches_the_captured_rate`) measured 0.6325 with no catalyst and a
+/// 0.0558 tea bonus, which rules out the old `0.5 * 1.05` rule. Whether the tea adds to
+/// or multiplies a catalyst is not captured [U].
+pub fn decompose_success_rate(catalyst_mult: f64, alchemy_bonus: f64) -> f64 {
+    DECOMPOSE_BASE_SUCCESS_RATE * (catalyst_mult + alchemy_bonus)
 }
 
 /// `alchemyDetail.bulkMultiplier`, coerced as Python's `float(x or 1)`, default 1.
@@ -487,10 +498,48 @@ mod tests {
     #[test]
     fn decompose_success_matches_game_panel() {
         // 0.6 * (1.00 + 0.0556) = 0.63336 -> 63.34%
-        let p = (DECOMPOSE_BASE_SUCCESS_RATE * (decompose_catalyst_multiplier("default") + 0.0556)).min(1.0);
+        let p = decompose_success_rate(decompose_catalyst_multiplier("default"), 0.0556).min(1.0);
         assert!((p - 0.63336).abs() < 1e-12);
         assert_eq!(decompose_catalyst_multiplier("prime"), 1.25);
         assert_eq!(decompose_catalyst_multiplier("bogus"), 1.0);
+    }
+
+    #[test]
+    fn decompose_success_matches_the_captured_rate() {
+        // characterId 284084 (CowMcBellfarmer), cowstuff/tampermonkey/.captures/wslog-20261206.jsonl ..
+        // wslog-20261208.jsonl, init_character_data snapshots: decomposing catalyst_of_decomposition with no
+        // catalyst and a 0.0558 Catalytic Tea bonus gave Δessence 459,006 over Δattempts 29,028 at 25 essence
+        // per success, so p = 0.6325 ± 0.0028.
+        let observed = 459_006.0 / 25.0 / 29_028.0;
+        let sigma = 0.0028;
+        assert!((decompose_success_rate(1.0, 0.0558) - observed).abs() < sigma);
+        // The old enhance-page rule, 0.5 x 1.05 tea, is about 38 sigma off.
+        assert!((0.5 * 1.0558 - observed).abs() > 30.0 * sigma);
+    }
+
+    #[test]
+    fn profitable_retries_stops_by_sorted_hrid_order() {
+        // The sweep updates in place, so an item swept after `/items/c` sees this sweep's value of c and one
+        // swept before it sees the last sweep's. c converges as 1 - 0.5^k and the loop stops at sweep 30; the
+        // dependent's cost sits between the two readings, so only the order decides whether it is profitable.
+        // Python iterates a set, whose order could give either; Rust pins sorted hrid order.
+        let run = |dep: &str| {
+            let data = json!({"itemDetailMap": {
+                "/items/t": {"name": "T"},
+                "/items/c": {"name": "C", "alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [
+                    {"itemHrid": "/items/t", "dropRate": 1.0}, {"itemHrid": "/items/c", "dropRate": 0.5}]}},
+                dep: {"name": "Dep", "alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [
+                    {"itemHrid": "/items/c", "dropRate": 1.0}]}},
+            }});
+            let g = Gdc::new(Arc::new(data), Arc::new(json!({})));
+            let dep_cost = 1.0 - 1.5 * 0.5f64.powi(30);
+            let action = |h: &str| if h == "/items/c" { 0.5 } else { dep_cost };
+            profitable_retries(&g, "/items/t", 1.0, 1.0, Catalyst::Default, &action, &|_| 0.0, None)
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(run("/items/b"), vec!["/items/c"]);
+        assert_eq!(run("/items/d"), vec!["/items/c", "/items/d"]);
     }
 
     #[test]
