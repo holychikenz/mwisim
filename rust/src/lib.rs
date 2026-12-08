@@ -23,6 +23,11 @@ pub mod unit;
 pub mod utilities;
 pub mod zone;
 
+/// This checkout's game data dir, for a native consumer that pins this crate (cow-server).
+/// Not in wasm: it would bake a build-machine path into the bundle.
+#[cfg(not(target_arch = "wasm32"))]
+pub const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/combatsimulator/data");
+
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
