@@ -4,7 +4,7 @@ This branch is csim running on the **test server's** game data. It is `main` plu
 
 - `tools/refreshData.mjs`: `DEFAULT_DUMP` is `cowstuff/milkyway_client_info_test.json`.
 - `src/combatsimulator/data/*.json`, refreshed from that dump, along with whatever `./build.sh gen` writes from it
-  (`src/combatsimulator/generated/*`, `rust/src/generated.rs`) and any re-recorded `fixtures/{sim,eval}`.
+  (`rust/src/generated.rs`) and any re-recorded `fixtures/{sim,eval,twin}`.
 - Gates set aside here only:
   - the two Rust `item_values` market goldens (`#[ignore]`). They are frozen live-data responses of the retired Flask app,
     so they cannot be re-recorded.
@@ -30,15 +30,15 @@ Run this after each `git merge main` and after each new test dump:
 ```bash
 # ONLY after a `git merge main` with conflicts (it discards unstaged edits otherwise):
 #   data/generated: take either side, because the refresh overwrites it
-git checkout --theirs -- src/combatsimulator/data src/combatsimulator/generated rust/src/generated.rs
+git checkout --theirs -- src/combatsimulator/data rust/src/generated.rs
 #   tools/refreshData.mjs: keep the test-dump DEFAULT_DUMP, by hand
 
 # every time:
 node tools/refreshData.mjs | tee /dev/stderr | grep -q '^source .*_test\.json$' || { echo 'NOT the test dump'; false; }
 ./build.sh gen
-git add tools/refreshData.mjs src/combatsimulator/data src/combatsimulator/generated rust/src/generated.rs fixtures
+git add tools/refreshData.mjs src/combatsimulator/data rust/src/generated.rs fixtures
 ./build.sh rust check ui                # check includes twin-quick
-# eval/sim red: read the case first. Re-record (cd api && npm run eval:record / sim:record)
+# eval/sim red: read the case first. Re-record (cd api && npm run eval:record / sim:record / twin:freeze)
 # only when the game data caused it, and commit the re-record separately from data and code.
 ```
 
