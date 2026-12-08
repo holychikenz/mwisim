@@ -478,9 +478,9 @@ pub type Items = IndexMap<String, (String, i64)>;
 const TWO_HAND: &str = "/item_locations/two_hand";
 const ONE_HANDS: [&str; 2] = ["/item_locations/main_hand", "/item_locations/off_hand"];
 
-/// A missing or null `count` is one copy (snapshots that omit it); an explicit 0 is not held.
+/// A missing `count` is one copy (snapshots that omit it); null or 0 is not held.
 fn held(it: &Value) -> bool {
-    it.get("count").is_none_or(|c| c.is_null() || py_int(c) > 0)
+    it.get("count").is_none_or(|c| py_int(c) > 0)
 }
 
 /// What is worn now: every item in a non-inventory location with count > 0, or no count.
@@ -693,13 +693,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_missing_count_is_one_copy_and_an_explicit_zero_is_none() {
+    fn a_missing_count_is_one_copy_and_null_or_zero_is_none() {
         let inv = "/item_locations/inventory";
         let ch = json!({"characterItems": [
             {"itemHrid": "/items/legs_a", "itemLocationHrid": "/item_locations/legs", "enhancementLevel": 3},
             {"itemHrid": "/items/hat", "itemLocationHrid": "/item_locations/head", "enhancementLevel": 1, "count": 0},
             {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 4},
-            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 7, "count": 0}]});
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 7, "count": 0},
+            {"itemHrid": "/items/brush", "itemLocationHrid": inv, "enhancementLevel": 9, "count": null},
+            {"itemHrid": "/items/cape", "itemLocationHrid": "/item_locations/back", "enhancementLevel": 2, "count": null}]});
         let lo = json!({"wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/brush::1"}});
         assert_eq!(resolve_loadout_items(&ch, &lo),
                    items(&[("/item_locations/milking_tool", "/items/brush", 4), ("/item_locations/legs", "/items/legs_a", 3)]));
