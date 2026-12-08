@@ -1023,8 +1023,15 @@ mod tests {
 
     #[test]
     fn mirror_fib_counts() {
+        // /items/philosophers_mirror (cowstuff/milkyway_client_info.json): "When used as protection, the
+        // enhancement is guaranteed to succeed and the enhancing cost changes to a copy of the base item at one
+        // enhancement level below the primary item." So +k needs one +(k-1), one +(k-2) and one mirror:
+        // M(k) = M(k-1) + M(k-2) + 1 with M(0) = 1, M(1) = 2 (Python's nested mirror_fib differs; Phase 2).
         assert_eq!((0..6).map(fib).collect::<Vec<_>>(), [1, 1, 2, 3, 5, 8]);
         assert_eq!((0..5).map(mirror_fib).collect::<Vec<_>>(), [1, 2, 4, 7, 12]);
+        for k in 2..12 {
+            assert_eq!(mirror_fib(k), mirror_fib(k - 1) + mirror_fib(k - 2) + 1, "k = {k}");
+        }
         // A mirror joins two items, so a plan with lower + upper fodder needs one fewer mirror.
         for d in 0..8 {
             assert_eq!(mirror_fib(d), fib(d) + fib(d + 1) - 1);
@@ -1339,26 +1346,6 @@ mod tests {
         for k in ["tmax2", "tmax5_never", "tmax4_depth0", "tmax5_depth1"] {
             assert!(close(&got[k], &want[k]), "{k}:\n got  {}\n want {}", got[k], want[k]);
         }
-    }
-
-    // Python: cow/enhance_sim.py::mirror_plan's nested mirror_fib, and mirror_plan at depth 3, on the parity fixture (Phase 1, cowstuff 1fb1e20)
-    #[test]
-    #[ignore = "Phase 2: inventory disagreement mirror_fib (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
-    fn mirror_fib_matches_python() {
-        use crate::character_stats::tests::{close, parity_gdc};
-        let g = parity_gdc();
-        let want: Value = serde_json::from_str(r#"{"tmax2": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax5_never": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax4_depth0": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 1, "num_mirrors": 1, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 1768.1799564906632}, "tmax5_depth1": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 2, "num_mirrors": 2, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 2919.5276026353054}, "tmax7_depth3_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 3, "num_upper_fodder": 5, "num_mirrors": 4, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 7606.235161761275}, "tmax12_depth8_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 34, "num_upper_fodder": 55, "num_mirrors": 54, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 84295.41908972003}, "python_mirror_fib_0_to_8": [1, 2, 2, 4, 7, 12, 20, 33, 54]}"#).unwrap();
-        let cfg = EnhancementConfig { hourly_rate: 0.0, percent_rate: 0.0, ..Default::default() };
-        let sword = g.get_item("/items/cheese_sword").unwrap();
-        let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
-        let tmax7 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 7, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
-        let tmax12 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 12, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
-        let fibs: Vec<u64> = (0..=8).map(mirror_fib).collect();
-        assert!(close(&json!(fibs), &want["python_mirror_fib_0_to_8"]), "mirror_fib(0..=8): got {fibs:?}");
-        let k = "tmax7_depth3_DISAGREES_mirror_fib";
-        assert!(close(&tmax7, &want[k]), "{k}:\n got  {tmax7}\n want {}", want[k]);
-        let k = "tmax12_depth8_DISAGREES_mirror_fib";
-        assert!(close(&tmax12, &want[k]), "{k}:\n got  {tmax12}\n want {}", want[k]);
     }
 
     // Python: cow/enhance_sim.py::decomposition_value, ::full_item_price, ::attach_costs and cow/item_value.py::calculate_item_value on the parity fixture (Phase 1, cowstuff 1fb1e20)

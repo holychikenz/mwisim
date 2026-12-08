@@ -250,7 +250,9 @@ pub fn transmute_sources(
 }
 
 /// `profitable_retries`: by-products worth re-transmuting when a target is worth
-/// `target_seconds` (value iteration). Iterates in sorted hrid order (Python: set order).
+/// `target_seconds` (value iteration). Iterates in sorted hrid order on purpose: the sweep
+/// updates in place, so where it stops depends on the order, and Python's set order is
+/// arbitrary; Rust pins one (`profitable_retries_stops_by_sorted_hrid_order`).
 #[allow(clippy::too_many_arguments)]
 pub fn profitable_retries(
     gdc: &Gdc,
@@ -513,6 +515,31 @@ mod tests {
         assert!((decompose_success_rate(1.0, 0.0558) - observed).abs() < sigma);
         // The old enhance-page rule, 0.5 x 1.05 tea, is about 38 sigma off.
         assert!((0.5 * 1.0558 - observed).abs() > 30.0 * sigma);
+    }
+
+    #[test]
+    fn profitable_retries_stops_by_sorted_hrid_order() {
+        // The sweep updates in place, so an item swept after `/items/c` sees this sweep's value of c and one
+        // swept before it sees the last sweep's. c converges as 1 - 0.5^k and the loop stops at sweep 30; the
+        // dependent's cost sits between the two readings, so only the order decides whether it is profitable.
+        // Python iterates a set, whose order could give either; Rust pins sorted hrid order.
+        let run = |dep: &str| {
+            let data = json!({"itemDetailMap": {
+                "/items/t": {"name": "T"},
+                "/items/c": {"name": "C", "alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [
+                    {"itemHrid": "/items/t", "dropRate": 1.0}, {"itemHrid": "/items/c", "dropRate": 0.5}]}},
+                dep: {"name": "Dep", "alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [
+                    {"itemHrid": "/items/c", "dropRate": 1.0}]}},
+            }});
+            let g = Gdc::new(Arc::new(data), Arc::new(json!({})));
+            let dep_cost = 1.0 - 1.5 * 0.5f64.powi(30);
+            let action = |h: &str| if h == "/items/c" { 0.5 } else { dep_cost };
+            profitable_retries(&g, "/items/t", 1.0, 1.0, Catalyst::Default, &action, &|_| 0.0, None)
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(run("/items/b"), vec!["/items/c"]);
+        assert_eq!(run("/items/d"), vec!["/items/c", "/items/d"]);
     }
 
     #[test]
