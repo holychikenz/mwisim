@@ -1197,7 +1197,7 @@ mod tests {
     // Python: cow/enhance_sim.py::config_from_character on the parity fixture plus an enhancing loadout (Phase 1, cowstuff 1fb1e20)
     // Python ignores the loadout and has no extra_speed / extra_xp; Rust reads both (inventory disagreement 3).
     #[test]
-    #[ignore = "Phase 2: inventory disagreement config_from_character"]
+    #[ignore = "Phase 2: inventory disagreement config_from_character (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
     fn config_from_character_uses_worn_gear_like_python() {
         use crate::character_stats::tests::{close, parity_gdc};
         let base = parity_gdc();
@@ -1348,7 +1348,7 @@ mod tests {
 
     // Python: cow/enhance_sim.py::mirror_plan's nested mirror_fib, and mirror_plan at depth 3, on the parity fixture (Phase 1, cowstuff 1fb1e20)
     #[test]
-    #[ignore = "Phase 2: inventory disagreement mirror_fib"]
+    #[ignore = "Phase 2: inventory disagreement mirror_fib (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
     fn mirror_fib_matches_python() {
         use crate::character_stats::tests::{close, parity_gdc};
         let g = parity_gdc();
@@ -1357,10 +1357,13 @@ mod tests {
         let sword = g.get_item("/items/cheese_sword").unwrap();
         let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
         let tmax7 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 7, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
+        let tmax12 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 12, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
         let fibs: Vec<u64> = (0..=8).map(mirror_fib).collect();
         assert!(close(&json!(fibs), &want["python_mirror_fib_0_to_8"]), "mirror_fib(0..=8): got {fibs:?}");
         let k = "tmax7_depth3_DISAGREES_mirror_fib";
         assert!(close(&tmax7, &want[k]), "{k}:\n got  {tmax7}\n want {}", want[k]);
+        let k = "tmax12_depth8_DISAGREES_mirror_fib";
+        assert!(close(&tmax12, &want[k]), "{k}:\n got  {tmax12}\n want {}", want[k]);
     }
 
     // Python: cow/enhance_sim.py::decomposition_value, ::full_item_price, ::attach_costs and cow/item_value.py::calculate_item_value on the parity fixture (Phase 1, cowstuff 1fb1e20)
@@ -1395,5 +1398,7 @@ mod tests {
         let ex = &got["decomp_l10_t10_none"];
         assert_eq!((ex["essence_count_idealised"].as_i64(), ex["base_success_rate"].as_f64(), ex["essence_count"].as_i64()),
                    (Some(1358), Some(0.5), Some(712)));
+        // Python's own expectation at tea 1.0: rate 0.5 gives idealised // 2. Only the formula is portable (the 1.05 is a const).
+        assert_eq!((1358.0_f64 * 0.5).floor(), 679.0);
     }
 }
