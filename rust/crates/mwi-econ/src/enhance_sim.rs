@@ -1128,4 +1128,277 @@ mod tests {
         assert!((0.5 * mean..=1.5 * mean).contains(&ps[1]), "p50 {} vs mean {mean}", ps[1]);
         assert_eq!(ps[1], 39.0, "pinned p50 actions under seed 1");
     }
+
+    /// The parity fixture's market asks, by Title-Case name.
+    static PARITY_MARKET: LazyLock<HashMap<String, f64>> = LazyLock::new(|| serde_json::from_str(r#"{"Milk": 10, "Cheese": 25, "Cheese Sword Refined": 1}"#).unwrap());
+
+    /// `dataclasses.asdict(cfg)`: Python has no `extra_speed` / `extra_xp`, so they must be 0 and are dropped.
+    fn python_cfg(c: &EnhancementConfig) -> Value {
+        let mut v = serde_json::to_value(c).unwrap();
+        let o = v.as_object_mut().unwrap();
+        assert_eq!(o.remove("extra_speed"), Some(json!(0.0)), "extra_speed (Python has none)");
+        assert_eq!(o.remove("extra_xp"), Some(json!(0.0)), "extra_xp (Python has none)");
+        v
+    }
+
+    // Python: cow/enhance_sim.py::ENHANCE_BONUS, ::SUCCESS_RATE_PCT, ::EnhancementConfig, ::DECOMP_CATALYSTS on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn enhance_tables_and_defaults_match_python() {
+        use crate::character_stats::tests::close;
+        let want: Value = serde_json::from_str(r#"{"ENHANCE_BONUS": [1.0, 1.02, 1.042, 1.066, 1.092, 1.12, 1.15, 1.182, 1.216, 1.252, 1.29, 1.334, 1.384, 1.44, 1.502, 1.57, 1.644, 1.724, 1.81, 1.902, 2.0], "SUCCESS_RATE_PCT": [50, 45, 45, 40, 40, 40, 35, 35, 35, 35, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30], "default_config": {"enhancing_level": 100, "observatory_level": 0, "enhancer_hrid": "/items/cheese_enhancer", "enhancer_level": 0, "use_enchanted": false, "enchanted_level": 0, "use_guzzling": false, "guzzling_level": 0, "use_enhancer_top": false, "enhancer_top_level": 0, "use_enhancer_bot": false, "enhancer_bot_level": 0, "use_philo_neck": false, "philo_neck_level": 0, "use_charm": false, "charm_tier": "trainee", "charm_level": 0, "use_enhancing_buff": false, "enhancing_buff_level": 1, "use_experience_buff": false, "experience_buff_level": 1, "use_achievement_success": false, "tea_enhancing": false, "tea_super_enhancing": false, "tea_ultra_enhancing": false, "tea_blessed": false, "tea_wisdom": false, "hourly_rate": 5000000, "percent_rate": 2.0}, "decomp_catalyst_hrids": {"none": null, "decomposition": "/items/catalyst_of_decomposition", "prime": "/items/prime_catalyst"}}"#).unwrap();
+        let got = json!({
+            "ENHANCE_BONUS": ENHANCE_BONUS,
+            "SUCCESS_RATE_PCT": SUCCESS_RATE_PCT,
+            "default_config": python_cfg(&EnhancementConfig::default()),
+            "decomp_catalyst_hrids": DECOMP_CATALYSTS.iter().map(|(k, _, h, _)| (k.to_string(), json!(h))).collect::<Map<_, _>>(),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/enhance_sim.py::config_from_character and the bonus formulas on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn config_and_bonuses_match_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"config_from_character": {"enhancing_level": 45, "observatory_level": 3, "enhancer_hrid": "/items/holy_enhancer", "enhancer_level": 4, "use_enchanted": true, "enchanted_level": 3, "use_guzzling": true, "guzzling_level": 5, "use_enhancer_top": true, "enhancer_top_level": 1, "use_enhancer_bot": true, "enhancer_bot_level": 6, "use_philo_neck": true, "philo_neck_level": 2, "use_charm": true, "charm_tier": "advanced", "charm_level": 2, "use_enhancing_buff": true, "enhancing_buff_level": 10, "use_experience_buff": true, "experience_buff_level": 5, "use_achievement_success": true, "tea_enhancing": false, "tea_super_enhancing": false, "tea_ultra_enhancing": true, "tea_blessed": true, "tea_wisdom": false, "hourly_rate": 5000000, "percent_rate": 2.0}, "enhancable_items": [{"hrid": "/items/verdant_sword", "name": "Verdant Sword", "itemLevel": 30, "sortIndex": 10, "categoryHrid": "/item_categories/equipment", "enhancementCosts": [{"itemHrid": "/items/cheese", "count": 2}, {"itemHrid": "/items/coin", "count": 10}], "protectionItemHrids": []}, {"hrid": "/items/cheese_sword", "name": "Cheese Sword", "itemLevel": 5, "sortIndex": 20, "categoryHrid": "/item_categories/equipment", "enhancementCosts": [{"itemHrid": "/items/cheese", "count": 2}, {"itemHrid": "/items/coin", "count": 10}], "protectionItemHrids": ["/items/cheese_sword", "/items/cheese_sword_refined", "/items/egg"]}], "enhancing_tools": [{"hrid": "/items/holy_enhancer", "name": "Holy Enhancer", "enhancingSuccess": 0.036, "enhancingSpeed": 0.0, "enhancingExperience": 0.02, "sortIndex": 1}, {"hrid": "/items/cheese_enhancer", "name": "Cheese Enhancer", "enhancingSuccess": 0.006, "enhancingSpeed": 0.0, "enhancingExperience": 0.0, "sortIndex": 2}], "stat": {"holy_success": 0.036, "missing_item": 0.0, "missing_stat": 0.0, "gloves_speed": 0.1}, "guzzling": {"character": 1.112, "default": 1.0}, "enhancer": {"character": 3.9312, "default": 0.6}, "achievement": {"character": 0.2, "toggle_off": 0.0}, "effective_level": {"ultra": 53.896, "super": 51.672, "basic": 48.336, "none": 100.0}, "total_bonus": {"5": 1.06726, "30": 1.05476, "90": 0.8422342222222222}, "attempt_time": {"5": 5.730166461335703, "30": 6.506957021548873, "90": 7.475610819700727}, "xp_bonus": 0.36044}"#).unwrap();
+        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let cfg = sim.config_from_character();
+        let off = EnhancementConfig::default();
+        let gz = sim.compute_guzzling_bonus(&cfg);
+        let no_ach = EnhancementConfig { use_achievement_success: false, ..cfg.clone() };
+        let sup = EnhancementConfig { tea_ultra_enhancing: false, tea_super_enhancing: true, ..cfg.clone() };
+        let basic = EnhancementConfig { tea_ultra_enhancing: false, tea_enhancing: true, ..cfg.clone() };
+        let by_level = |f: &dyn Fn(i64) -> f64| -> Value { [5, 30, 90].iter().map(|&il| (il.to_string(), json!(f(il)))).collect() };
+        let got = json!({
+            "config_from_character": python_cfg(&cfg),
+            "enhancable_items": sim.enhancable_items(),
+            "enhancing_tools": sim.enhancing_tools(),
+            "stat": {"holy_success": sim.stat("/items/holy_enhancer", "enhancingSuccess"),
+                     "missing_item": sim.stat("/items/nope", "enhancingSuccess"),
+                     "missing_stat": sim.stat("/items/milk", "enhancingSuccess"),
+                     "gloves_speed": sim.stat("/items/enchanted_gloves", "enhancingSpeed")},
+            "guzzling": {"character": gz, "default": sim.compute_guzzling_bonus(&off)},
+            "enhancer": {"character": sim.compute_enhancer_bonus(&cfg), "default": sim.compute_enhancer_bonus(&off)},
+            "achievement": {"character": sim.compute_achievement_success_bonus(&cfg),
+                            "toggle_off": sim.compute_achievement_success_bonus(&no_ach)},
+            "effective_level": {"ultra": EnhanceSim::effective_level(&cfg, gz), "super": EnhanceSim::effective_level(&sup, gz),
+                                "basic": EnhanceSim::effective_level(&basic, gz), "none": EnhanceSim::effective_level(&off, 1.0)},
+            "total_bonus": by_level(&|il| sim.compute_total_bonus(&cfg, il)),
+            "attempt_time": by_level(&|il| sim.compute_attempt_time(&cfg, il)),
+            "xp_bonus": sim.compute_xp_bonus(&cfg),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/enhance_sim.py::config_from_character on the parity fixture plus an enhancing loadout (Phase 1, cowstuff 1fb1e20)
+    // Python ignores the loadout and has no extra_speed / extra_xp; Rust reads both (inventory disagreement 3).
+    #[test]
+    #[ignore = "Phase 2: inventory disagreement config_from_character (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
+    fn config_from_character_uses_worn_gear_like_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let base = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"character_patch": {"characterLoadoutMap": {"11": {"actionTypeHrid": "/action_types/milking", "isDefault": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::0"}}, "22": {"actionTypeHrid": "/action_types/milking", "isDefault": true, "useExactEnhancement": false, "wearableMap": {"/item_locations/milking_tool": "1::/item_locations/inventory::/items/cheese_brush::1", "/item_locations/body": "1::/item_locations/inventory::/items/dairy_top::0", "/item_locations/neck": "1::/item_locations/inventory::/items/philosophers_necklace::0", "/item_locations/feet": "", "/item_locations/charm": "1::/item_locations/inventory::/items/trainee_milking_charm::2", "/item_locations/ring": "1::/item_locations/inventory::/items/no_such_ring::4"}}, "33": {"actionTypeHrid": "/action_types/cooking", "isDefault": false, "useExactEnhancement": true, "wearableMap": {"/item_locations/head": "1::/item_locations/inventory::/items/chef_hat::1"}}, "44": {"actionTypeHrid": "/action_types/enhancing", "isDefault": true, "wearableMap": {"/item_locations/enhancing_tool": "1::/item_locations/inventory::/items/cheese_enhancer::0", "/item_locations/back": "1::/item_locations/inventory::/items/enhancing_cape::0"}}}, "houseActionTypeBuffsMap": {"/action_types/milking": [{"typeHrid": "/buff_types/efficiency", "uniqueHrid": "/buff_uniques/dairy_barn", "flatBoost": 0.06, "ratioBoost": 0}, {"typeHrid": "/buff_types/rare_find", "uniqueHrid": "", "flatBoost": 0.008, "ratioBoost": 0}, {"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.002, "ratioBoost": 0}], "/action_types/enhancing": [{"typeHrid": "/buff_types/wisdom", "uniqueHrid": "", "flatBoost": 0.004, "ratioBoost": 0}]}}, "extra_items": [{"itemHrid": "/items/cheese_enhancer", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 0, "count": 1}, {"itemHrid": "/items/enhancing_cape", "itemLocationHrid": "/item_locations/inventory", "enhancementLevel": 2, "count": 1}], "config": {"enhancing_level": 45, "observatory_level": 3, "enhancer_hrid": "/items/holy_enhancer", "enhancer_level": 4, "use_enchanted": true, "enchanted_level": 3, "use_guzzling": true, "guzzling_level": 5, "use_enhancer_top": true, "enhancer_top_level": 1, "use_enhancer_bot": true, "enhancer_bot_level": 6, "use_philo_neck": true, "philo_neck_level": 2, "use_charm": true, "charm_tier": "advanced", "charm_level": 2, "use_enhancing_buff": true, "enhancing_buff_level": 10, "use_experience_buff": true, "experience_buff_level": 5, "use_achievement_success": true, "tea_enhancing": false, "tea_super_enhancing": false, "tea_ultra_enhancing": true, "tea_blessed": true, "tea_wisdom": false, "hourly_rate": 5000000, "percent_rate": 2.0}, "attempt_time_il30": 6.506957021548873, "xp_bonus": 0.36044, "total_bonus_il30": 1.05476}"#).unwrap();
+        let mut ch = (*base.character).clone();
+        for k in ["characterLoadoutMap", "houseActionTypeBuffsMap"] {
+            ch[k] = want["character_patch"][k].clone();
+        }
+        ch["characterItems"].as_array_mut().unwrap().extend(want["extra_items"].as_array().unwrap().iter().cloned());
+        let g = Gdc::new(base.data.clone(), Arc::new(ch));
+        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let cfg = sim.config_from_character();
+        let mut got = serde_json::to_value(&cfg).unwrap();
+        let o = got.as_object_mut().unwrap();
+        let extras = (o.remove("extra_speed"), o.remove("extra_xp"));
+        let got = json!({
+            "character_patch": want["character_patch"],
+            "extra_items": want["extra_items"],
+            "config": got,
+            "attempt_time_il30": sim.compute_attempt_time(&cfg, 30),
+            "xp_bonus": sim.compute_xp_bonus(&cfg),
+            "total_bonus_il30": sim.compute_total_bonus(&cfg, 30),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+        assert_eq!(extras, (Some(json!(0.0)), Some(json!(0.0))), "extra_speed / extra_xp (Python has none)");
+    }
+
+    // Python: cow/enhance_sim.py::expected_outcome and ::expected_grid on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn expected_outcomes_match_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"default_il1_t3_p2": {"actions": 12.842522203752111, "protects": 1.1053739670508973, "xp": 179.14455212910914, "attempt_time": 6.030150753768845, "mat_cost": 0.0, "total_cost": 0.0}, "default_il1_t5_p2": {"actions": 42.69384932866414, "protects": 9.298411666545658, "xp": 787.8681863305475, "attempt_time": 6.030150753768845, "mat_cost": 0.0, "total_cost": 0.0}, "default_il5_t4_p2": {"actions": 24.590034858717097, "protects": 4.005626198706693, "xp": 546.2320044423705, "attempt_time": 6.153846153846154, "mat_cost": 0.0, "total_cost": 0.0}, "expected_grid_character_cheese_sword_tmax4": {"2,2": {"actions": 5.890049651068087, "protects": 0.0, "xp": 125.78900600658204, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}, "3,2": {"actions": 12.22154780437537, "protects": 1.057838216749454, "xp": 319.96405756952396, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}, "3,3": {"actions": 14.157198881994494, "protects": 0.0, "xp": 351.7296871779054, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}, "4,2": {"actions": 22.880942457358007, "protects": 3.7658285918102394, "xp": 703.1881829803183, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}, "4,3": {"actions": 27.37726979564566, "protects": 1.3085458442107607, "xp": 776.9759257188184, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}, "4,4": {"actions": 34.96912320837004, "protects": 0.0, "xp": 938.4215542807406, "attempt_time": 5.730166461335703, "mat_cost": 0.0, "total_cost": 0.0}}}"#).unwrap();
+        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let d = EnhancementConfig::default();
+        let cfg = sim.config_from_character(); // blessed + guzzling: exercises the +2 jump edge
+        let sword = g.get_item("/items/cheese_sword").unwrap();
+        let out = |c: &EnhancementConfig, item: &Value, t: usize, p: i64| serde_json::to_value(sim.expected_outcome(c, item, t, p).unwrap()).unwrap();
+        let il = |l: i64| json!({"itemLevel": l, "enhancementCosts": []});
+        // expected_grid has no twin: the same (target 2..=tmax, protect 2..=target) loop over expected_outcome.
+        let mut grid = Map::new();
+        for t in 2..=4 {
+            for p in 2..=t {
+                grid.insert(format!("{t},{p}"), out(&cfg, sword, t, p as i64));
+            }
+        }
+        let got = json!({
+            "default_il1_t3_p2": out(&d, &il(1), 3, 2),
+            "default_il1_t5_p2": out(&d, &il(1), 5, 2),
+            "default_il5_t4_p2": out(&d, &il(5), 4, 2),
+            "expected_grid_character_cheese_sword_tmax4": grid,
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: tests/test_enhance_sim.py::test_markov_matches_monte_carlo_mean's loop under random.seed(20260430) (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn markov_mean_matches_seeded_monte_carlo() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"seed": 20260430, "n": 5000, "total_actions": 125284, "mc_mean": 25.0568, "markov_actions": 24.590034858717097}"#).unwrap();
+        let sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let cfg = EnhancementConfig::default();
+        let (target, protect_at, n) = (4usize, 2usize, 5000);
+        let bonus = sim.compute_total_bonus(&cfg, 5);
+        let chances: Vec<f64> = (0..target).map(|i| SUCCESS_RATE_PCT[i] / 100.0 * bonus).collect();
+        let mut rng = Mt19937::new(20260430);
+        let mut total = 0u64;
+        for _ in 0..n {
+            let (mut level, mut actions) = (0usize, 0u64);
+            while level < target {
+                actions += 1;
+                if rng.random() < chances[level] {
+                    level += 1;
+                } else if level >= protect_at {
+                    level -= 1;
+                } else {
+                    level = 0;
+                }
+            }
+            total += actions;
+        }
+        let markov = sim.expected_outcome(&cfg, &json!({"itemLevel": 5, "enhancementCosts": []}), target, protect_at as i64).unwrap().actions;
+        let mean = total as f64 / n as f64;
+        let got = json!({"seed": 20260430, "n": n, "total_actions": total, "mc_mean": mean, "markov_actions": markov});
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+        assert!((mean - markov).abs() / markov < 0.05, "MC mean {mean} vs Markov {markov}");
+    }
+
+    // Python: cow/enhance_sim.py::monte_carlo on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn monte_carlo_matches_python_seeds() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"seed11_monotonic": {"n_samples": 2000, "attempt_time": 6.030150753768845, "success_rate_with_coins": null, "percentiles": {"25": {"cost": 0.0, "mat_cost": 0.0, "actions": 5, "protects": 0, "xp": 110.87999999999998, "time_seconds": 30.150753768844222, "exp_per_hour": 13239.071999999996, "total_cost": 42764.56783919598}, "50": {"cost": 100.0, "mat_cost": 100.0, "actions": 9, "protects": 1, "xp": 147.83999999999997, "time_seconds": 54.2713567839196, "exp_per_hour": 9806.719999999998, "total_cost": 77037.42211055277}, "75": {"cost": 200.0, "mat_cost": 200.0, "actions": 16, "protects": 2, "xp": 207.89999999999992, "time_seconds": 96.48241206030151, "exp_per_hour": 7757.2687499999965, "total_cost": 136938.41708542715}, "90": {"cost": 300.0, "mat_cost": 300.0, "actions": 25, "protects": 3, "xp": 287.98, "time_seconds": 150.75376884422113, "exp_per_hour": 6876.9624, "total_cost": 213924.83919597996}, "95": {"cost": 400.0, "mat_cost": 400.0, "actions": 32, "protects": 4, "xp": 355.74, "time_seconds": 192.96482412060303, "exp_per_hour": 6636.774375, "total_cost": 273825.8341708543}, "99": {"cost": 600.0, "mat_cost": 600.0, "actions": 51, "protects": 6, "xp": 532.84, "time_seconds": 307.53768844221105, "exp_per_hour": 6237.362352941177, "total_cost": 436341.391959799}}}, "seed13_columns": {"n_samples": 1000, "attempt_time": 6.153846153846154, "success_rate_with_coins": null, "percentiles": {"25": {"cost": 0.0, "mat_cost": 0.0, "actions": 5, "protects": 0, "xp": 151.2, "time_seconds": 30.76923076923077, "exp_per_hour": 17690.399999999998, "total_cost": 43640.74358974359}, "50": {"cost": 100.0, "mat_cost": 100.0, "actions": 9, "protects": 1, "xp": 201.59999999999997, "time_seconds": 55.38461538461539, "exp_per_hour": 13103.999999999996, "total_cost": 78614.53846153847}, "75": {"cost": 200.0, "mat_cost": 200.0, "actions": 16, "protects": 2, "xp": 285.59999999999997, "time_seconds": 98.46153846153847, "exp_per_hour": 10442.249999999998, "total_cost": 139742.1794871795}, "90": {"cost": 300.0, "mat_cost": 300.0, "actions": 25, "protects": 3, "xp": 417.9, "time_seconds": 153.84615384615387, "exp_per_hour": 9778.859999999997, "total_cost": 218305.717948718}, "95": {"cost": 400.0, "mat_cost": 400.0, "actions": 32, "protects": 4, "xp": 485.09999999999997, "time_seconds": 196.92307692307693, "exp_per_hour": 8868.234375, "total_cost": 279433.358974359}, "99": {"cost": 600.0, "mat_cost": 600.0, "actions": 50, "protects": 6, "xp": 665.7, "time_seconds": 307.69230769230774, "exp_per_hour": 7788.689999999999, "total_cost": 436560.435897436}}}, "seed17_xp": {"n_samples": 800, "attempt_time": 6.217616580310881, "success_rate_with_coins": null, "percentiles": {"25": {"cost": 0.0, "mat_cost": 0.0, "actions": 1, "protects": 0, "xp": 23.799999999999997, "time_seconds": 6.217616580310881, "exp_per_hour": 13780.199999999999, "total_cost": 8808.290155440414}, "50": {"cost": 0.0, "mat_cost": 0.0, "actions": 1, "protects": 0, "xp": 23.799999999999997, "time_seconds": 6.217616580310881, "exp_per_hour": 13780.199999999999, "total_cost": 8808.290155440414}, "75": {"cost": 0.0, "mat_cost": 0.0, "actions": 2, "protects": 0, "xp": 26.179999999999996, "time_seconds": 12.435233160621761, "exp_per_hour": 7579.11, "total_cost": 17616.58031088083}, "90": {"cost": 0.0, "mat_cost": 0.0, "actions": 4, "protects": 0, "xp": 30.939999999999998, "time_seconds": 24.870466321243523, "exp_per_hour": 4478.565, "total_cost": 35233.16062176166}, "95": {"cost": 0.0, "mat_cost": 0.0, "actions": 4, "protects": 0, "xp": 30.939999999999998, "time_seconds": 24.870466321243523, "exp_per_hour": 4478.565, "total_cost": 35233.16062176166}, "99": {"cost": 0.0, "mat_cost": 0.0, "actions": 6, "protects": 0, "xp": 35.699999999999996, "time_seconds": 37.30569948186528, "exp_per_hour": 3445.05, "total_cost": 52849.74093264248}}}, "seed17_step_xp": 23.799999999999997, "seed5_autoprice_character": {"n_samples": 1500, "attempt_time": 5.730166461335703, "success_rate_with_coins": 49.06666666666666, "percentiles": {"25": {"cost": 2370.0, "mat_cost": 2370.0, "actions": 27, "protects": 3, "xp": 1239.9050160000002, "time_seconds": 154.71449445606396, "exp_per_hour": 28850.936515632002, "total_cost": 221851.26714609063}, "50": {"cost": 4930.0, "mat_cost": 4930.0, "actions": 53, "protects": 7, "xp": 1979.8483319999996, "time_seconds": 303.69882245079225, "exp_per_hour": 23468.823282496745, "total_cost": 435523.59847195575}, "75": {"cost": 9180.0, "mat_cost": 9180.0, "actions": 99, "protects": 13, "xp": 3319.745688, "time_seconds": 567.2864796722346, "exp_per_hour": 21067.106136047994, "total_cost": 813274.4462023323}, "90": {"cost": 14710.0, "mat_cost": 14710.0, "actions": 161, "protects": 22, "xp": 5085.324719999999, "time_seconds": 922.5568002750481, "exp_per_hour": 19843.947805210428, "total_cost": 1322214.6670563181}, "95": {"cost": 19410.0, "mat_cost": 19410.0, "actions": 206, "protects": 30, "xp": 6476.646707999995, "time_seconds": 1180.4142910351547, "exp_per_hour": 19752.32621790208, "total_cost": 1692306.7789664692}, "99": {"cost": 28430.0, "mat_cost": 28430.0, "actions": 306, "protects": 41, "xp": 9293.573771999982, "time_seconds": 1753.430937168725, "exp_per_hour": 19080.800315536195, "total_cost": 2513280.760989027}}}, "cheapest_protection_cheese_sword": 250.0, "base_price_cheese_sword": 250.0}"#).unwrap();
+        let d = EnhancementConfig::default();
+        let run = |cfg: &EnhancementConfig, item: &Value, target: usize, prot: i64, n: usize, seed: i128,
+                   mats: Option<&[f64]>, prices: Option<(f64, f64)>, money: f64| {
+            let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+            let r = sim
+                .monte_carlo(cfg, item, target, prot, n, mats, prices.map(|p| p.0), prices.map(|p| p.1), money, &mut Mt19937::new(seed))
+                .unwrap();
+            json!({"n_samples": r.n_samples, "attempt_time": r.attempt_time,
+                   "success_rate_with_coins": r.success_rate_with_coins, "percentiles": r.percentiles})
+        };
+        let ws = |il: i64| json!({"hrid": "/items/wooden_sword", "itemLevel": il, "enhancementCosts": []});
+        let sword = g.get_item("/items/cheese_sword").unwrap();
+        let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let char_cfg = sim.config_from_character();
+        let got = json!({
+            "seed11_monotonic": run(&d, &ws(1), 3, 2, 2000, 11, Some(&[]), Some((100.0, 50.0)), 0.0),
+            "seed13_columns": run(&d, &ws(5), 3, 2, 1000, 13, Some(&[]), Some((100.0, 50.0)), 0.0),
+            "seed17_xp": run(&d, &ws(7), 1, 1, 800, 17, Some(&[]), Some((0.0, 0.0)), 0.0),
+            "seed17_step_xp": (1.0 + sim.compute_xp_bonus(&d)) * EnhanceSim::cal_exp(7, 0),
+            // protect and base prices auto-detected (cheapest_protection), blessed tea, coin budget:
+            "seed5_autoprice_character": run(&char_cfg, sword, 6, 3, 1500, 5, None, None, 5000.0),
+            "cheapest_protection_cheese_sword": sim.cheapest_protection(sword),
+            "base_price_cheese_sword": sim.full_item_price("/items/cheese_sword"),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/enhance_sim.py::mirror_plan (depth <= 1) on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn mirror_plan_matches_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"tmax2": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax5_never": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax4_depth0": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 1, "num_mirrors": 1, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 1768.1799564906632}, "tmax5_depth1": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 2, "num_mirrors": 2, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 2919.5276026353054}, "tmax7_depth3_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 3, "num_upper_fodder": 5, "num_mirrors": 4, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 7606.235161761275}, "tmax12_depth8_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 34, "num_upper_fodder": 55, "num_mirrors": 54, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 84295.41908972003}, "python_mirror_fib_0_to_8": [1, 2, 2, 4, 7, 12, 20, 33, 54]}"#).unwrap();
+        let cfg = EnhancementConfig { hourly_rate: 0.0, percent_rate: 0.0, ..Default::default() };
+        let sword = g.get_item("/items/cheese_sword").unwrap();
+        let plan = |tmax: usize, mirror: f64| {
+            let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+            serde_json::to_value(sim.mirror_plan(&cfg, sword, tmax, 250.0, 250.0, Some(&[25.0]), mirror).unwrap()).unwrap()
+        };
+        let got = json!({"tmax2": plan(2, 1.0), "tmax5_never": plan(5, 1e12), "tmax4_depth0": plan(4, 1.0), "tmax5_depth1": plan(5, 1.0)});
+        for k in ["tmax2", "tmax5_never", "tmax4_depth0", "tmax5_depth1"] {
+            assert!(close(&got[k], &want[k]), "{k}:\n got  {}\n want {}", got[k], want[k]);
+        }
+    }
+
+    // Python: cow/enhance_sim.py::mirror_plan's nested mirror_fib, and mirror_plan at depth 3, on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    #[ignore = "Phase 2: inventory disagreement mirror_fib (Python value pinned; Phase 2 picks the winner, then inverts or deletes this test)"]
+    fn mirror_fib_matches_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"tmax2": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax5_never": {"triggered": false, "mirror_at": 0, "num_lower_fodder": 0, "num_upper_fodder": 0, "num_mirrors": 0, "cost_lower_fodder": 0.0, "cost_upper_fodder": 0.0, "cost_mirror_each": 0.0, "grand_total": 0.0}, "tmax4_depth0": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 1, "num_mirrors": 1, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 1768.1799564906632}, "tmax5_depth1": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 1, "num_upper_fodder": 2, "num_mirrors": 2, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 2919.5276026353054}, "tmax7_depth3_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 3, "num_upper_fodder": 5, "num_mirrors": 4, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 7606.235161761275}, "tmax12_depth8_DISAGREES_mirror_fib": {"triggered": true, "mirror_at": 4, "num_lower_fodder": 34, "num_upper_fodder": 55, "num_mirrors": 54, "cost_lower_fodder": 616.8323103460211, "cost_upper_fodder": 1150.347646144642, "cost_mirror_each": 1.0, "grand_total": 84295.41908972003}, "python_mirror_fib_0_to_8": [1, 2, 2, 4, 7, 12, 20, 33, 54]}"#).unwrap();
+        let cfg = EnhancementConfig { hourly_rate: 0.0, percent_rate: 0.0, ..Default::default() };
+        let sword = g.get_item("/items/cheese_sword").unwrap();
+        let mut sim = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let tmax7 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 7, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
+        let tmax12 = serde_json::to_value(sim.mirror_plan(&cfg, sword, 12, 250.0, 250.0, Some(&[25.0]), 1.0).unwrap()).unwrap();
+        let fibs: Vec<u64> = (0..=8).map(mirror_fib).collect();
+        assert!(close(&json!(fibs), &want["python_mirror_fib_0_to_8"]), "mirror_fib(0..=8): got {fibs:?}");
+        let k = "tmax7_depth3_DISAGREES_mirror_fib";
+        assert!(close(&tmax7, &want[k]), "{k}:\n got  {tmax7}\n want {}", want[k]);
+        let k = "tmax12_depth8_DISAGREES_mirror_fib";
+        assert!(close(&tmax12, &want[k]), "{k}:\n got  {tmax12}\n want {}", want[k]);
+    }
+
+    // Python: cow/enhance_sim.py::decomposition_value, ::full_item_price, ::attach_costs and cow/item_value.py::calculate_item_value on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn decomposition_and_prices_match_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"decomp_l50_t10": {"none": {"essence_count_idealised": 3373, "essence_count": 1770, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomposition": {"essence_count_idealised": 3373, "essence_count": 2036, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.15, "effective_success_rate": 0.60375, "cap_hit": false, "catalyst": "decomposition", "catalyst_label": "Catalyst of Decomposition", "catalyst_hrid": "/items/catalyst_of_decomposition", "catalyst_price": 60.0, "essence_price": 40.0}, "prime": {"essence_count_idealised": 3373, "essence_count": 2213, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.25, "effective_success_rate": 0.65625, "cap_hit": false, "catalyst": "prime", "catalyst_label": "Prime Catalyst", "catalyst_hrid": "/items/prime_catalyst", "catalyst_price": 90.0, "essence_price": 40.0}}, "decomp_l10_t10_none": {"essence_count_idealised": 1358, "essence_count": 712, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "decomp_l10_t5_bogus": {"essence_count_idealised": 42, "essence_count": 22, "base_success_rate": 0.5, "tea_multiplier": 1.05, "catalyst_multiplier": 1.0, "effective_success_rate": 0.525, "cap_hit": false, "catalyst": "none", "catalyst_label": "No catalyst", "catalyst_hrid": null, "catalyst_price": 0.0, "essence_price": 40.0}, "market_price": {"/items/cheese": 25.0, "/items/cheese_sword": 250.0, "/items/verdant_sword": 750.0, "/items/egg": 0.0, "/items/mirror_of_protection": 5000.0, "/items/philosophers_mirror": 9000.0}, "iron_price": {"/items/cheese": 8.829820201014421, "/items/cheese_sword": 87.57368393942409, "/items/coin": 0.0, "/items/relic": 0.0}, "item_value_cheese": 8.829820201014421, "iron_attach_costs": {"actions": 100, "protects": 5, "xp": 50, "attempt_time": 12, "mat_cost": 700.0, "total_cost": 1907.0}}"#).unwrap();
+        let mut m = EnhanceSim::new(&g, &PARITY_MARKET, false, None);
+        let mut iron = EnhanceSim::new(&g, &PARITY_MARKET, true, None);
+        let mut o = ExpectedOutcome { actions: 100.0, protects: 5.0, xp: 50.0, attempt_time: 12.0, ..Default::default() };
+        let item = json!({"hrid": "/items/wooden_sword", "itemLevel": 1,
+                          "enhancementCosts": [{"itemHrid": "/items/milk", "count": 2}, {"itemHrid": "/items/coin", "count": 10}]});
+        let costly = EnhancementConfig { hourly_rate: 999_999_999.0, percent_rate: 50.0, ..Default::default() };
+        iron.attach_costs(&mut o, &item, &costly, 20.0, 7.0, Some(&[3.0]));
+        let prices = |sim: &mut EnhanceSim, hs: &[&str]| -> Value { hs.iter().map(|h| (h.to_string(), json!(sim.full_item_price(h)))).collect() };
+        let got = json!({
+            "decomp_l50_t10": (["none", "decomposition", "prime"].iter()
+                .map(|c| (c.to_string(), m.decomposition_value(50, 10, c))).collect::<Map<_, _>>()),
+            "decomp_l10_t10_none": m.decomposition_value(10, 10, "none"),
+            "decomp_l10_t5_bogus": m.decomposition_value(10, 5, "ALCHEMY_OF_LIES"),
+            "market_price": prices(&mut m, &["/items/cheese", "/items/cheese_sword", "/items/verdant_sword", "/items/egg",
+                                              "/items/mirror_of_protection", "/items/philosophers_mirror"]),
+            "iron_price": prices(&mut iron, &["/items/cheese", "/items/cheese_sword", "/items/coin", "/items/relic"]),
+            "item_value_cheese": ItemValueCalculator::new(&g, None).calculate_item_value("/items/cheese").unwrap(),
+            "iron_attach_costs": serde_json::to_value(&o).unwrap(),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+        // test_decomposition_value_user_example (Python patches the tea factor to 1.0; Rust keeps 1.05 and asserts 0.5 x 1.05).
+        let ex = &got["decomp_l10_t10_none"];
+        assert_eq!((ex["essence_count_idealised"].as_i64(), ex["base_success_rate"].as_f64(), ex["essence_count"].as_i64()),
+                   (Some(1358), Some(0.5), Some(712)));
+        // Python's own expectation at tea 1.0: rate 0.5 gives idealised // 2. Only the formula is portable (the 1.05 is a const).
+        assert_eq!((1358.0_f64 * 0.5).floor(), 679.0);
+    }
 }
