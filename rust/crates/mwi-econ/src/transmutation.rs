@@ -570,4 +570,150 @@ mod tests {
         assert!((routes[0].target_per_input - 0.5).abs() < 1e-12);
         assert!(routes[0].settled);
     }
+
+    // Python: cow/transmutation.py::StateMachine and ::get_state on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn state_machine_matches_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"init": {"keep": ["/items/milk", "/items/cheese"], "retry": ["/items/milk"], "cats": {"/items/milk": "prime"}, "depth": 0, "bonus": 1.0, "state": {"/items/milk": 10}, "default_cat": "default"}, "plain_init": {"state": {"/items/milk": 10}, "bonus": 1.0, "depth": 0}, "retry_run100": {"state": {"/items/cheese": 5.0}, "depth": 10, "cat_counts": {"default": 5.0}}, "bonus_1_0_run50": {"state": {"/items/cheese": 50.0}, "non_milk": 50.0}, "bonus_1_1_run50": {"state": {"/items/cheese": 55.00000000000001}, "non_milk": 55.00000000000001}, "small_filtered_run5": {"/items/cheese": 10}, "get_state_prime": {"state": {"/items/cheese": 0.625}, "depth": 1, "cat_counts": {"prime": 0.625}}, "get_state_keep_milk": {"state": {"/items/milk": 1}, "depth": 0, "cat_counts": {}}}"#).unwrap();
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let cat = |c: &Catalyst| json!(format!("{c:?}").to_lowercase());
+        let map = |m: &IndexMap<String, f64>| -> Value { m.iter().map(|(k, v)| (k.clone(), json!(v))).collect() };
+        let cats = |m: &IndexMap<Catalyst, f64>| -> Value { m.iter().map(|(c, v)| (cat(c).as_str().unwrap().to_string(), json!(v))).collect() };
+        let start = |pairs: &[(&str, f64)]| pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect::<IndexMap<_, _>>();
+        let milk = |n: f64| start(&[("/items/milk", n)]);
+        let none: &[(String, Catalyst)] = &[];
+        let prime = [("milk".to_string(), Catalyst::Prime)];
+        let def = Catalyst::Default;
+
+        let init = StateMachine::new(&g, milk(10.0), 1.0, &names(&["milk", "cheese"]), &names(&["milk"]), &prime, def);
+        let plain = StateMachine::new(&g, milk(10.0), 1.0, &[], &[], none, def);
+        let mut retry = StateMachine::new(&g, milk(10.0), 1.0, &[], &names(&["milk"]), none, def);
+        retry.run(100);
+        let ran = |bonus: f64| {
+            let mut sm = StateMachine::new(&g, milk(100.0), bonus, &[], &names(&["/items/milk"]), none, def);
+            sm.run(50);
+            let non_milk: f64 = sm.state.iter().filter(|(k, _)| *k != "/items/milk").map(|(_, v)| v).sum();
+            json!({"state": map(&sm.state), "non_milk": non_milk})
+        };
+        let (b10, b11) = (ran(1.0), ran(1.1));
+        let mut small = StateMachine::new(&g, start(&[("/items/cheese", 10.0), ("/items/milk", 1e-7)]), 1.0, &names(&["milk"]), &[], none, def);
+        small.run(5);
+        // `get_state(start, keep, bonus, cats)` has no twin: StateMachine({start: 1}, keep, bonus, cats).run(100).
+        let get_state = |keep: &[String], c: &[(String, Catalyst)]| {
+            let mut sm = StateMachine::new(&g, milk(1.0), 1.0, keep, &[], c, def);
+            sm.run(100);
+            json!({"state": map(&sm.state), "depth": sm.depth, "cat_counts": cats(&sm.cat_counts)})
+        };
+        let got = json!({
+            "init": {"keep": init.keep, "retry": init.retry.clone().unwrap(),
+                     "cats": init.cats.iter().map(|(k, c)| (k.clone(), cat(c))).collect::<serde_json::Map<_, _>>(),
+                     "depth": init.depth, "bonus": init.bonus, "state": map(&init.state), "default_cat": cat(&init.default_cat)},
+            "plain_init": {"state": map(&plain.state), "bonus": plain.bonus, "depth": plain.depth},
+            "retry_run100": {"state": map(&retry.state), "depth": retry.depth, "cat_counts": cats(&retry.cat_counts)},
+            "bonus_1_0_run50": b10,
+            "bonus_1_1_run50": b11,
+            "small_filtered_run5": map(&small.state),
+            "get_state_prime": get_state(&[], &prime),
+            "get_state_keep_milk": get_state(&names(&["milk"]), none),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/transmutation.py::transmute_sources on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn transmute_sources_costing_matches_python() {
+        use crate::character_stats::tests::close;
+        let want: Value = serde_json::from_str(r#"{"items": {"self_drop": {"/items/x": {"alchemyDetail": {"transmuteSuccessRate": 0.5, "transmuteDropTable": [{"itemHrid": "/items/x", "dropRate": 0.5}, {"itemHrid": "/items/t", "dropRate": 0.5}]}}, "/items/t": {"alchemyDetail": null}}, "bulk": {"/items/e": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 1.0}], "bulkMultiplier": 10}}, "/items/t": {"alchemyDetail": null}}, "capped": {"/items/ok": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 1.0}]}, "itemLevel": 10}, "/items/high": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 1.0}]}, "itemLevel": 50}, "/items/dud": {"alchemyDetail": {"transmuteSuccessRate": 0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 1.0}]}}, "/items/via": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/high", "dropRate": 1.0}]}, "itemLevel": 1}, "/items/t": {"alchemyDetail": null}}, "last": {"/items/a": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 1.0}]}}, "/items/t": {"alchemyDetail": null}}}, "self_drop": [{"hrid": "/items/x", "target_per_input": 0.41666656732559204, "settled": true, "actions": 1.4166662693023682, "cat_counts": {"prime": 0.625, "default": 0.20833313465118408}, "transmuted": [["/items/x", "prime", 1], ["/items/x", "default", 0.41666626930236816]]}], "bulk": [{"hrid": "/items/e", "target_per_input": 1.0, "settled": true, "actions": 0.1, "cat_counts": {"transmutation": 0.1}, "transmuted": [["/items/e", "transmutation", 1]]}], "capped_hrids": ["/items/ok"], "last_max_steps_1": [{"hrid": "/items/a", "target_per_input": 1.0, "settled": true, "actions": 1.0, "cat_counts": {"default": 1.0}, "transmuted": [["/items/a", "default", 1]]}]}"#).unwrap();
+        let gdc = |name: &str| Gdc::new(Arc::new(json!({"itemDetailMap": want["items"][name]})), Arc::new(json!({})));
+        let route = |r: &Route| {
+            json!({"hrid": r.hrid, "target_per_input": r.target_per_input, "settled": r.settled, "actions": r.actions,
+                   "cat_counts": r.cat_counts.iter().map(|(c, v)| (format!("{c:?}").to_lowercase(), json!(v))).collect::<serde_json::Map<_, _>>(),
+                   "transmuted": r.transmuted.iter().map(|((h, c), v)| json!([h, format!("{c:?}").to_lowercase(), v])).collect::<Vec<_>>()})
+        };
+        let (p, t, d) = (Catalyst::Prime, Catalyst::Transmutation, Catalyst::Default);
+        let routes = |name: &str, cat: Catalyst, retry_cat: Catalyst, steps: usize| -> Value {
+            transmute_sources(&gdc(name), "/items/t", 1.0, cat, retry_cat, steps, None, None).iter().map(route).collect()
+        };
+        let capped = transmute_sources(&gdc("capped"), "/items/t", 1.0, d, d, 1000, None, Some(20.0));
+        let got = json!({
+            "items": want["items"],
+            "self_drop": routes("self_drop", p, d, 1000),
+            "bulk": routes("bulk", t, d, 1000),
+            "capped_hrids": capped.iter().map(|r| r.hrid.clone()).collect::<Vec<_>>(),
+            "last_max_steps_1": routes("last", d, d, 1),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/transmutation.py::price_transmute_routes and ::profitable_retries on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn priced_routes_match_python() {
+        use crate::character_stats::tests::close;
+        let want: Value = serde_json::from_str(r#"{"items": {"kept": {"/items/a": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 0.5}, {"itemHrid": "/items/b", "dropRate": 0.5}]}}, "/items/b": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 0.01}]}}, "/items/t": {"alchemyDetail": null}}, "paying": {"/items/a": {"alchemyDetail": {"transmuteSuccessRate": 1.0, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 0.5}, {"itemHrid": "/items/b", "dropRate": 0.5}]}}, "/items/b": {"alchemyDetail": {"transmuteSuccessRate": 0.8, "transmuteDropTable": [{"itemHrid": "/items/t", "dropRate": 0.3}, {"itemHrid": "/items/b", "dropRate": 0.2}], "bulkMultiplier": 2}}, "/items/t": {"alchemyDetail": null}}}, "kept_routes": [{"hrid": "/items/a", "target_per_input": 0.5, "settled": true, "actions": 1.0, "input_seconds": 1.0, "process_seconds": 10.0, "seconds_per_target": 22.0, "cat_counts": {"default": 1.0}, "transmuted": [["/items/a", "default", 1]]}, {"hrid": "/items/b", "target_per_input": 0.01, "settled": true, "actions": 1.0, "input_seconds": 1.0, "process_seconds": 10.0, "seconds_per_target": 1100.0, "cat_counts": {"default": 1.0}, "transmuted": [["/items/b", "default", 1]]}], "kept_profitable_retries_at_22": ["/items/a"], "paying_routes": [{"hrid": "/items/a", "target_per_input": 0.678217492657111, "settled": true, "actions": 1.3094053691963732, "input_seconds": 1.0, "process_seconds": 18.688112000820766, "seconds_per_target": 29.029201124976822, "cat_counts": {"prime": 1.0, "transmutation": 0.29702915442851824}, "transmuted": [["/items/a", "prime", 1], ["/items/b", "transmutation", 0.6188107383927463]]}, {"hrid": "/items/b", "target_per_input": 0.37128699706284446, "settled": true, "actions": 0.6237621476785493, "input_seconds": 4.0, "process_seconds": 8.975244800328307, "seconds_per_target": 34.94667172018443, "cat_counts": {"prime": 0.5, "transmutation": 0.11881166177140731}, "transmuted": [["/items/b", "prime", 1], ["/items/b", "transmutation", 0.24752429535709852]]}], "paying_profitable_retries_at_40": ["/items/a", "/items/b"], "paying_profitable_retries_at_5": []}"#).unwrap();
+        let gdc = |name: &str| Gdc::new(Arc::new(json!({"itemDetailMap": want["items"][name]})), Arc::new(json!({})));
+        let (kept, paying) = (gdc("kept"), gdc("paying"));
+        let route = |r: &Route| {
+            json!({"hrid": r.hrid, "target_per_input": r.target_per_input, "settled": r.settled, "actions": r.actions,
+                   "input_seconds": r.input_seconds, "process_seconds": r.process_seconds, "seconds_per_target": r.seconds_per_target,
+                   "cat_counts": r.cat_counts.iter().map(|(c, v)| (format!("{c:?}").to_lowercase(), json!(v))).collect::<serde_json::Map<_, _>>(),
+                   "transmuted": r.transmuted.iter().map(|((h, c), v)| json!([h, format!("{c:?}").to_lowercase(), v])).collect::<Vec<_>>()})
+        };
+        let (p, t, d) = (Catalyst::Prime, Catalyst::Transmutation, Catalyst::Default);
+        let ten = |_: &str| 10.0;
+        let free = |_: Catalyst| 0.0;
+        let cat_secs = |c: Catalyst| match c {
+            Catalyst::Default => 0.0,
+            Catalyst::Transmutation => 2.0,
+            Catalyst::Prime => 5.0,
+        };
+        let kept_routes = price_transmute_routes(&kept, "/items/t", 1.0, d, d, &mut |_| 1.0, &ten, &free, None, 5);
+        let paying_routes = price_transmute_routes(&paying, "/items/t", 1.05, p, t,
+            &mut |h| if h == "/items/a" { 1.0 } else { 4.0 }, &ten, &cat_secs, None, 5);
+        let retries = |g: &Gdc, secs: f64, bonus: f64, rc: Catalyst, cs: &dyn Fn(Catalyst) -> f64| {
+            profitable_retries(g, "/items/t", secs, bonus, rc, &ten, cs, None).into_iter().collect::<Vec<_>>()
+        };
+        let got = json!({
+            "items": want["items"],
+            "kept_routes": kept_routes.iter().map(route).collect::<Vec<_>>(),
+            "kept_profitable_retries_at_22": retries(&kept, 22.0, 1.0, d, &free),
+            "paying_routes": paying_routes.iter().map(route).collect::<Vec<_>>(),
+            "paying_profitable_retries_at_40": retries(&paying, 40.0, 1.05, t, &cat_secs),
+            "paying_profitable_retries_at_5": retries(&paying, 5.0, 1.05, t, &cat_secs),
+        });
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
+
+    // Python: cow/transmutation.py::format_decompose_outcome on the parity fixture (Phase 1, cowstuff 1fb1e20)
+    #[test]
+    fn format_decompose_outcome_matches_python() {
+        use crate::character_stats::tests::{close, parity_gdc};
+        let g = parity_gdc();
+        let want: Value = serde_json::from_str(r#"{"rows": [{"hrid": "/items/milking_essence", "name": "Milking Essence", "per_action_count": 6.0, "per_action_count_listed": 3, "bulk_multiplier": 2.0, "time_per_unit_seconds": 4.5524, "time_per_unit_display": "4.6s", "total_time_per_unit_seconds": 6.7892, "total_time_per_unit_display": "6.8s", "rate_per_second": 0.147293}], "unknown_row": {"hrid": "/items/mystery_essence", "name": "Mystery Essence", "per_action_count": 1, "per_action_count_listed": 1, "bulk_multiplier": 1.0, "time_per_unit_seconds": 0.0, "time_per_unit_display": "<1ms", "total_time_per_unit_seconds": 0.0, "total_time_per_unit_display": "0s", "rate_per_second": null}}"#).unwrap();
+        let info = g.get_item("/items/milk").unwrap();
+        let rows: Vec<Value> = decompose_outcome_for_input(info, 0.63336, 17.3, 4.25)
+            .iter()
+            .map(|o| Value::Object(format_decompose_outcome(o, &g)))
+            .collect();
+        let unknown = DecomposeOutcome {
+            output_hrid: "/items/mystery_essence".into(),
+            per_action_count: 1.0,
+            per_action_count_listed: json!(1),
+            bulk_multiplier: 1.0,
+            time_per_unit_seconds: 0.00004,
+            total_time_per_unit_seconds: 0.0,
+            rate_per_second: None,
+        };
+        let got = json!({"rows": rows, "unknown_row": format_decompose_outcome(&unknown, &g)});
+        for (k, w) in want.as_object().unwrap() {
+            assert!(close(&got[k], w), "{k}:\n got  {}\n want {w}", got[k]);
+        }
+    }
 }
