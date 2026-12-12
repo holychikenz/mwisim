@@ -1268,3 +1268,27 @@ fn revive_heals_the_maximum() {
     assert_eq!(sim.units[1].cd.current_hitpoints, js::min(max, sim.units[1].cd.max_hitpoints));
     assert_eq!(sim.rng.a, a, "no draw");
 }
+
+// Item 15: an "is inactive" trigger on the buff a cast gives holds while the buff on the unit is weaker.
+#[test]
+fn a_stronger_aura_recasts_over_a_weaker_one() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0)]);
+    let aura = Ability::new(sim.data, "/abilities/fierce_aura", 20.0, None).unwrap();
+    sim.units[0].abilities = vec![Some(aura), None, None, None];
+    sim.units[0].cd.current_manapoints = 1e6;
+    let gives = sim.cast_buffs(0, sim.units[0].abilities[0].as_ref().unwrap());
+    let flat = gives[0].2;
+    assert!(flat > 0.04 * 1.5, "level 20 and the melee multiplier: {flat}");
+    let casts = |sim: &mut Sim, other: f64| {
+        sim.clear_queue();
+        sim.units[0].clear_buffs();
+        sim.units[0].add_buff(&Buff::synth("/buff_uniques/fierce_aura", "/buff_types/physical_amplify", 0.0, other, 120e9), Some(0.0), Some(99));
+        sim.add_next_attack_event(0).unwrap();
+        sim.heap.arr.iter().any(|e| e.ty() == Ty::AbilityCastEnd)
+    };
+    assert!(casts(&mut sim, flat / 2.0), "another carrier's weaker aura: recast");
+    assert!(!casts(&mut sim, flat), "as strong: no recast");
+    assert!(!casts(&mut sim, flat * 2.0), "stronger: no recast");
+}
