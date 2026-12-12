@@ -1149,3 +1149,33 @@ fn blaze_has_no_ability_damage_bonus_and_no_parry() {
     let p = sim.units[0].hrid.to_string();
     assert!(hits_by(&sim, &p, "blaze") > 0.0, "Blaze was parried");
 }
+
+// Item 13: every alive unit with parry rolls in order, at most 5 rolls; the first success parries.
+#[test]
+fn parry_rolls_every_parrying_unit_in_order_at_most_five() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0); 7]);
+    sim.units[1].cd.cs.parry = 0.0; // no parry: no roll
+    for i in 2..=5 {
+        sim.units[i].cd.cs.parry = 1e-12;
+    }
+    sim.units[6].cd.cs.parry = 1.0;
+    assert_eq!(sim.check_parry(Side::Enemies), Some(6), "the 5th roll belongs to the 5th parrying unit");
+    sim.units[1].cd.cs.parry = 1e-12;
+    assert_eq!(sim.check_parry(Side::Enemies), None, "5 rolls, then no more");
+}
+
+// Item 13: the parry counterattack adds no fury (nor curse or weaken) stacks.
+#[test]
+fn parry_counterattack_adds_no_stacks() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0)]);
+    sim.units[1].cd.cs.parry = 1.0;
+    sim.units[1].cd.cs.fury = 0.1;
+    sim.units[1].cd.current_hitpoints = 1e9;
+    sim.process_auto_attack(0).unwrap();
+    assert!(hits_by(&sim, "/monsters/fly", "parry") > 0.0, "the fly parried");
+    assert!(!has_event(&sim, Ty::FuryExpiration, 1), "a parry adds no fury stack");
+}
