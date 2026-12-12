@@ -54,7 +54,8 @@ async function runOn(req) {
 
 /** `jsDigest`: the result's digest as the JS engine produced it under seed 1, re-pinned when audit-8 stopped
  *  a parry-killed caster dying twice (only monster deaths/timeSpentAlive moved). */
-// The digests are re-pinned on `test` for the dragon patch (monster opening cooldowns move every seeded stream).
+// The digests are re-pinned on `test` for the dragon patch (monster opening cooldowns move every seeded stream),
+// and again for the dev's 2026-12-12 fixes (parry rolls, threat, fury and the rest; TEST-BRANCH.md).
 async function assertSame(req, jsDigest) {
   assert.equal(digest(canonical(await runOn(req))), jsDigest);
 }
@@ -67,13 +68,13 @@ test('a loose DTO (locked/unused slots without triggers, array achievements, nul
   p.abilities[1].level = null;
   p.equipment['/equipment_types/pouch'] = null; // one food slot
   p.food[2] = { hrid: p.food[0].hrid };
-  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, '5eb8dc237e72f8a6ef92be2bc97e6521e5ecf6b032b0c454e1621d759eaeb01b');
+  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, '53336ff05c9e6baf9966242ca932297c2e82dee4e37bc4fd3fa467d6d4768555');
 });
 
 const dojo = (over) => ({ uniqueHrid: '/buff_uniques/guild_building_dojo', typeHrid: '/buff_types/attack_level', ratioBoost: null, ratioBoostLevelBonus: null, flatBoost: 4, flatBoostLevelBonus: 0, duration: null, ...over });
 
 test('a null buff number is 0, as in JS; a string one is refused', { skip }, async () => {
-  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, '953c3680c49022192227dbcdf036e7b3b7955ce70ba39d676669c40303614edb');
+  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'dbae8b28a447dc64337b8cfa59bd982c200119cfe8043d9aab1c1ba94dfee1bb');
   await assert.rejects(runOn({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo({ flatBoost: '4' })] }), /number or null/);
 });
 

@@ -19,7 +19,7 @@
       "magic"
     ]
   },
-  "recordedAt": "2026-12-06T09:45:04.504Z",
+  "recordedAt": "2026-12-12T19:44:35.336Z",
   "node": "v26.8.2",
   "platform": "darwin/arm64",
   "seeds": 16,
@@ -31,30 +31,30 @@
     "experienceKeys": 5
   },
   "stats": {
-    "mean": 198.75,
-    "sd": 0.7745966692414834,
-    "standardErrorOfDifference": 0.2738612787525831,
-    "bandStatistical": 1.0954451150103324,
-    "bandFloor": 0.496875,
-    "band": 1.0954451150103324,
+    "mean": 198.3125,
+    "sd": 1.25,
+    "standardErrorOfDifference": 0.4419417382415922,
+    "bandStatistical": 1.7677669529663689,
+    "bandFloor": 0.49578125,
+    "band": 1.7677669529663689,
     "boundBy": "statistical"
   },
   "runs": [
-    {"seed":1532665196,"sha256":"38093cb64582dce30d693f4df1dcf8b587baa37259faa1b0b17a37e6401d672d","value":199,"deaths":676,"dungeons":3},
-    {"seed":1532673115,"sha256":"6957b5d56d4447e293e9edfa60146f6641aac7b6e6eb3a2a49c07e60c55b463d","value":199,"deaths":667,"dungeons":3},
-    {"seed":1532681034,"sha256":"8bbae1df46257fa4a38de5c4423aa2b1365391e88083adbae56f3971c8ab4403","value":199,"deaths":682,"dungeons":3},
-    {"seed":1532688953,"sha256":"2ed4c6b454fdbaf28bb506e26b3c4b80fd3887c3bfa13e4cc0c245cfd5280162","value":198,"deaths":667,"dungeons":3},
-    {"seed":1532696872,"sha256":"618390041e7136794aa3dc7af0d70262c106230fb1382cd78ba407e4bd19ad86","value":196,"deaths":651,"dungeons":3},
-    {"seed":1532704791,"sha256":"d944ced2dc9b512d789fb069bab5952becdcd04a198141f7703d88b553f40f66","value":199,"deaths":664,"dungeons":3},
-    {"seed":1532712710,"sha256":"a13ee2da6b29275c2c93fb975b54434ac44fcf9d58d8e7641301befadadfe08d","value":199,"deaths":664,"dungeons":3},
-    {"seed":1532720629,"sha256":"1846bbda489aa62c4d46063c518be5026346d89a5690c24afedf7097c8071119","value":199,"deaths":685,"dungeons":3},
-    {"seed":1532728548,"sha256":"22241895240f4dab9f9a7e3282294d2d121e7a9ed6863870c9902a338cf7ca5f","value":199,"deaths":681,"dungeons":3},
-    {"seed":1532736467,"sha256":"6d0670406d50f3ff934a5731fbaedb3950f0f834a25a263da897a416517cb96c","value":199,"deaths":664,"dungeons":3},
-    {"seed":1532744386,"sha256":"3e9ffb7136c27e36d245c6b7cd2e1759c3f20629ae024a109723e25df924ec4d","value":199,"deaths":658,"dungeons":3},
-    {"seed":1532752305,"sha256":"e18f22405295fc73bb72821c3220400c28251e1096a09dd466590130af699771","value":199,"deaths":659,"dungeons":3},
-    {"seed":1532760224,"sha256":"beea01c630dda50e683dd823a296f629ab2c8ed32e10f0ca0a27601b1fb8b7d1","value":199,"deaths":662,"dungeons":3},
-    {"seed":1532768143,"sha256":"6ce91aee2052e584f9bcdbad97355b55eb1a737a490556b9f4df5583d2359d66","value":199,"deaths":665,"dungeons":3},
-    {"seed":1532776062,"sha256":"f3a6526fd0aadf9da74d817e28e06600b382ce0404353f0ed08393afb38d25bf","value":199,"deaths":654,"dungeons":3},
-    {"seed":1532783981,"sha256":"f97aad4af6ad48e64f68b68003978baafd146cf7bbc7ad8999f58f37369ccf24","value":199,"deaths":673,"dungeons":3}
+    {"seed":1532665196,"sha256":"07905d00a742dbdadae9f17429312a66900363cd9ba6c761e6f0b40c472f89eb","value":199,"deaths":665,"dungeons":3},
+    {"seed":1532673115,"sha256":"5e8ad9eafe18151db0b9702a0aa5fa65b9459bfbf40f0501de253607c40b8d73","value":199,"deaths":673,"dungeons":3},
+    {"seed":1532681034,"sha256":"9c4a3fbf73bade6a6e188afe57d6454a08711013a5a10383159cf32e228e579e","value":198,"deaths":653,"dungeons":3},
+    {"seed":1532688953,"sha256":"9ba3ead5d3c2dbf376d78dc7f1c0242d293d886a2426c5ce356cb273650c7b30","value":199,"deaths":653,"dungeons":3},
+    {"seed":1532696872,"sha256":"c789f415d88c08e28aba123e7ee8fbbb8fdf2734b32cb69beb6f97e0aba488d8","value":199,"deaths":674,"dungeons":3},
+    {"seed":1532704791,"sha256":"0715cf025eff77dfaf19fe6c4255cb0f22447f8aa61f2e46d5a787a1e29b7584","value":199,"deaths":675,"dungeons":3},
+    {"seed":1532712710,"sha256":"8f921b7bb9624956350b95cfc713f78ab8397a64038722531a1e6ae014e3f048","value":196,"deaths":658,"dungeons":3},
+    {"seed":1532720629,"sha256":"7b20f9d40ebb2aa5f34b9a8f0afb22b26250383f8f324c2425d08546448e09dd","value":199,"deaths":671,"dungeons":3},
+    {"seed":1532728548,"sha256":"1517e219acf89763c37e7a4902aa2eba963a7ec92266af2c9779e4f75ccf7420","value":195,"deaths":645,"dungeons":3},
+    {"seed":1532736467,"sha256":"beeb402f28fd2a9acec4806b267bfda7550c667ef3ff839e7392f6d224051bee","value":199,"deaths":677,"dungeons":3},
+    {"seed":1532744386,"sha256":"568e124b352432e9fc7859f2cefb35ca0b684bcd1d2226a00c569d990ba543d4","value":199,"deaths":666,"dungeons":3},
+    {"seed":1532752305,"sha256":"c3858f4b8a8580edfb58b6e1ee4246adf8d771931624dda1356e6ca9c1fa8cc0","value":198,"deaths":669,"dungeons":3},
+    {"seed":1532760224,"sha256":"91ccbfe8dcd215367b1162c741fa5f25c40526294b5f791a5a4c068877ca0bc2","value":199,"deaths":667,"dungeons":3},
+    {"seed":1532768143,"sha256":"4d195aff98b366bb90ccbb8d7782d6caa1522bce81faab36f4a0a4208ab6453a","value":197,"deaths":665,"dungeons":3},
+    {"seed":1532776062,"sha256":"91400331e4ac0ea8dd91d973c49f2fee6bcabc8689f34b3cbeb418f1b62828bd","value":199,"deaths":663,"dungeons":3},
+    {"seed":1532783981,"sha256":"c5ac7081eb4d9fe4fc93dd169e33cbff0ce47992e50d527032804b9e79097113","value":199,"deaths":670,"dungeons":3}
   ]
 }

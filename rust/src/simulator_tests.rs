@@ -176,9 +176,9 @@ fn gap_wipe_restart(seed: u32) -> Option<(f64, (f64, f64))> {
 // dungeonGapWipe.test.mjs, audit-1: a gap wipe in a dungeon neither throws nor skips wave 1.
 #[test]
 fn dungeon_gap_wipe_restarts_at_wave_1() {
-    // Seed 5 was the JS repro (pirate_cove T0, L150 magic, 2 h); the dragon patch's monster opening
-    // cooldowns moved the stream, and seed 7 is the first that still gap-wipes.
-    let (w, next) = gap_wipe_restart(7).expect("the seeded run must still hit a gap wipe");
+    // Seed 5 was the JS repro (pirate_cove T0, L150 magic, 2 h); the dragon patch and the dev's
+    // 2026-12-12 fixes moved the stream, and seed 23 is the first that still gap-wipes.
+    let (w, next) = gap_wipe_restart(23).expect("the seeded run must still hit a gap wipe");
     assert_eq!(next, (w + 3e9, 1.0), "the restart is wave 1, 3 s after the wipe");
 }
 
