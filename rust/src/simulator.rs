@@ -841,15 +841,8 @@ impl<'a> Sim<'a> {
             .list(side)
             .map(|r| r.filter(|&i| self.units[i].alive() && self.units[i].cd.cs.parry > 0.0).collect())
             .unwrap_or_default();
-        if units.is_empty() {
-            return None;
-        }
-        let k = (self.rng.next_f64() * units.len() as f64).floor() as usize;
-        if self.units[units[k]].cd.cs.parry > self.rng.next_f64() {
-            Some(units[k])
-        } else {
-            None
-        }
+        // Every alive unit with parry rolls, in order, at most 5 rolls; the first success parries (dev, 2026-12-12).
+        units.into_iter().take(MAX_PARRY_ATTEMPTS as usize).find(|&u| self.units[u].cd.cs.parry > self.rng.next_f64())
     }
 
     fn check_parry_official(&mut self, t: usize, attempts: &mut f64) -> bool {
@@ -1015,13 +1008,15 @@ impl<'a> Sim<'a> {
             let r = self.attack(source, target, None)?;
             let mayhem = self.units[source].cd.cs.mayhem > self.rng.next_f64();
 
-            if r.did_hit && self.units[source].cd.cs.curse > 0.0 {
+            // A parry counterattack is an auto attack but adds no curse, fury or weaken stacks (dev, 2026-12-12).
+            let stacks = parry_target.is_none();
+            if stacks && r.did_hit && self.units[source].cd.cs.curse > 0.0 {
                 self.apply_curse(source, target);
             }
-            if self.units[source].cd.cs.fury > 0.0 {
+            if stacks && self.units[source].cd.cs.fury > 0.0 {
                 self.apply_fury(source, r.did_hit);
             }
-            if self.units[target].cd.cs.weaken > 0.0 {
+            if stacks && self.units[target].cd.cs.weaken > 0.0 {
                 self.apply_weaken(source, target);
             }
 
