@@ -1291,8 +1291,12 @@ impl<'a> Sim<'a> {
 
         let mut used = false;
         let mut skip = false;
-        for slot in 0..self.units[i].abilities.len() {
-            if self.units[i].abilities[slot].is_none() {
+        // A player's 0-cooldown abilities (Fireball, Water Strike, Entangle) go last, after every
+        // other slot; monsters keep their order (dev, 2026-12-12).
+        let (is_player, n_slots) = (self.units[i].is_player, self.units[i].abilities.len());
+        for (last, slot) in [false, true].into_iter().flat_map(|l| (0..n_slots).map(move |k| (l, k))) {
+            let Some(a) = &self.units[i].abilities[slot] else { continue };
+            if (is_player && a.cooldown_duration == 0.0) != last {
                 continue;
             }
             if used || skip {
