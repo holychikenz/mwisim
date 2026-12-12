@@ -1064,6 +1064,9 @@ fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
     sim.simulation_time = 1e9;
     sim.add_next_attack_event(m).unwrap();
     assert_eq!(sim.units[m].charge_end, Some(6e9), "5 s charge, not shortened by cast speed 0.135");
+    let breath = sim.units[m].abilities[slot].as_ref().unwrap();
+    assert_eq!(breath.last_used, 1e9, "the cooldown starts with the charge (dev, 2026-12-12)");
+    assert!(!breath.ready(2e9, &sim.units[m]), "an interrupted breath is lost: no recast right after");
     let t = crate::trigger::Trigger::new(sim.data, &trigger("targeted_enemy", "charging_status", "is_active", 0.0));
     assert!(t.is_active(&sim.units[0], Some(&sim.units[m]), None, None, 2e9).unwrap());
     sim.units[m].clear_ccs(); // what a stun/silence does to the charge
@@ -1098,6 +1101,12 @@ fn dragon_patch_shield_bash_buff_scales_with_damage() {
     sim.last_cast_damage = 500.0;
     sim.ability_buff(0, false, &bash.effects[1]).unwrap();
     assert_eq!(sim.units[0].cd.total_fire_resistance, before + 100.0, "20% of 500 damage");
+    sim.last_cast_damage = 0.0;
+    sim.simulation_time = 5e9;
+    sim.ability_buff(0, false, &bash.effects[1]).unwrap();
+    assert_eq!(sim.units[0].cd.total_fire_resistance, before + 100.0, "0 damage gives no buff and keeps the old one");
+    let exp = sim.units[0].buff_instances.iter().flat_map(|(_, v)| v.iter().map(|b| b.expire_time)).fold(0.0, f64::max);
+    assert_eq!(exp, 10e9, "not refreshed by the 0-damage cast");
 }
 
 #[test]

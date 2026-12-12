@@ -1339,7 +1339,9 @@ impl<'a> Sim<'a> {
                     let r = self.uref(i);
                     self.add(now + cast, Kind::AbilityCastEnd { src: r, slot });
                     if charged {
+                        // Dragon patch: the cooldown starts with the charge, so an interrupted breath is lost (dev, 2026-12-12).
                         self.units[i].charge_end = Some(now + cast);
+                        self.units[i].abilities[slot].as_mut().expect("slot").last_used = now;
                     }
                     used = true;
                 }
@@ -1625,7 +1627,10 @@ impl<'a> Sim<'a> {
                 }
             }
             u.cd.current_manapoints -= mana_cost;
-            u.abilities[slot].as_mut().expect("slot").last_used = now;
+            let a = u.abilities[slot].as_mut().expect("slot");
+            if !a.is_charged {
+                a.last_used = now;
+            }
         }
 
         // The cast, then Blaze and Bloom procs: at most three, so no heap Vec per cast.
@@ -1753,11 +1758,13 @@ impl<'a> Sim<'a> {
         if &*e.target_type != "self" {
             return Err(format!("Unsupported target type for buff ability effect: {}", e.target_type));
         }
-        // Dragon patch: an isPerDamageDealt buff (Shield Bash) is flatBoost x the damage this cast dealt.
+        // Dragon patch: an isPerDamageDealt buff (Shield Bash) is flatBoost x the damage this cast dealt,
+        // and none at all when that is 0 (dev, 2026-12-12).
         if buffs.iter().any(|b| b.is_per_damage_dealt) {
             let dealt = self.last_cast_damage;
             let scaled: Vec<Buff> = buffs
                 .iter()
+                .filter(|b| !(b.is_per_damage_dealt && dealt == 0.0))
                 .map(|b| {
                     let mut b = b.clone();
                     if b.is_per_damage_dealt {
