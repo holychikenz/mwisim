@@ -29,6 +29,8 @@ pub struct AbilityEffect {
     pub stun_duration: f64,
     pub spend_hp_ratio: f64,
     pub buffs: Option<Vec<Buff>>,
+    /// Blaze: neither an ability nor an auto attack, so no Ability Damage bonus and no parry (dev, 2026-12-12).
+    pub is_proc: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -44,7 +46,7 @@ pub struct Ability {
     pub last_used: f64,
 }
 
-fn effect(e: &AbilityEffectData, level: f64) -> Result<AbilityEffect, String> {
+fn effect(e: &AbilityEffectData, level: f64, is_proc: bool) -> Result<AbilityEffect, String> {
     let lv = level - 1.0;
     Ok(AbilityEffect {
         target_type: s(&e.target_type),
@@ -70,6 +72,7 @@ fn effect(e: &AbilityEffectData, level: f64) -> Result<AbilityEffect, String> {
             None => None,
             Some(bs) => Some(bs.iter().map(|b| Buff::leveled(b, level)).collect::<Result<_, _>>()?),
         },
+        is_proc,
     })
 }
 
@@ -97,7 +100,7 @@ impl Ability {
                 &owned
             }
         };
-        let effects = a.ability_effects.iter().map(|e| effect(e, level)).collect::<Result<Vec<_>, _>>()?;
+        let effects = a.ability_effects.iter().map(|e| effect(e, level, hrid == "blaze")).collect::<Result<Vec<_>, _>>()?;
         let triggers = match triggers {
             Some(t) => t.iter().map(|t| Trigger::new(data, t)).collect(),
             None => a.default_combat_triggers.iter().flatten().map(|t| Trigger::new(data, t)).collect(),

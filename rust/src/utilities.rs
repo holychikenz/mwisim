@@ -147,10 +147,10 @@ pub fn process_attack(
     // TASK_DAMAGE_APPLIES = false: taskDamageMultiplier is 1.
     damage_roll *= 1.0;
     damage_roll *= 1.0 + t.cs.damage_taken;
-    if effect.is_none() {
-        damage_roll += damage_roll * s.cs.auto_attack_damage;
-    } else {
-        damage_roll *= 1.0 + s.cs.ability_damage;
+    match effect {
+        None => damage_roll += damage_roll * s.cs.auto_attack_damage,
+        Some(e) if !e.is_proc => damage_roll *= 1.0 + s.cs.ability_damage,
+        Some(_) => {}
     }
 
     let mut damage_done = 0.0;

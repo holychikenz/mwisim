@@ -975,3 +975,28 @@ fn fury_adds_to_other_accuracy_and_damage_buffs() {
     assert!((p.cd.accuracy_rating[SMASH] - acc * 1.3).abs() < 1e-9, "{} vs {}", p.cd.accuracy_rating[SMASH], acc * 1.3);
     assert!((p.cd.max_damage[SMASH] - dmg * 1.4).abs() < 1e-9, "{} vs {}", p.cd.max_damage[SMASH], dmg * 1.4);
 }
+
+// Item 12: Blaze takes no Ability Damage bonus and cannot be parried.
+#[test]
+fn blaze_has_no_ability_damage_bonus_and_no_parry() {
+    let mut sim = new_sim(vec![player("magic", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/fly", 0.0);
+    let blaze = Ability::new(sim.data, "blaze", 1.0, None).unwrap();
+    let e = &blaze.effects[0];
+    assert!(e.is_proc);
+    let roll = |sim: &mut Sim, bonus: f64| {
+        let (a, b) = pm(sim, m);
+        a.cd.cs.ability_damage = bonus;
+        b.cd.current_hitpoints = 1e9;
+        b.cd.evasion_rating = [0.0; 5];
+        utilities::process_attack(&mut Mulberry32::new(7), a, b, Some(e)).unwrap().damage_done
+    };
+    assert_eq!(roll(&mut sim, 0.0), roll(&mut sim, 1.0), "Ability Damage must not apply to Blaze");
+
+    sim.units[m].cd.cs.parry = 1.0;
+    sim.units[m].cd.current_hitpoints = 1e9;
+    sim.ability_damage(0, &js::s("blaze"), e).unwrap();
+    let p = sim.units[0].hrid.to_string();
+    assert!(hits_by(&sim, &p, "blaze") > 0.0, "Blaze was parried");
+}
