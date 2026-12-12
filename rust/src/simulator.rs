@@ -611,7 +611,21 @@ impl<'a> Sim<'a> {
     fn process_player_respawn(&mut self, hrid: &str) -> R {
         let i = (0..self.n).find(|&i| &*self.units[i].hrid == hrid).ok_or("TypeError: respawning player not found")?;
         self.counted_dead_players.retain(|h| &**h != hrid);
-        self.refill_player(i);
+        // Respawning in a zone keeps buffs (dev, 2026-12-12). Death dropped this unit's expiry checks, so re-arm them.
+        let now = self.simulation_time;
+        let u = &mut self.units[i];
+        u.remove_expired_buffs(now);
+        u.clear_ccs();
+        u.update_combat_details();
+        u.cd.current_hitpoints = u.cd.max_hitpoints;
+        u.cd.current_manapoints = u.cd.max_manapoints;
+        let mut expiries: Vec<f64> = u.buff_instances.iter().flat_map(|(_, v)| v.iter().map(|b| b.expire_time)).filter(|t| t.is_finite()).collect();
+        expiries.sort_by(f64::total_cmp);
+        expiries.dedup();
+        let r = self.uref(i);
+        for t in expiries {
+            self.add(t, Kind::CheckBuffExpiration { src: r });
+        }
         if self.all_players_dead {
             self.all_players_dead = false;
             self.start_attacks()

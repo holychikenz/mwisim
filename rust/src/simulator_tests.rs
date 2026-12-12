@@ -569,15 +569,26 @@ fn refill_setup() -> (Sim<'static>, f64) {
 }
 
 // playerRefill.test.mjs, audit3-1: a respawned player is at max HP and not stunned.
+// Item 19 (dev, 2026-12-12): respawning in a zone keeps buffs; their expiry checks are re-armed.
 #[test]
 fn respawned_player_is_at_max_hp_and_not_stunned() {
     let (mut sim, base) = refill_setup();
     sim.units[0].cd.current_hitpoints = 0.0;
+    sim.clear_queue(); // what death does to the unit's events
+    sim.simulation_time = 150e9;
     sim.process_player_respawn("player1").unwrap();
     let u = &sim.units[0];
-    assert_eq!(u.cd.max_hitpoints, base);
-    assert_eq!(u.cd.current_hitpoints, base, "HP above max after respawn");
+    assert_eq!(u.cd.max_hitpoints, base + 500.0, "the buff survives the respawn");
+    assert_eq!(u.cd.current_hitpoints, base + 500.0);
     assert!(!u.is_stunned);
+    assert!(sim.heap.arr.iter().any(|e| e.time == 300e9 && e.ty() == Ty::CheckBuffExpiration), "expiry re-armed");
+
+    let (mut sim, base) = refill_setup();
+    sim.units[0].cd.current_hitpoints = 0.0;
+    sim.simulation_time = 400e9;
+    sim.process_player_respawn("player1").unwrap();
+    assert_eq!(sim.units[0].cd.max_hitpoints, base, "a buff that ran out while dead is gone");
+    assert_eq!(sim.units[0].cd.current_hitpoints, base);
 }
 
 // playerRefill.test.mjs, audit3-1: a dungeon refill clears a dead player's CCs and buffs, a live player keeps its buffs.
