@@ -301,8 +301,8 @@ fn reflect_crit(rng: &mut Mulberry32, owner: &Unit, min: f64, max: f64) -> (f64,
     (min, max)
 }
 
-/// The heal roll of processHeal / processRevive (read from the source only).
-pub fn heal_roll(rng: &mut Mulberry32, source: &Unit, e: &AbilityEffect) -> Result<f64, String> {
+/// A heal's (min, max), read from the source only.
+pub fn heal_bounds(source: &Unit, e: &AbilityEffect) -> Result<(f64, f64), String> {
     if &*e.combat_style_hrid != "/combat_styles/magic" {
         return Err(format!("Heal ability effect not supported for combat style: {}", e.combat_style_hrid));
     }
@@ -310,6 +310,12 @@ pub fn heal_roll(rng: &mut Mulberry32, source: &Unit, e: &AbilityEffect) -> Resu
     let magic_max_damage = source.cd.max_damage[MAGIC_STYLE];
     let min_heal = healing_amplify * (1.0 + e.damage_flat);
     let max_heal = healing_amplify * (e.damage_ratio * magic_max_damage + e.damage_flat);
+    Ok((min_heal, max_heal))
+}
+
+/// The heal roll of processHeal.
+pub fn heal_roll(rng: &mut Mulberry32, source: &Unit, e: &AbilityEffect) -> Result<f64, String> {
+    let (min_heal, max_heal) = heal_bounds(source, e)?;
     Ok(random_int(rng, min_heal, max_heal))
 }
 
