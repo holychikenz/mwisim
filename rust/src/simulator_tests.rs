@@ -1031,3 +1031,25 @@ fn parry_counterattack_adds_no_stacks() {
     assert!(hits_by(&sim, "/monsters/fly", "parry") > 0.0, "the fly parried");
     assert!(!has_event(&sim, Ty::FuryExpiration, 1), "a parry adds no fury stack");
 }
+
+// Item 10: a player's 0-cooldown abilities go last in the priority order.
+#[test]
+fn zero_cooldown_player_abilities_cast_last() {
+    let mut sim = new_sim(vec![player("magic", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0)]);
+    let mk = |h: &str| Some(Ability::new(data(), h, 1.0, None).unwrap());
+    sim.units[0].abilities = vec![mk("/abilities/fireball"), mk("/abilities/flame_blast"), None, None];
+    sim.units[0].cd.current_manapoints = 1e6;
+    sim.clear_queue();
+    sim.add_next_attack_event(0).unwrap();
+    let slots: Vec<usize> = sim.heap.arr.iter().filter_map(|e| match e.kind { Kind::AbilityCastEnd { slot, .. } => Some(slot), _ => None }).collect();
+    assert_eq!(slots, vec![1], "Flame Blast (slot 1) before Fireball (slot 0, no cooldown)");
+
+    sim.clear_queue();
+    sim.units[0].abilities[1].as_mut().unwrap().last_used = 0.0; // Flame Blast on cooldown
+    sim.simulation_time = 1e9;
+    sim.add_next_attack_event(0).unwrap();
+    let slots: Vec<usize> = sim.heap.arr.iter().filter_map(|e| match e.kind { Kind::AbilityCastEnd { slot, .. } => Some(slot), _ => None }).collect();
+    assert_eq!(slots, vec![0], "Fireball when nothing else is ready");
+}
