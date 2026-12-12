@@ -215,6 +215,9 @@ impl Default for CombatDetails {
     }
 }
 
+/// The server's attack interval floor, 0.5 s.
+pub const MIN_ATTACK_INTERVAL: f64 = 0.5e9;
+
 pub const STAB: usize = 0;
 pub const SLASH: usize = 1;
 pub const SMASH: usize = 2;
@@ -662,6 +665,8 @@ impl Unit {
             attack_interval_ratio_boost = attack_interval_ratio_boost + *r;
         }
         cd.cs.attack_interval /= 1.0 + attack_interval_ratio_boost;
+        // The server floors the attack interval at 0.5 s (dev, 2026-12-12).
+        cd.cs.attack_interval = js::max(cd.cs.attack_interval, MIN_ATTACK_INTERVAL);
 
         let base_armor = 0.2 * cd.levels[DEFENSE] + cd.cs.armor;
         cd.total_armor = base_armor;
@@ -714,14 +719,10 @@ impl Unit {
         cd.cs.combat_drop_quantity += (1.0 + cd.cs.combat_drop_quantity) * drop_qty.0;
         cd.cs.combat_drop_quantity += drop_qty.1;
 
+        // Threat = (100 + gear) x (1 + ratio) + flat (dev, 2026-12-12); a ratio buff once dropped the base 100.
         let base_threat = 100.0 + cd.cs.threat;
         cd.total_threat = base_threat;
-        if threat.0 != 0.0 {
-            cd.cs.threat += base_threat * threat.0;
-        } else {
-            cd.cs.threat = base_threat;
-        }
-        cd.cs.threat += threat.1;
+        cd.cs.threat = base_threat * (1.0 + threat.0) + threat.1;
 
         cd.cs.retaliation += retaliation;
         cd.cs.tenacity += tenacity;
