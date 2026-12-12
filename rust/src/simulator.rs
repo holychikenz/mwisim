@@ -1674,11 +1674,11 @@ impl<'a> Sim<'a> {
     }
 
     /// (uniqueHrid, ratio, flat) of each buff a cast of `a` by unit `si` would give, as ability_buff
-    /// applies them; per-damage buffs (Shield Bash) are left out, their value is not known before the cast.
+    /// applies them (main has no per-damage buffs).
     fn cast_buffs(&self, si: usize, a: &Ability) -> Vec<(S, f64, f64)> {
         let mut out = Vec::new();
         for e in a.effects.iter().filter(|e| &*e.effect_type == "/ability_effect_types/buff") {
-            for b in e.buffs.iter().flatten().filter(|b| !b.is_per_damage_dealt) {
+            for b in e.buffs.iter().flatten() {
                 let m = if &*e.target_type == "allAllies" { self.skill_multiplier(si, a.is_special_ability, b).unwrap_or(1.0) } else { 1.0 };
                 out.push((b.unique_hrid.clone(), b.ratio_boost * m, b.flat_boost * m));
             }
