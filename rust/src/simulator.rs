@@ -1788,10 +1788,10 @@ impl<'a> Sim<'a> {
                     avoid.push(self.hrid(target));
                     prepicked = true;
                 }
-                if self.check_parry_official(target, &mut attempts) {
+                if !e.is_proc && self.check_parry_official(target, &mut attempts) {
                     parry_target = Some(target);
                 }
-            } else if !is_skip_parry {
+            } else if !is_skip_parry && !e.is_proc {
                 parry_target = self.check_parry(target_side);
                 is_skip_parry = true;
             }
