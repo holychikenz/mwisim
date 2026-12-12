@@ -961,3 +961,17 @@ fn attack_interval_floor_is_half_a_second() {
     p.add_buff(&Buff::synth("/buff_uniques/haste", "/buff_types/attack_speed", 100.0, 0.0, 1e12), Some(0.0), None);
     assert_eq!(p.cd.cs.attack_interval, 0.5e9);
 }
+
+// Item 11: fury accuracy/damage add to the other accuracy/damage ratio buffs, not multiply with them.
+#[test]
+fn fury_adds_to_other_accuracy_and_damage_buffs() {
+    let mut p = player("melee", 100.0, 1, vec![]);
+    p.update_combat_details();
+    let (acc, dmg) = (p.cd.accuracy_rating[SMASH], p.cd.max_damage[SMASH]);
+    p.add_buff(&Buff::synth("/buff_uniques/precision", "/buff_types/accuracy", 0.2, 0.0, 1e12), Some(0.0), None);
+    p.add_buff(&Buff::synth("/buff_uniques/insanity", "/buff_types/damage", 0.3, 0.0, 1e12), Some(0.0), None);
+    p.add_buff(&Buff::synth("/buff_uniques/fury_accuracy", "/buff_types/fury_accuracy", 0.1, 0.0, 1e12), Some(0.0), None);
+    p.add_buff(&Buff::synth("/buff_uniques/fury_damage", "/buff_types/fury_damage", 0.1, 0.0, 1e12), Some(0.0), None);
+    assert!((p.cd.accuracy_rating[SMASH] - acc * 1.3).abs() < 1e-9, "{} vs {}", p.cd.accuracy_rating[SMASH], acc * 1.3);
+    assert!((p.cd.max_damage[SMASH] - dmg * 1.4).abs() < 1e-9, "{} vs {}", p.cd.max_damage[SMASH], dmg * 1.4);
+}
