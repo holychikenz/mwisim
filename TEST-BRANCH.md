@@ -86,7 +86,7 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 - Labyrinth and trial monsters spawn at tier 0, so none of this reaches them, as the notes say. Dungeon loot is chests, which are not modelled, so only stamina and XP reach dungeons.
 
 **Opening cooldowns** (`unit.rs` `reset_cooldowns`, `lib.rs`)
-- A monster's first use of each ability is at `U[0.3, 0.7)` × cooldown after spawn; specials (`isSpecialAbility`: the five auras, Insanity, Invincible, Promote, Revive) `U[0.1, 0.4)` (**confirmed by the dev, 2026-12-12**: 10–40% is the time left before the first cast). Haste shortens the cooldown first, as before.
+- A monster's first use of each ability is at `U[0.3, 0.7)` × cooldown after spawn; specials (`isSpecialAbility`: the five auras, Insanity, Invincible, Promote, Revive) `U[0.1, 0.4)` (**confirmed by the dev, 2026-12-12**: 10–40% is the time left before the first cast). Haste shortens the cooldown first, as before. Players have no opening cooldown: their abilities are ready at fight start (confirmed 2026-12-12).
 - This now holds in the labyrinth and guild trials too, so the setting's `auto` is `random` everywhere (**confirmed by the dev, 2026-12-04**: no lab/normal difference any more). `half` now means the midpoint (0.5, specials 0.25) `[U]`.
 
 **Overall Resistance** (`CombatDetails::overall_resistance`): `(armor + (water + nature + fire)/3) / 2`, on the post-buff totals `[U]`.
@@ -120,7 +120,7 @@ The game developer sent this list; it overrides any `[U]` above and in `../CLAUD
 branch did. **main** marks a generic engine bug: the `fix(engine)` commit should be cherry-picked onto `main`.
 
 1. Charged abilities: the cooldown starts with the charge; an interrupted charge loses that breath. Done (test only).
-2. Specials' opening cooldown: 10–40% of the cooldown left before the first cast; the 30–70% rule is right. Already so.
+2. Specials' opening cooldown: 10–40% of the cooldown left before the first cast; the 30–70% rule is right. Already so. Monsters only; players start ready.
 3. Provoke expose: `min(0.5, ratio × OR / 100)`, on every attack against the provoked unit, hit or miss. Already so.
 4. Shield Bash: buff = 20% of the main hit's damage; none at 0 damage. Done (test only).
 5. Consistency: auto attacks only. Talismans are not modelled; recorded above.
