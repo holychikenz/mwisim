@@ -38,6 +38,12 @@ const EXPOSE_DURATION: f64 = 6000000000.0;
 /// The data's ratioBoostCap on /buff_uniques/provoke_expose.
 const EXPOSE_CAP: f64 = 0.5;
 
+/// Curse/weaken stacking by value, so sources of different strength mix (dev, 2026-12-12):
+/// min(existing + perHit, 5 x perHit), never below the existing value.
+fn stack_value(existing: f64, per_hit: f64) -> f64 {
+    js::max(existing, js::min(existing + per_hit, per_hit * 5.0))
+}
+
 /// A side of the fight: `this.players` or `this.enemies`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
@@ -906,10 +912,10 @@ impl<'a> Sim<'a> {
             Kind::CurseExpiration { amount, .. } => amount,
             _ => 0.0,
         });
-        let current_amount = current.unwrap_or(0.0);
+        let existing = current.unwrap_or(0.0);
         self.clear_matching_type_and_source(Ty::CurseExpiration, target);
-        let amount = js::min(current_amount + 1.0, 5.0);
-        let buff = Buff::synth("/buff_uniques/curse", "/buff_types/damage_taken", 0.0, self.units[source].cd.cs.curse * amount, EXPIRE_15S);
+        let amount = stack_value(existing, self.units[source].cd.cs.curse);
+        let buff = Buff::synth("/buff_uniques/curse", "/buff_types/damage_taken", 0.0, amount, EXPIRE_15S);
         self.units[target].add_buff(&buff, Some(now), None);
         let r = self.uref(target);
         self.add(now + EXPIRE_15S, Kind::CurseExpiration { src: r, amount });
@@ -946,16 +952,10 @@ impl<'a> Sim<'a> {
             Kind::WeakenExpiration { amount, .. } => amount,
             _ => 0.0,
         });
-        let weaken_amount = current.unwrap_or(0.0);
+        let existing = current.unwrap_or(0.0);
         self.clear_matching_type_and_source(Ty::WeakenExpiration, source);
-        let amount = js::min(weaken_amount + 1.0, 5.0);
-        let buff = Buff::synth(
-            "/buff_uniques/weaken",
-            "/buff_types/damage",
-            -1.0 * self.units[target].cd.cs.weaken * amount,
-            0.0,
-            EXPIRE_15S,
-        );
+        let amount = stack_value(existing, self.units[target].cd.cs.weaken);
+        let buff = Buff::synth("/buff_uniques/weaken", "/buff_types/damage", -amount, 0.0, EXPIRE_15S);
         self.units[source].add_buff(&buff, Some(now), None);
         let r = self.uref(source);
         self.add(now + EXPIRE_15S, Kind::WeakenExpiration { src: r, amount });

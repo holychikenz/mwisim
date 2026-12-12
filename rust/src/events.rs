@@ -25,6 +25,7 @@ pub enum Kind {
     CheckBuffExpiration { src: UnitRef },
     AbilityCastEnd { src: UnitRef, slot: usize },
     ConsumableTick { src: UnitRef, hrid: S, hp: f64, mp: f64, total: f64, cur: f64 },
+    /// `amount`: the stacked curse/weaken value (not a stack count).
     CurseExpiration { src: UnitRef, amount: f64 },
     WeakenExpiration { src: UnitRef, amount: f64 },
     FuryExpiration { src: UnitRef, amount: f64 },
