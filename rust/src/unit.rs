@@ -542,10 +542,9 @@ impl Unit {
             * (1.0 + cd.cs.max_manapoints_ratio + max_mp_boost.0))
             .floor();
 
-        let accuracy_ratio_boost_from_fury = bst(bt!("/buff_types/fury_accuracy")).0;
-        let damage_ratio_boost_from_fury = bst(bt!("/buff_types/fury_damage")).0;
-        let accuracy_ratio_boost = bst(bt!("/buff_types/accuracy")).0;
-        let damage_ratio_boost = bst(bt!("/buff_types/damage")).0;
+        // Fury is an ordinary accuracy/damage ratio: it adds to Precision, Insanity, weaken, enrage (dev, 2026-12-12).
+        let accuracy_ratio_boost = bst(bt!("/buff_types/accuracy")).0 + bst(bt!("/buff_types/fury_accuracy")).0;
+        let damage_ratio_boost = bst(bt!("/buff_types/damage")).0 + bst(bt!("/buff_types/fury_damage")).0;
 
         let evasion_boosts = self.boosts(bt!("/buff_types/evasion"));
         {
@@ -556,12 +555,10 @@ impl Unit {
             for i in 0..3 {
                 cd.accuracy_rating[i] = (10.0 + cd.levels[ATTACK])
                     * (1.0 + style_acc[i])
-                    * (1.0 + accuracy_ratio_boost)
-                    * (1.0 + accuracy_ratio_boost_from_fury);
+                    * (1.0 + accuracy_ratio_boost);
                 cd.max_damage[i] = (10.0 + cd.levels[MELEE])
                     * (1.0 + style_dmg[i])
-                    * (1.0 + damage_ratio_boost)
-                    * (1.0 + damage_ratio_boost_from_fury);
+                    * (1.0 + damage_ratio_boost);
                 let base_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + style_eva[i]);
                 cd.evasion_rating[i] = base_evasion;
                 for (r, f) in &evasion_boosts {
@@ -572,8 +569,7 @@ impl Unit {
 
             cd.defensive_max_damage = (10.0 + cd.levels[DEFENSE])
                 * (1.0 + cd.cs.defensive_damage)
-                * (1.0 + damage_ratio_boost)
-                * (1.0 + damage_ratio_boost_from_fury);
+                * (1.0 + damage_ratio_boost);
         }
 
         let bulwark = self
@@ -588,12 +584,10 @@ impl Unit {
 
         cd.accuracy_rating[RANGED_STYLE] = (10.0 + cd.levels[ATTACK])
             * (1.0 + cd.cs.ranged_accuracy)
-            * (1.0 + accuracy_ratio_boost)
-            * (1.0 + accuracy_ratio_boost_from_fury);
+            * (1.0 + accuracy_ratio_boost);
         cd.max_damage[RANGED_STYLE] = (10.0 + cd.levels[RANGED])
             * (1.0 + cd.cs.ranged_damage)
-            * (1.0 + damage_ratio_boost)
-            * (1.0 + damage_ratio_boost_from_fury);
+            * (1.0 + damage_ratio_boost);
 
         let base_ranged_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.ranged_evasion);
         cd.evasion_rating[RANGED_STYLE] = base_ranged_evasion;
@@ -608,12 +602,10 @@ impl Unit {
 
         cd.accuracy_rating[MAGIC_STYLE] = (10.0 + cd.levels[ATTACK])
             * (1.0 + cd.cs.magic_accuracy)
-            * (1.0 + accuracy_ratio_boost)
-            * (1.0 + accuracy_ratio_boost_from_fury);
+            * (1.0 + accuracy_ratio_boost);
         cd.max_damage[MAGIC_STYLE] = (10.0 + cd.levels[MAGIC])
             * (1.0 + cd.cs.magic_damage)
-            * (1.0 + damage_ratio_boost)
-            * (1.0 + damage_ratio_boost_from_fury);
+            * (1.0 + damage_ratio_boost);
 
         let base_magic_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.magic_evasion);
         cd.evasion_rating[MAGIC_STYLE] = base_magic_evasion;
