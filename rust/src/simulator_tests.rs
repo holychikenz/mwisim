@@ -1089,3 +1089,19 @@ fn curse_from_a_weaker_source_never_lowers_the_stack() {
     sim.apply_curse(1, 0);
     assert!((taken(&sim) - 0.09).abs() < 1e-12, "0.06 + 0.03: {}", taken(&sim));
 }
+
+// Item 20: Revive heals its maximum, with no roll.
+#[test]
+fn revive_heals_the_maximum() {
+    let mut sim = new_sim(vec![player("magic", 100.0, 1, vec![]), player("magic", 100.0, 2, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0)]);
+    let revive = Ability::new(sim.data, "/abilities/revive", 1.0, None).unwrap();
+    let e = &revive.effects[0];
+    sim.units[1].cd.current_hitpoints = 0.0;
+    let max = utilities::heal_bounds(&sim.units[0], e).unwrap().1;
+    let a = sim.rng.a;
+    sim.ability_revive(0, &revive.hrid, e).unwrap();
+    assert_eq!(sim.units[1].cd.current_hitpoints, js::min(max, sim.units[1].cd.max_hitpoints));
+    assert_eq!(sim.rng.a, a, "no draw");
+}

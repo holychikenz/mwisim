@@ -1932,7 +1932,8 @@ impl<'a> Sim<'a> {
         self.remove_collected(ids);
         self.counted_dead_players.retain(|h| *h != th);
         self.units[t].remove_expired_buffs(now);
-        let heal = heal_roll(&mut self.rng, &self.units[si], e)?;
+        // Revive heals its maximum, no roll (dev, 2026-12-12).
+        let heal = utilities::heal_bounds(&self.units[si], e)?.1;
         let healed = {
             let u = &mut self.units[t];
             let h = u.add_hitpoints(heal);
