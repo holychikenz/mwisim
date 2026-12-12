@@ -1053,3 +1053,28 @@ fn zero_cooldown_player_abilities_cast_last() {
     let slots: Vec<usize> = sim.heap.arr.iter().filter_map(|e| match e.kind { Kind::AbilityCastEnd { slot, .. } => Some(slot), _ => None }).collect();
     assert_eq!(slots, vec![0], "Fireball when nothing else is ready");
 }
+
+// Item 18: curse stacks by value, min(existing + perHit, 5 x perHit), never below the existing value.
+#[test]
+fn curse_from_a_weaker_source_never_lowers_the_stack() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0), ("/monsters/fly", 0.0)]);
+    sim.units[1].cd.cs.curse = 0.03; // refined
+    sim.units[2].cd.cs.curse = 0.02; // normal
+    let taken = |sim: &Sim| sim.units[0].cd.cs.damage_taken;
+    for _ in 0..5 {
+        sim.apply_curse(1, 0);
+    }
+    assert!((taken(&sim) - 0.15).abs() < 1e-12, "{}", taken(&sim));
+    sim.apply_curse(2, 0);
+    assert!((taken(&sim) - 0.15).abs() < 1e-12, "a normal Cursed Bow does not pull a refined stack down: {}", taken(&sim));
+
+    sim.clear_queue();
+    sim.units[0].clear_buffs();
+    for _ in 0..3 {
+        sim.apply_curse(2, 0);
+    }
+    sim.apply_curse(1, 0);
+    assert!((taken(&sim) - 0.09).abs() < 1e-12, "0.06 + 0.03: {}", taken(&sim));
+}
