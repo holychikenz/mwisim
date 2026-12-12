@@ -1165,12 +1165,13 @@ fn fury_adds_to_other_accuracy_and_damage_buffs() {
 fn blaze_has_no_ability_damage_bonus_and_no_parry() {
     let mut sim = new_sim(vec![player("magic", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
-    let m = dragon(&mut sim, "/monsters/fly", 0.0);
+    put_enemies(&mut sim, &[("/monsters/fly", 0.0)]);
+    let m = 1;
     let blaze = Ability::new(sim.data, "blaze", 1.0, None).unwrap();
     let e = &blaze.effects[0];
     assert!(e.is_proc);
     let roll = |sim: &mut Sim, bonus: f64| {
-        let (a, b) = pm(sim, m);
+        let (a, b) = sim.pair(0, m);
         a.cd.cs.ability_damage = bonus;
         b.cd.current_hitpoints = 1e9;
         b.cd.evasion_rating = [0.0; 5];
