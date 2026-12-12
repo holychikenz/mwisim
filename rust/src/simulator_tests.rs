@@ -938,3 +938,26 @@ fn a_caster_killed_by_a_parry_dies_once() {
     assert_eq!(sim.units[1].cd.current_hitpoints, 0.0, "the parry killed the caster");
     assert_eq!(death_count(&sim, "/monsters/alligator"), Some(1.0));
 }
+
+// ---- The dev's list of sim-vs-server differences (2026-12-12; TEST-BRANCH.md) ----------------------
+
+// Item 7: threat = (100 + gear) x (1 + ratio) + flat; the base 100 is kept under Taunt/Provoke.
+#[test]
+fn threat_ratio_keeps_the_base_100() {
+    let mut p = player("melee", 100.0, 1, vec![]);
+    p.update_combat_details();
+    let base = p.cd.cs.threat;
+    assert_eq!(base, p.cd.total_threat, "no buff: (100 + gear)");
+    p.add_buff(&Buff::synth("/buff_uniques/taunt", "/buff_types/threat", 5.0, 7.0, 1e12), Some(0.0), None);
+    assert_eq!(p.cd.cs.threat, base * 6.0 + 7.0);
+}
+
+// Item 22: the attack interval never drops below 0.5 s.
+#[test]
+fn attack_interval_floor_is_half_a_second() {
+    let mut p = player("melee", 100.0, 1, vec![]);
+    p.update_combat_details();
+    assert!(p.cd.cs.attack_interval > 0.5e9);
+    p.add_buff(&Buff::synth("/buff_uniques/haste", "/buff_types/attack_speed", 100.0, 0.0, 1e12), Some(0.0), None);
+    assert_eq!(p.cd.cs.attack_interval, 0.5e9);
+}
