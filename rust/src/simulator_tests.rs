@@ -101,6 +101,7 @@ fn promote_replaces_the_pawn_with_a_reset_tracked_monster() {
     let (other_uid, pawn_uid) = (sim.units[1].uid, sim.units[2].uid);
     sim.simulation_time = 10e9;
     let i = sim.ability_promote(2).expect("promote");
+    assert_eq!(sim.units[2].cd.current_hitpoints, sim.units[2].cd.max_hitpoints, "a full-HP pawn gives a full-HP piece");
     assert_eq!(i, 2, "the promoted monster takes the pawn's place");
     let m = &sim.units[2];
     assert_ne!(&*m.hrid, "/monsters/enchanted_pawn");
@@ -114,6 +115,20 @@ fn promote_replaces_the_pawn_with_a_reset_tracked_monster() {
 }
 
 // promote.test.mjs, audit-4: the promoted monster keeps the pawn's room level.
+#[test]
+fn promote_keeps_the_pawn_hp_and_mp_percent() {
+    let mut sim = new_sim(vec![player("melee", 90.0, 1, vec![])], Some(zone("/actions/combat/enchanted_fortress")), None, 1);
+    ready(&mut sim);
+    put_enemies(&mut sim, &[("/monsters/enchanted_pawn", 0.0)]);
+    let pawn = &mut sim.units[1].cd;
+    pawn.current_hitpoints = pawn.max_hitpoints / 4.0;
+    pawn.current_manapoints = pawn.max_manapoints / 2.0;
+    let i = sim.ability_promote(1).expect("promote");
+    let cd = &sim.units[i].cd;
+    assert_eq!(cd.current_hitpoints, (cd.max_hitpoints / 4.0).ceil(), "25% HP");
+    assert_eq!(cd.current_manapoints, (cd.max_manapoints / 2.0).ceil(), "50% MP");
+}
+
 #[test]
 fn promote_keeps_the_pawn_room_level() {
     let mut sim = new_sim(vec![player("melee", 90.0, 1, vec![])], Some(zone("/actions/combat/enchanted_fortress")), None, 1);

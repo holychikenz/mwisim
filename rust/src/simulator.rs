@@ -1966,6 +1966,11 @@ impl<'a> Sim<'a> {
         if !(self.enemies_on && si >= self.n) {
             return Err("twin: promote of a unit outside this.enemies is not modelled".into());
         }
+        // The promoted monster keeps the pawn's HP% and MP% (dev, 2026-12-12); rounding up keeps it alive [U].
+        let old = &self.units[si].cd;
+        let (hp, mp) = (old.current_hitpoints / old.max_hitpoints, old.current_manapoints / old.max_manapoints);
+        promoted.cd.current_hitpoints = (promoted.cd.max_hitpoints * hp).ceil();
+        promoted.cd.current_manapoints = (promoted.cd.max_manapoints * mp).ceil();
         let h = promoted.hrid.clone();
         self.units[si] = promoted;
         self.sim_result.update_time_spent_alive(&h, true, now);
