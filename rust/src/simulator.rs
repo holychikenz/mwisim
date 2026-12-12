@@ -1286,8 +1286,10 @@ impl<'a> Sim<'a> {
             let should = {
                 let u = &self.units[i];
                 let a = u.abilities[slot].as_ref().expect("slot");
-                a.ready(now, u)
-                    && all_active(&a.triggers, u, target.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now)?
+                a.ready(now, u) && {
+                    let gives = if a.triggers.iter().any(|t| t.is_exact_buff()) { self.cast_buffs(i, a) } else { Vec::new() };
+                    all_active(&a.triggers, u, target.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now, &gives)?
+                }
             };
             if should {
                 if !self.can_use_ability(i, slot, true) {
@@ -1483,7 +1485,7 @@ impl<'a> Sim<'a> {
                         None => false,
                         Some(c) => {
                             c.ready(now, u)
-                                && all_active(&c.triggers, u, target.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now)?
+                                && all_active(&c.triggers, u, target.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now, &[])?
                         }
                     }
                 };
@@ -1658,6 +1660,32 @@ impl<'a> Sim<'a> {
         self.list(side).map(|r| r.filter(|&i| self.units[i].alive()).collect()).unwrap_or_default()
     }
 
+    /// A special ability's allAllies buff scaled by the caster's skill level (the auras), or None.
+    fn skill_multiplier(&self, si: usize, is_special: bool, b: &Buff) -> Option<f64> {
+        if !(is_special && !b.multiplier_for_skill_hrid.is_empty() && b.multiplier_per_skill_level > 0.0) {
+            return None;
+        }
+        let skill = b.multiplier_for_skill_hrid.split('/').nth(2).unwrap_or("");
+        let level = match LEVEL_NAMES.iter().position(|n| *n == skill) {
+            Some(k) => self.units[si].cd.levels[k],
+            None => f64::NAN,
+        };
+        Some(1.0 + level * b.multiplier_per_skill_level)
+    }
+
+    /// (uniqueHrid, ratio, flat) of each buff a cast of `a` by unit `si` would give, as ability_buff
+    /// applies them; per-damage buffs (Shield Bash) are left out, their value is not known before the cast.
+    fn cast_buffs(&self, si: usize, a: &Ability) -> Vec<(S, f64, f64)> {
+        let mut out = Vec::new();
+        for e in a.effects.iter().filter(|e| &*e.effect_type == "/ability_effect_types/buff") {
+            for b in e.buffs.iter().flatten().filter(|b| !b.is_per_damage_dealt) {
+                let m = if &*e.target_type == "allAllies" { self.skill_multiplier(si, a.is_special_ability, b).unwrap_or(1.0) } else { 1.0 };
+                out.push((b.unique_hrid.clone(), b.ratio_boost * m, b.flat_boost * m));
+            }
+        }
+        out
+    }
+
     fn ability_buff(&mut self, si: usize, is_special: bool, e: &AbilityEffect) -> R {
         let now = self.simulation_time;
         let buffs = e.buffs.as_ref().ok_or("TypeError: abilityEffect.buffs is not iterable")?;
@@ -1666,13 +1694,7 @@ impl<'a> Sim<'a> {
             let src_uid = self.units[si].uid;
             for t in self.alive_of(own) {
                 for b in buffs {
-                    if is_special && !b.multiplier_for_skill_hrid.is_empty() && b.multiplier_per_skill_level > 0.0 {
-                        let skill = b.multiplier_for_skill_hrid.split('/').nth(2).unwrap_or("");
-                        let level = match LEVEL_NAMES.iter().position(|n| *n == skill) {
-                            Some(k) => self.units[si].cd.levels[k],
-                            None => f64::NAN,
-                        };
-                        let multiplier = 1.0 + level * b.multiplier_per_skill_level;
+                    if let Some(multiplier) = self.skill_multiplier(si, is_special, b) {
                         let mut cur = b.clone();
                         cur.flat_boost *= multiplier;
                         cur.ratio_boost *= multiplier;

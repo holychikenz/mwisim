@@ -114,15 +114,35 @@ impl Trigger {
         enemies: Option<&[Unit]>,
         now: f64,
     ) -> Result<bool, String> {
+        self.is_active_for(source, target, friendlies, enemies, now, &[])
+    }
+
+    /// Whether this is a buff condition on one exact buff (the only kind `own` affects).
+    pub fn is_exact_buff(&self) -> bool {
+        self.kind == CondKind::ExactBuff
+    }
+
+    /// `own`: (uniqueHrid, ratio, flat) of the buffs the ability being checked would give. A buff on a
+    /// unit that is weaker than that counts as absent, so "is inactive" holds and the stronger caster
+    /// recasts (dev, 2026-12-12).
+    pub fn is_active_for(
+        &self,
+        source: &Unit,
+        target: Option<&Unit>,
+        friendlies: Option<&[Unit]>,
+        enemies: Option<&[Unit]>,
+        now: f64,
+        own: &[(S, f64, f64)],
+    ) -> Result<bool, String> {
         let single = self
             .is_single
             .ok_or_else(|| format!("TypeError: Cannot read properties of undefined (reading 'isSingleTarget') for {}", self.dependency_hrid))?;
         if single {
             let v = match self.dep {
-                Dep::Own => self.dependency_value(source, now)?,
+                Dep::Own => self.dependency_value(source, now, own)?,
                 Dep::TargetedEnemy => match target {
                     None => return Ok(false),
-                    Some(t) => self.dependency_value(t, now)?,
+                    Some(t) => self.dependency_value(t, now, own)?,
                 },
                 _ => return Err(format!("Unknown dependencyHrid in trigger: {}", self.dependency_hrid)),
             };
@@ -153,7 +173,7 @@ impl Trigger {
                     let mut buff_seen = false;
                     let mut any_buff_present = false;
                     for u in dep.iter().filter(|u| u.alive()) {
-                        match self.dependency_value(u, now)? {
+                        match self.dependency_value(u, now, own)? {
                             TrigVal::Num(x) => num += x,
                             TrigVal::Bool(b) => num += if b { 1.0 } else { 0.0 },
                             TrigVal::Buff(p) => {
@@ -175,9 +195,15 @@ impl Trigger {
         }
     }
 
-    fn dependency_value(&self, u: &Unit, now: f64) -> Result<TrigVal, String> {
+    fn dependency_value(&self, u: &Unit, now: f64, own: &[(S, f64, f64)]) -> Result<TrigVal, String> {
         Ok(match self.kind {
-            CondKind::ExactBuff => TrigVal::Buff(u.combat_buffs.iter().any(|(k, _)| *k == self.buff_unique)),
+            CondKind::ExactBuff => TrigVal::Buff(u.combat_buffs.iter().any(|(k, b)| {
+                *k == self.buff_unique
+                    && !own.iter().any(|(h, r, f)| {
+                        // weaker: the effective-buff order of Unit::stronger (|ratio|, then |flat|)
+                        h == k && (b.ratio_boost.abs() < r.abs() || (b.ratio_boost.abs() == r.abs() && b.flat_boost.abs() < f.abs()))
+                    })
+            })),
             CondKind::PrefixBuff => TrigVal::Buff(u.combat_buffs.iter().any(|(k, _)| k.starts_with(&*self.buff_unique))),
             CondKind::CurrentHp => TrigVal::Num(u.cd.current_hitpoints),
             CondKind::CurrentMp => TrigVal::Num(u.cd.current_manapoints),
@@ -226,13 +252,14 @@ pub fn all_active(
     friendlies: Option<&[Unit]>,
     enemies: Option<&[Unit]>,
     now: f64,
+    own: &[(S, f64, f64)],
 ) -> Result<bool, String> {
     if triggers.is_empty() {
         return Ok(true);
     }
     let mut ok = true;
     for t in triggers {
-        if !t.is_active(source, target, friendlies, enemies, now)? {
+        if !t.is_active_for(source, target, friendlies, enemies, now, own)? {
             ok = false;
         }
     }
@@ -276,7 +303,7 @@ mod tests {
     }
 
     fn present(t: &Trigger, keys: &[&str]) -> bool {
-        match t.dependency_value(&with_buffs(keys), 0.0).unwrap() {
+        match t.dependency_value(&with_buffs(keys), 0.0, &[]).unwrap() {
             TrigVal::Buff(p) => p,
             v => panic!("{} is not a buff condition: {v:?}", t.condition_hrid),
         }
@@ -401,10 +428,10 @@ mod tests {
         let yes = trig("/combat_trigger_dependencies/self", "/combat_trigger_conditions/current_hp", "/combat_trigger_comparators/greater_than_equal", 1.0);
         let no = trig("/combat_trigger_dependencies/self", "/combat_trigger_conditions/current_hp", "/combat_trigger_comparators/less_than_equal", 0.0);
         let bad = own("/combat_trigger_conditions/not_a_real_condition");
-        assert!(all_active(&[], &u, None, None, None, 0.0).unwrap());
-        assert!(all_active(&[yes.clone(), yes.clone()], &u, None, None, None, 0.0).unwrap());
-        assert!(!all_active(&[yes.clone(), no.clone()], &u, None, None, None, 0.0).unwrap());
-        assert!(!all_active(&[no.clone(), yes], &u, None, None, None, 0.0).unwrap());
-        assert!(all_active(&[no, bad], &u, None, None, None, 0.0).is_err(), "no short-circuit past a false trigger");
+        assert!(all_active(&[], &u, None, None, None, 0.0, &[]).unwrap());
+        assert!(all_active(&[yes.clone(), yes.clone()], &u, None, None, None, 0.0, &[]).unwrap());
+        assert!(!all_active(&[yes.clone(), no.clone()], &u, None, None, None, 0.0, &[]).unwrap());
+        assert!(!all_active(&[no.clone(), yes], &u, None, None, None, 0.0, &[]).unwrap());
+        assert!(all_active(&[no, bad], &u, None, None, None, 0.0, &[]).is_err(), "no short-circuit past a false trigger");
     }
 }
