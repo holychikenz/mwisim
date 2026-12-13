@@ -66,6 +66,41 @@ pub fn achievement_buffs(data: &GameData, achieved: &serde_json::Map<String, Val
     Ok(buffs)
 }
 
+/// Dragon patch: each equipped talisman line adds `gradeValues[grade-1] x (1 + talismanPower)` to every
+/// stat it keys (12-04 capture). Only the first `slots` talismans count, `slots` coming from the belt.
+fn add_talisman_lines(data: &GameData, talismans: &[crate::request::TalismanDto], slots: f64, power: f64, totals: &mut [f64]) -> Result<(), String> {
+    for (n, t) in talismans.iter().enumerate() {
+        if (n as f64) >= slots {
+            break;
+        }
+        for line in &t.modifiers {
+            let m = data.talisman_modifiers.get(&line.hrid).ok_or_else(|| format!("unknown talisman modifier {}", line.hrid))?;
+            if !m.talisman_type_hrid.ends_with("/combat") {
+                return Err(format!("talisman modifier {} is not a combat line", line.hrid));
+            }
+            let g = line.grade as usize;
+            if line.grade.fract() != 0.0 || g < 1 || g > m.grade_values.len() {
+                return Err(format!("talisman modifier {}: grade {} outside 1..{}", line.hrid, line.grade, m.grade_values.len()));
+            }
+            let v = m.grade_values[g - 1] * (1.0 + power);
+            for key in &m.keys {
+                let stat = format!("{}{}", key[..1].to_lowercase(), &key[1..]);
+                let i = crate::generated::EQUIPMENT_COMBAT_STATS
+                    .iter()
+                    .position(|n| **n == stat)
+                    .ok_or_else(|| format!("talisman stat {stat} ({}) is not an equipment stat", line.hrid))?;
+                totals[i] += v;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub fn add_talisman_lines_for_test(data: &GameData, t: &[crate::request::TalismanDto], slots: f64, power: f64, totals: &mut [f64]) -> Result<(), String> {
+    add_talisman_lines(data, t, slots, power, totals)
+}
+
 pub fn create_player(data: &GameData, dto: &PlayerDto, uid: u32, zone_buffs: Vec<Buff>, extra_buffs: Vec<Buff>) -> Result<Unit, String> {
     let mut equipment: Vec<(S, Option<Equipment>)> = DEFAULT_SLOTS.iter().map(|k| (s(k), None)).collect();
     for (k, v) in dto.equipment.iter() {
@@ -80,7 +115,7 @@ pub fn create_player(data: &GameData, dto: &PlayerDto, uid: u32, zone_buffs: Vec
     }
     let totals = {
         let worn: Vec<&Equipment> = equipment.iter().filter_map(|(_, e)| e.as_ref()).collect();
-        crate::generated::EQUIPMENT_COMBAT_STATS
+        let mut totals: Vec<f64> = crate::generated::EQUIPMENT_COMBAT_STATS
             .iter()
             .map(|stat| {
                 let mut sum = 0.0;
@@ -89,7 +124,11 @@ pub fn create_player(data: &GameData, dto: &PlayerDto, uid: u32, zone_buffs: Vec
                 }
                 sum
             })
-            .collect()
+            .collect();
+        let power: f64 = worn.iter().map(|w| w.get_combat_stat("talismanPower")).sum();
+        let slots: f64 = worn.iter().map(|w| w.get_combat_stat("talismanSlots")).sum();
+        add_talisman_lines(data, dto.talismans.as_deref().unwrap_or(&[]), slots, power, &mut totals)?;
+        totals
     };
     let part = PlayerPart { equipment, totals };
 

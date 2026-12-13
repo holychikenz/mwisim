@@ -9,8 +9,6 @@ This branch is csim running on the **test server's** game data. It is `main` plu
   - the two Rust `item_values` market goldens (`#[ignore]`). They are frozen live-data responses of the retired Flask app,
     so they cannot be re-recorded.
   - `lab:check` in CI, on pushes to `test` and PRs into it (`github.ref`/`github.base_ref`). It compares against live game captures.
-  - The talisman stat check in `api/tests/statSchema.test.mjs`. Its talisman part is a node:test `todo`, so it is
-    reported but does not fail `npm test`. Any other unmodelled stat still fails.
 
 ## Rules
 
@@ -49,28 +47,37 @@ A merge commit that resolves conflicts carries data and generated changes togeth
 other commit to a single kind.
 Keep three kinds of commit apart: data, generated code, and tests/fixtures.
 
-## Talisman combat rules (for when they are modelled)
+## Talismans (modelled 2026-12-13)
 
-The dump has no descriptions for the special modifiers (`groupHrid` `/talisman_modifier_groups/special`, weight 0.1).
-Source: the game dev's list of sim-vs-server differences, **2026-12-12** (it supersedes the 2026-11-18 Discord answers,
-including the "×1.5 multiplier" reading of Echo):
-
-- **Echo**: a second hit at 50%, with its own hit and crit roll. It carries no DoT, no stun/blind/silence, no buffs and
-  no pierce, and the armor / Overall Resistance damage part is halved too. A heal gets a second heal at 50%.
-- **Overkill**: damage beyond a kill is stored. On an ability, only the cast's first target can spend it; on auto
-  attacks every hit can. The stored damage is added to that hit, so it counts for life steal and DoT.
-- **Smite**: also applies to thorns and retaliation damage, based on the attacker's max HP.
-- **Consistency**: auto attacks only: min = max(normal min, consistency × max). Abilities are not affected.
-- **Fortify**: stacks on every enemy attack against the unit, hit or miss.
-- **Shatter**: no answer yet.
+- **Input**: `PlayerDto.talismans`, `[{modifiers: [{hrid, grade}]}]` in belt-slot order. The UI importer fills it from a
+  combat loadout's `talismanIdMap` (slot → `characterTalismans` id, 0 = empty); combat talismans only.
+- **Lines** (`player.rs` `add_talisman_lines`): each line adds `gradeValues[grade-1] × (1 + talismanPower)` to every stat in
+  its `keys` (12-04 capture). `talismanPower` and `talismanSlots` come from the worn belt, enhancement included; talismans
+  past the slot count are ignored. Every key is an equipment stat (`damageTaken` and the six specials were added).
+- **Specials**. Game tooltip text is from the test client bundle, and the rules are from the dev's list of
+  sim-vs-server differences, **2026-12-12** (it supersedes the 2026-11-18 Discord answers, including the "×1.5" reading
+  of Echo):
+  - **Smite** (`utilities.rs`): damage × `1 + smite × min(1, target maxHP / 10 000)`. It also applies to thorns and
+    retaliation, based on the attacker's max HP.
+  - **Shatter**: a crit adds `shatter` to armor and resistance penetration for that hit.
+  - **Consistency**: auto attacks only: min = max(normal min, consistency × max).
+  - **Overkill**: on a kill, `floor(overkill × excess)` is stored `[U: whole points]`, then added after mitigation (true
+    damage) to the next successful hit. On an ability only the cast's first target can spend it; on auto attacks every
+    hit can. A new kill overwrites the store `[U]`.
+  - **Echo** (`simulator.rs`): one roll per cast. On success, each damage hit is repeated at half damage, with its own
+    hit and crit rolls; the armor/OR damage part is halved too. The repeat carries no DoT, no stun/blind/silence, no
+    buffs and no pierce, spends no Overkill, and does not feed `isPerDamageDealt` buffs. Each heal is repeated at half
+    strength `[U: floor of half a fresh roll]`.
+  - **Fortify**: every enemy attack on the unit, hit or miss, adds a stack of `fortify` × armor and each resistance for
+    5 s. There are at most 3 stacks, and a fourth refreshes the oldest `[U]`; it is a ratio of the base value, like
+    other ratio buffs `[U]`.
+- A talisman-free run is bit-identical to before: no new RNG draws, and every multiplier is exactly 1. Only labyrinth
+  results changed hash, because they serialise every stat by name.
 - Unequipped talismans in the inventory cannot be changed during combat. This does not matter to the sim.
 
 ## Known open items (v1.20260927.0 test dump, 2026-11-12)
 
-- Talismans are not modelled. The talisman belts
-  (`talisman_belt`, `dragon_belt`, `orions_belt`; `small/medium/large_talisman_belt` before the 2026-12-13 dump) grant `talismanPower` and `talismanSlots`, and the engine does not model
-  talismans (the cores and orbs build and reroll talisman modifiers). It is tracked as a `todo` test, and a guard test
-  fails once they are modelled, so `UNMODELLED_ON_TEST` gets deleted then.
+- The "talisman Attack Speed fix" in the patch notes is unidentified: no data change explains it.
 - The dump cross-checks in `dropCredit.test.mjs` and `guildBuffs.test.mjs` still read the **live**
   `milkyway_client_info.json`, not the test dump.
 - The live and test dumps both report `gameVersion` `v1.20260927.0`, so the version string alone does not tell them apart.
@@ -104,9 +111,9 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 - Any enemy that attacks the caster loses `min(0.5, expose × caster OR / 100)` of its armor and of each resistance for **6 s**, re-applied by every further attack (**confirmed by Morgan, 2026-12-07**: the caster holds Expose for the data's 65 s; the attacker's debuff is 6 s, not in the data). Applied on a hit or a miss, by auto-attacks and abilities alike (**confirmed by the dev, 2026-12-12**, as is the `/ 100`). `[U]` A ratio cut of the base value like every ratio buff; a re-application refreshes rather than stacks; several provoking tanks follow the usual same-`uniqueHrid` rule.
 - The cap is hard-coded (`EXPOSE_CAP`, the data's 0.5).
 
-**Shield Bash**: bonus damage `overallResistanceDamageRatio` (1, +0.01/level) × caster OR, in place of 0.7 × armor (data). The self buffs flagged `isPerDamageDealt` give `0.2 × damage of the main hit` flat armor and each resistance for 10 s; a hit that dealt 0 gives no buff and refreshes nothing (**dev, 2026-12-12**; the echo hit, when talismans are modelled, does not count).
+**Shield Bash**: bonus damage `overallResistanceDamageRatio` (1, +0.01/level) × caster OR, in place of 0.7 × armor (data). The self buffs flagged `isPerDamageDealt` give `0.2 × damage of the main hit` flat armor and each resistance for 10 s; a hit that dealt 0 gives no buff and refreshes nothing (**dev, 2026-12-12**; the Echo hit does not count).
 
-**Thorns and retaliation**: take the owner's amplify (thorns: of the reflected damage type; retaliation: physical) and can crit on the owner's flat crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. **Shatter is not modelled**: it exists only on talismans, which are not modelled. Smite and the talisman Attack Speed fix likewise wait for talismans.
+**Thorns and retaliation**: take the owner's amplify (thorns: of the reflected damage type; retaliation: physical) and can crit on the owner's flat crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. Talisman Smite multiplies them; see Talismans.
 
 **Data vs notes discrepancies**
 - Provoke expose `duration` 65 s in the data vs "6 seconds" in the notes: not a conflict. 65 s is the caster's Expose; 6 s is the attacker's debuff, re-applied on each attack (confirmed 2026-12-07).
@@ -134,8 +141,8 @@ branch did. **main** marks a generic engine bug: the `fix(engine)` commit should
 2. Specials' opening cooldown: 10–40% of the cooldown left before the first cast; the 30–70% rule is right. Already so. Monsters only; players start ready.
 3. Provoke expose: `min(0.5, ratio × OR / 100)`, on every attack against the provoked unit, hit or miss. Already so.
 4. Shield Bash: buff = 20% of the main hit's damage; none at 0 damage. Done (test only).
-5. Consistency: auto attacks only. Talismans are not modelled; recorded above.
-6. Fortify: stacks on every enemy attack, hit or miss. Not modelled; recorded above.
+5. Consistency: auto attacks only. Done (test only; see Talismans).
+6. Fortify: stacks on every enemy attack, hit or miss. Done (test only; see Talismans).
 7. Threat = `(100 + gear) × (1 + ratio) + flat`; the base 100 was lost under Taunt/Provoke. Done (main).
 8. Drop tier factor `1 + 0.2T`. Already so (`shared/drops.js`).
 9. Promote: the new piece replaces the pawn with the same HP% and MP% and fresh cooldowns. The replacement and reset

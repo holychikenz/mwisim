@@ -132,6 +132,12 @@ combat_stats! {
     magic_experience = "magicExperience" = 0.0;
     retaliation = "retaliation" = 0.0;
     finisher = "finisher" = 0.0;
+    smite = "smite" = 0.0;
+    shatter = "shatter" = 0.0;
+    overkill = "overkill" = 0.0;
+    echo = "echo" = 0.0;
+    fortify = "fortify" = 0.0;
+    consistency = "consistency" = 0.0;
     max_hitpoints_ratio = "maxHitpointsRatio" = 0.0;
     max_manapoints_ratio = "maxManapointsRatio" = 0.0;
     ability_haste = "abilityHaste" = 0.0;
@@ -284,6 +290,12 @@ pub struct Unit {
     pub silence_expire_time: Option<f64>,
     /// Dragon patch: end time of a charged cast (Dragonbreath) in progress; the Charging Status trigger.
     pub charge_end: Option<f64>,
+    /// Talisman Overkill: stored true damage for the next successful direct hit.
+    pub overkill_bank: f64,
+    /// Whether this unit's next process_attack may spend the Overkill bank (an ability's first target only).
+    pub overkill_spend_ok: bool,
+    /// Talisman Fortify: expiry time of each of the three stacks.
+    pub fortify_expire: [f64; 3],
     pub is_out_of_mana: bool,
     pub pending_action_count: u32,
     /// Unboosted base levels (staminaLevel .. magicLevel on the unit).
@@ -326,6 +338,9 @@ impl Unit {
             is_silenced: false,
             silence_expire_time: None,
             charge_end: None,
+            overkill_bank: 0.0,
+            overkill_spend_ok: true,
+            fortify_expire: [0.0; 3],
             is_out_of_mana: false,
             pending_action_count: 0,
             base: [1.0; 7],
@@ -599,7 +614,8 @@ impl Unit {
 
         let damage_taken = bst(bt!("/buff_types/damage_taken")).1;
         let cd = &mut self.cd;
-        cd.cs.damage_taken = damage_taken;
+        // Equipment (talisman Damage Taken lines) plus the buff; monsters reset it to 0 each update.
+        cd.cs.damage_taken += damage_taken;
 
         cd.accuracy_rating[MAGIC_STYLE] = (10.0 + cd.levels[ATTACK])
             * (1.0 + cd.cs.magic_accuracy)
@@ -1259,8 +1275,8 @@ mod tests {
     #[test]
     fn equipment_stat_lists_are_complete() {
         let eq = generated::EQUIPMENT_COMBAT_STATS;
-        assert_eq!(eq.len(), 71, "the list lost or gained a stat");
-        assert_eq!(eq.iter().collect::<std::collections::BTreeSet<_>>().len(), 71, "duplicate stat name");
+        assert_eq!(eq.len(), 78, "the list lost or gained a stat");
+        assert_eq!(eq.iter().collect::<std::collections::BTreeSet<_>>().len(), 78, "duplicate stat name");
         for stat in ["hpRegenPer10", "mpRegenPer10"] {
             assert!(eq.contains(&stat) && generated::MONSTER_ZEROED_COMBAT_STATS.contains(&stat), "{stat}");
         }
@@ -1268,7 +1284,7 @@ mod tests {
         assert!(stray.is_empty(), "monster zero-fill names outside EQUIPMENT_COMBAT_STATS: {stray:?}");
 
         // Every numeric stat any item grants is summed, or excluded for a stated reason.
-        // weapon / pouch sourced; then the talisman belts' stats, unmodelled on `test` until talismans are (TEST-BRANCH.md).
+        // weapon / pouch sourced; then the talisman belts' stats, read directly by player.rs add_talisman_lines.
         const UNSUMMED: [&str; 5] = ["attackInterval", "foodSlots", "drinkSlots", "talismanPower", "talismanSlots"];
         let items: serde_json::Value = serde_json::from_str(&crate::test_support::read("src/combatsimulator/data/itemDetailMap.json")).unwrap();
         let mut missing = std::collections::BTreeSet::new();

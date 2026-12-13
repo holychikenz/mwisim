@@ -71,7 +71,14 @@
     "rangedExperience",
     "magicExperience",
     "retaliation",
-    "finisher"
+    "finisher",
+    "damageTaken",
+    "smite",
+    "shatter",
+    "overkill",
+    "echo",
+    "fortify",
+    "consistency"
   ],
   "MONSTER_ZEROED_COMBAT_STATS": [
     "stabAccuracy",
@@ -136,7 +143,8 @@
     "drinkConcentration",
     "autoAttackDamage",
     "abilityDamage",
-    "retaliation"
+    "retaliation",
+    "damageTaken"
   ],
   "EXACT_BUFF_CONDITIONS": [
     "/combat_trigger_conditions/berserk",

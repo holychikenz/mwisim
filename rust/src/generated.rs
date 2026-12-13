@@ -75,6 +75,13 @@ pub const EQUIPMENT_COMBAT_STATS: &[&str] = &[
     "magicExperience",
     "retaliation",
     "finisher",
+    "damageTaken",
+    "smite",
+    "shatter",
+    "overkill",
+    "echo",
+    "fortify",
+    "consistency",
 ];
 
 pub const MONSTER_ZEROED_COMBAT_STATS: &[&str] = &[
@@ -141,6 +148,7 @@ pub const MONSTER_ZEROED_COMBAT_STATS: &[&str] = &[
     "autoAttackDamage",
     "abilityDamage",
     "retaliation",
+    "damageTaken",
 ];
 
 pub const MONSTER_RESIDUAL_STATS: &[&str] = &[
@@ -299,4 +307,5 @@ pub const TWIN_DATA_NAMES: &[&str] = &[
     "houseRoomDetailMap",
     "itemDetailMap",
     "labyrinthCrateDetailMap",
+    "talismanModifierDetailMap",
 ];

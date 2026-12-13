@@ -372,6 +372,128 @@ fn finisher_boosts_damage_below_half_hp() {
     assert_eq!(low, (full * 1.3).ceil(), "below half: x1.3 ({full} -> {low})");
 }
 
+// ---- talisman specials (Constellation patch; game tooltip text + dev notes 2026-12-12) ----
+
+fn duel_hit(a: &mut Unit, t: &mut Unit, seed: u32) -> crate::utilities::AttackResult {
+    process_attack(&mut Mulberry32::new(seed), a, t, None).unwrap()
+}
+
+#[test]
+fn smite_scales_with_target_max_hp_up_to_10k() {
+    let dmg = |smite: f64, hp: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.smite = smite;
+        let mut t = duel_unit(2, hp, 0.0, 0.0, 1.0);
+        duel_hit(&mut a, &mut t, 3).damage_done
+    };
+    let base = dmg(0.0, 1e6);
+    assert_eq!(dmg(0.2, 1e6), (base * 1.2).ceil(), "capped at 10k max HP");
+    assert_eq!(dmg(0.2, 1e4), (base * 1.2).ceil());
+    assert_eq!(dmg(0.2, 5e3), (base * 1.1).ceil(), "half of it at 5k max HP");
+}
+
+#[test]
+fn smite_applies_to_thorns_against_the_attacker() {
+    let thorns = |smite: f64| {
+        let mut a = duel_unit(1, 1e6, 0.0, 0.0, 100.0);
+        let mut t = duel_unit(2, 1e9, 0.5, 0.0, 1.0);
+        t.cd.cs.smite = smite;
+        duel_hit(&mut a, &mut t, 3).thorn_damage_done
+    };
+    let base = thorns(0.0);
+    assert!(base > 0.0);
+    assert_eq!(thorns(0.3), (base * 1.3).ceil());
+}
+
+#[test]
+fn consistency_raises_the_auto_attack_floor_only() {
+    let mut lows = (f64::MAX, f64::MAX);
+    for seed in 0..400 {
+        for (c, slot) in [(0.0, &mut lows.0), (0.8, &mut lows.1)] {
+            let mut a = duel_unit(1, 1e9, 0.0, 0.0, 1000.0);
+            a.cd.cs.consistency = c;
+            let mut t = duel_unit(2, 1e9, 0.0, 0.0, 1.0);
+            *slot = slot.min(duel_hit(&mut a, &mut t, seed).damage_done);
+        }
+    }
+    assert!(lows.0 < 100.0, "without it rolls reach the bottom ({})", lows.0);
+    assert!(lows.1 >= 800.0, "with 0.8, no roll under 80% of max ({})", lows.1);
+}
+
+#[test]
+fn shatter_penetrates_only_on_crits() {
+    let dmg = |shatter: f64, crit: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.shatter = shatter;
+        a.cd.cs.critical_rate = crit;
+        let mut t = duel_unit(2, 1e9, 0.0, 0.0, 1.0);
+        t.cd.total_armor = 100.0;
+        duel_hit(&mut a, &mut t, 3).damage_done
+    };
+    assert_eq!(dmg(1.0, 0.0), dmg(0.0, 0.0), "no crit, no change");
+    let (plain, shattered) = (dmg(0.0, 1.0), dmg(1.0, 1.0));
+    // Armor 100 -> 50: taken ratio 1/2 -> 2/3.
+    assert!((shattered / plain - 4.0 / 3.0).abs() < 0.02, "{plain} -> {shattered}");
+}
+
+#[test]
+fn overkill_banks_excess_and_spends_it_on_the_next_hit() {
+    let mut a = duel_unit(1, 1e9, 0.0, 0.0, 1000.0);
+    a.cd.cs.consistency = 1.0; // every roll is the maximum
+    a.cd.cs.overkill = 0.5;
+    let mut t = duel_unit(2, 100.0, 0.0, 0.0, 1.0);
+    let r = duel_hit(&mut a, &mut t, 3);
+    assert_eq!(r.damage_done, 100.0);
+    assert_eq!(a.overkill_bank, ((r.damage_done.max(1000.0) - 100.0) * 0.5).floor());
+    let bank = a.overkill_bank;
+    let mut t2 = duel_unit(3, 1e9, 0.0, 0.0, 1.0);
+    a.overkill_spend_ok = false;
+    let plain = duel_hit(&mut a, &mut t2, 3).damage_done;
+    assert_eq!(a.overkill_bank, bank, "a later ability target does not spend it");
+    a.overkill_spend_ok = true;
+    let boosted = duel_hit(&mut a, &mut t2, 3).damage_done;
+    assert_eq!(boosted, plain + bank, "added as true damage");
+    assert_eq!(a.overkill_bank, 0.0);
+}
+
+#[test]
+fn talisman_lines_add_with_belt_power_and_slots() {
+    use crate::request::{TalismanDto, TalismanLineDto};
+    let line = |hrid: &str, grade: f64| TalismanLineDto { hrid: hrid.into(), grade };
+    let tal = |lines: Vec<TalismanLineDto>| TalismanDto { modifiers: lines };
+    let m = &data().talisman_modifiers;
+    let smite = m.get("/talisman_modifiers/smite").expect("smite line");
+    // talisman_belt: 1 slot, power 0.1 at +0; the second talisman does not fit.
+    let mut totals = vec![0.0; crate::generated::EQUIPMENT_COMBAT_STATS.len()];
+    crate::player::add_talisman_lines_for_test(
+        data(),
+        &[tal(vec![line("/talisman_modifiers/smite", 6.0)]), tal(vec![line("/talisman_modifiers/smite", 6.0)])],
+        1.0,
+        0.1,
+        &mut totals,
+    )
+    .unwrap();
+    let i = crate::generated::EQUIPMENT_COMBAT_STATS.iter().position(|n| *n == "smite").unwrap();
+    assert!((totals[i] - smite.grade_values[5] * 1.1).abs() < 1e-12);
+    assert!(crate::player::add_talisman_lines_for_test(data(), &[tal(vec![line("/talisman_modifiers/smite", 7.0)])], 1.0, 0.0, &mut totals).is_err());
+}
+
+#[test]
+fn fortify_stacks_three_times_on_attacks_against_the_unit() {
+    let mut sim = new_sim(vec![player("tank", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    sim.units[0].cd.cs.fortify = 0.1;
+    let base = sim.units[0].cd.total_armor;
+    for k in 0..4 {
+        sim.simulation_time = k as f64 * 1e9;
+        sim.units[0].cd.cs.fortify = 0.1;
+        sim.apply_fortify(0);
+        sim.units[0].update_combat_details();
+    }
+    let a = sim.units[0].cd.total_armor;
+    assert!((a / base - 1.3).abs() < 1e-9, "three stacks of 10%: {base} -> {a}");
+}
+
 // ---- deadAttacker (audit-5) ----
 
 // deadAttacker.test.mjs, audit-5: no auto-attack or cast comes from a dead unit (seeded dungeon run).

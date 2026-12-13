@@ -34,6 +34,26 @@ pub struct AbilityEffect {
     pub is_proc: bool,
 }
 
+impl AbilityEffect {
+    /// Talisman Echo's repeat: half the damage (the armor / Overall Resistance part too), with no DoT, no
+    /// stun/blind/silence, no buffs and no pierce (dev, 2026-12-12). Hit and crit are rolled anew.
+    pub fn echo_half(&self) -> AbilityEffect {
+        AbilityEffect {
+            damage_flat: self.damage_flat * 0.5,
+            damage_ratio: self.damage_ratio * 0.5,
+            armor_damage_ratio: self.armor_damage_ratio * 0.5,
+            overall_resistance_damage_ratio: self.overall_resistance_damage_ratio * 0.5,
+            damage_over_time_ratio: 0.0,
+            blind_chance: 0.0,
+            silence_chance: 0.0,
+            stun_chance: 0.0,
+            pierce_chance: 0.0,
+            buffs: None,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Ability {
     pub hrid: S,

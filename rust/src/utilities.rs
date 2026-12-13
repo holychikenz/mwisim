@@ -156,10 +156,17 @@ pub fn process_attack(
     let mut source_max_damage =
         source_damage_multiplier * (base_damage_ratio * source_auto_attack_max_damage + base_damage_flat + armor_damage_ratio_flat);
 
-    if rng.next_f64() < crit_chance {
+    let is_crit = rng.next_f64() < crit_chance;
+    if is_crit {
         source_max_damage = source_max_damage * (1.0 + bonus_crit_damage);
         source_min_damage = source_max_damage;
     }
+    // Talisman Consistency: "Auto attacks roll at least {value} of their maximum damage" (game text).
+    if effect.is_none() && s.cs.consistency > 0.0 {
+        source_min_damage = js::max(source_min_damage, s.cs.consistency * source_max_damage);
+    }
+    // Talisman Shatter: "Critical hits gain {value} armor and resistance penetration" (game text).
+    let crit_penetration = if is_crit { s.cs.shatter } else { 0.0 };
 
     let mut damage_roll = random_int(rng, source_min_damage, source_max_damage);
     // TASK_DAMAGE_APPLIES = false: taskDamageMultiplier is 1.
@@ -169,6 +176,8 @@ pub fn process_attack(
     if t.current_hitpoints < 0.5 * t.max_hitpoints {
         damage_roll *= 1.0 + s.cs.finisher;
     }
+    // Talisman Smite: "more damage proportional to enemy max HP, up to {value} against enemies with 10,000 or more max HP".
+    damage_roll *= smite_multiplier(source, target);
     match effect {
         None => damage_roll += damage_roll * s.cs.auto_attack_damage,
         Some(e) if !e.is_proc => damage_roll *= 1.0 + s.cs.ability_damage,
@@ -181,6 +190,7 @@ pub fn process_attack(
     if rng.next_f64() < hit_chance {
         did_hit = true;
         let mut penetrated_target_resistance = target_resistance;
+        let source_penetration = source_penetration + crit_penetration;
         if source_penetration > 0.0 && target_resistance > 0.0 {
             penetrated_target_resistance = target_resistance / (1.0 + source_penetration);
         }
@@ -188,9 +198,20 @@ pub fn process_attack(
         if penetrated_target_resistance < 0.0 {
             target_damage_taken_ratio = (100.0 - penetrated_target_resistance) / 100.0;
         }
-        let mitigated_damage = (target_damage_taken_ratio * damage_roll).ceil();
-        damage_done = js::min(mitigated_damage, target.cd.current_hitpoints);
+        let mut mitigated_damage = (target_damage_taken_ratio * damage_roll).ceil();
+        // Talisman Overkill: the stored excess is added as true damage to this hit, if this unit may spend it
+        // here (every auto attack; an ability's first target only, dev 2026-12-12).
+        if source.overkill_bank > 0.0 && source.overkill_spend_ok {
+            mitigated_damage += source.overkill_bank;
+            source.overkill_bank = 0.0;
+        }
+        let hp_before = target.cd.current_hitpoints;
+        damage_done = js::min(mitigated_damage, hp_before);
         target.cd.current_hitpoints -= damage_done;
+        // "On a killing blow, stores {value} of the excess damage" (game text); whole points [U].
+        if target.cd.current_hitpoints <= 0.0 && source.cd.cs.overkill > 0.0 {
+            source.overkill_bank = (source.cd.cs.overkill * (mitigated_damage - hp_before)).floor();
+        }
     }
 
     let target_alive = target.cd.current_hitpoints > 0.0;
@@ -215,7 +236,8 @@ pub fn process_attack(
             amp,
             amp * target_damage_multiplier * target.cd.defensive_max_damage * (1.0 + target_resistance / 100.0) * target_thorn_power,
         );
-        let thorns_damage_roll = random_int(rng, min, max);
+        // Smite also applies to thorns and retaliation, against the attacker's max HP (dev, 2026-12-12).
+        let thorns_damage_roll = random_int(rng, min, max) * smite_multiplier(target, source);
         let mitigated_thorns_damage = (source_damage_taken_ratio * thorns_damage_roll).ceil();
         thorn_damage_done = js::min(mitigated_thorns_damage, source.cd.current_hitpoints);
         source.cd.current_hitpoints -= thorn_damage_done;
@@ -247,7 +269,7 @@ pub fn process_attack(
             let retaliation_max_damage =
                 amp * retaliation_damage_multiplier * target.cd.cs.retaliation * (target.cd.defensive_max_damage + premitigated_damage);
             let (retaliation_min_damage, retaliation_max_damage) = reflect_crit(rng, target, retaliation_min_damage, retaliation_max_damage);
-            let retaliation_damage_roll = random_int(rng, retaliation_min_damage, retaliation_max_damage);
+            let retaliation_damage_roll = random_int(rng, retaliation_min_damage, retaliation_max_damage) * smite_multiplier(target, source);
             let mitigated = (source_damage_taken_ratio * retaliation_damage_roll).ceil();
             retaliation_damage_done = js::min(mitigated, source.cd.current_hitpoints);
             source.cd.current_hitpoints -= retaliation_damage_done;
@@ -282,6 +304,16 @@ pub fn process_attack(
         hp_drain,
         mana_leech_mana,
     })
+}
+
+/// `1 + smite x min(1, victim max HP / 10 000)`: exactly 1 without Smite, so no other run changes.
+fn smite_multiplier(owner: &Unit, victim: &Unit) -> f64 {
+    let smite = owner.cd.cs.smite;
+    if smite > 0.0 {
+        1.0 + smite * js::min(1.0, victim.cd.max_hitpoints / 10000.0)
+    } else {
+        1.0
+    }
 }
 
 /// The reflector's amplify for the incoming damage type (thorns reflect that type).
