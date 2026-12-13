@@ -165,6 +165,10 @@ pub fn process_attack(
     // TASK_DAMAGE_APPLIES = false: taskDamageMultiplier is 1.
     damage_roll *= 1.0;
     damage_roll *= 1.0 + t.cs.damage_taken;
+    // Constellation patch: Finisher, more damage to a target below 50% HP [U: abilities too, judged before the hit].
+    if t.current_hitpoints < 0.5 * t.max_hitpoints {
+        damage_roll *= 1.0 + s.cs.finisher;
+    }
     match effect {
         None => damage_roll += damage_roll * s.cs.auto_attack_damage,
         Some(e) if !e.is_proc => damage_roll *= 1.0 + s.cs.ability_damage,

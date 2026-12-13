@@ -70,7 +70,8 @@
     "meleeExperience",
     "rangedExperience",
     "magicExperience",
-    "retaliation"
+    "retaliation",
+    "finisher"
   ],
   "MONSTER_ZEROED_COMBAT_STATS": [
     "stabAccuracy",

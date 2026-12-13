@@ -74,6 +74,7 @@ pub const EQUIPMENT_COMBAT_STATS: &[&str] = &[
     "rangedExperience",
     "magicExperience",
     "retaliation",
+    "finisher",
 ];
 
 pub const MONSTER_ZEROED_COMBAT_STATS: &[&str] = &[

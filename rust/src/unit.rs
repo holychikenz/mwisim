@@ -131,6 +131,7 @@ combat_stats! {
     ranged_experience = "rangedExperience" = 0.0;
     magic_experience = "magicExperience" = 0.0;
     retaliation = "retaliation" = 0.0;
+    finisher = "finisher" = 0.0;
     max_hitpoints_ratio = "maxHitpointsRatio" = 0.0;
     max_manapoints_ratio = "maxManapointsRatio" = 0.0;
     ability_haste = "abilityHaste" = 0.0;
@@ -1258,8 +1259,8 @@ mod tests {
     #[test]
     fn equipment_stat_lists_are_complete() {
         let eq = generated::EQUIPMENT_COMBAT_STATS;
-        assert_eq!(eq.len(), 70, "the list lost or gained a stat");
-        assert_eq!(eq.iter().collect::<std::collections::BTreeSet<_>>().len(), 70, "duplicate stat name");
+        assert_eq!(eq.len(), 71, "the list lost or gained a stat");
+        assert_eq!(eq.iter().collect::<std::collections::BTreeSet<_>>().len(), 71, "duplicate stat name");
         for stat in ["hpRegenPer10", "mpRegenPer10"] {
             assert!(eq.contains(&stat) && generated::MONSTER_ZEROED_COMBAT_STATS.contains(&stat), "{stat}");
         }

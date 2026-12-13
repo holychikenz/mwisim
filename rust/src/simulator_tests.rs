@@ -357,6 +357,21 @@ fn surviving_target_still_reflects() {
     assert!(retaliation > 0.0, "retaliation still fires on a surviving target");
 }
 
+// Constellation patch: Finisher adds its ratio to the damage roll against a target below 50% HP.
+#[test]
+fn finisher_boosts_damage_below_half_hp() {
+    let hit = |hp: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.finisher = 0.3;
+        let mut t = duel_unit(2, 1e6, 0.0, 0.0, 1.0);
+        t.cd.current_hitpoints = hp;
+        process_attack(&mut Mulberry32::new(3), &mut a, &mut t, None).unwrap().damage_done
+    };
+    let (full, half, low) = (hit(1e6), hit(5e5), hit(4.99e5));
+    assert_eq!(full, half, "exactly 50% is not below half");
+    assert_eq!(low, (full * 1.3).ceil(), "below half: x1.3 ({full} -> {low})");
+}
+
 // ---- deadAttacker (audit-5) ----
 
 // deadAttacker.test.mjs, audit-5: no auto-attack or cast comes from a dead unit (seeded dungeon run).

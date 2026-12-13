@@ -68,7 +68,7 @@ including the "×1.5 multiplier" reading of Echo):
 ## Known open items (v1.20260927.0 test dump, 2026-11-12)
 
 - Talismans are not modelled. The talisman belts
-  (`small/medium/large_talisman_belt`) grant `talismanPower` and `talismanSlots`, and the engine does not model
+  (`talisman_belt`, `dragon_belt`, `orions_belt`; `small/medium/large_talisman_belt` before the 2026-12-13 dump) grant `talismanPower` and `talismanSlots`, and the engine does not model
   talismans (the cores and orbs build and reroll talisman modifiers). It is tracked as a `todo` test, and a guard test
   fails once they are modelled, so `UNMODELLED_ON_TEST` gets deleted then.
 - The dump cross-checks in `dropCredit.test.mjs` and `guildBuffs.test.mjs` still read the **live**
@@ -113,6 +113,17 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 - "Removed the Defense Experience bonus from bulwarks": the data removes it only from `griffin_bulwark(_refined)` and `spiked_bulwark`; the tiered bulwarks (cheese … holy) still carry `defenseExperience` 0.01–0.06.
 - Combat zones' `baseTimeCost` dropped 15 s → 3 s in the data. **A test-server-only convenience (confirmed by Morgan, 2026-12-07); live stays 15 s.** The one exception to "game data wins"; the sim does not read it.
 - Not in the notes (skilling): Processing Tea 15% → 12%, the processing personal buff 20% → 16%, and changed transmute tables (Ancient Log/Lumber, Eternal Milk/Cheese added).
+
+## Constellation patch (test dump 2026-12-13)
+
+Mostly data: the Constellation Temple dungeon (50 waves, T0–T2, a 5-player party), its six bosses, the new gear, the
+belt renames, bows at 3 s, the dragon and Mimic changes, and the cheese-tier bulwarks losing `defenseExperience`.
+Engine:
+- **Finisher** (`utilities.rs` `process_attack`, Taurus Slasher `finisher` 0.3): the damage roll × `(1 + finisher)`
+  when the target is below 50% HP before the hit. `[U]` It applies to abilities as well as auto attacks, and exactly
+  50% does not count.
+- **Meteor Shower** (Orion): charged like Dragonbreath (`isCharged`), but an ordinary ranged physical hit on all
+  enemies, so it needs no new code.
 
 ## The dev's list of sim-vs-server differences (2026-12-12)
 
