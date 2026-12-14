@@ -18,7 +18,9 @@ import {
   UnstyledButton,
   Burger,
   Loader,
-  Modal
+  Modal,
+  Button,
+  NumberInput
 } from '@mantine/core';
 import { Select } from './components/SearchSelect';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -107,7 +109,9 @@ import {
   loadoutCandidates,
   pickSubjectSlot,
   progressColumns,
-  samePayload
+  samePayload,
+  nextPartyStep,
+  headlineRow
 } from './utils/candidateOptimizer';
 // The ONE atomic repair: party AND roster (AND the trial selection) rewritten
 // together, so neither holder can be mended at the other's expense.
@@ -1756,6 +1760,45 @@ function App() {
     if (player) applyPlayerEdit(subject, applySwapChanges(player, row.changes));
   }, [characters, applyPlayerEdit]);
 
+  // Swaps' party loop: each selected member in turn gets its best single swap (a clear gain only) applied, for
+  // `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview to catch up.
+  const [partyLoop, setPartyLoop] = useState(null); // { passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped }
+  const [partyLoopPasses, setPartyLoopPasses] = useState(5);
+  const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
+  useEffect(() => {
+    if (!partyLoop || partyLoop.phase === 'done') return;
+    const stopLoop = () => setPartyLoop(l => ({ ...l, phase: 'done', stopped: true }));
+    if (simMode !== 'swapOpt') { stopLoop(); return; }
+    const slot = partyLoop.order[partyLoop.i];
+    if (partyLoop.phase === 'pick') {
+      if (!selectedParty.includes(slot)) setPartyLoop(l => nextPartyStep(l, false));
+      else { setSubjectPick(slot); setPartyLoop(l => ({ ...l, phase: 'run' })); }
+      return;
+    }
+    if (partyLoop.phase === 'run') {
+      if (subjectSlot !== slot || !swapReady || swapOpt.previewing) return;
+      if (!swapOpt.preview?.candidates) { setPartyLoop(l => nextPartyStep(l, false)); return; }
+      // One swap at a time whatever the panel's search mode: a turn applies a single change.
+      startSubjectRun(runSwapOptimizer, { ...swapOptPayload, search: 'swaps' });
+      setPartyLoop(l => ({ ...l, phase: 'wait' }));
+      return;
+    }
+    if (swapOpt.loading) return;
+    const r = swapOpt.results;
+    // Cancelled or failed: the results are an earlier run's, or none.
+    if (swapOpt.error || swapOpt.stale || r?.meta?.subject?.slot !== slot) { stopLoop(); return; }
+    const row = headlineRow(r.rows);
+    if (row) applySwapRow(row, r.meta.subject);
+    setPartyLoop(l => nextPartyStep(l, !!row));
+  }, [partyLoop, simMode, selectedParty, subjectSlot, swapReady, swapOpt.previewing, swapOpt.preview, swapOpt.loading,
+    swapOpt.results, swapOpt.error, swapOpt.stale, startSubjectRun, runSwapOptimizer, swapOptPayload, applySwapRow]);
+  const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
+  const { cancel: cancelSwapOpt } = swapOpt;
+  const togglePartyLoop = useCallback(() => {
+    if (partyLoopRunning) { cancelSwapOpt(); setPartyLoop(l => ({ ...l, phase: 'done', stopped: true })); return; }
+    if (selectedParty.length) setPartyLoop({ passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false });
+  }, [partyLoopRunning, cancelSwapOpt, selectedParty, partyLoopPasses]);
+
   const subjectPanelProps = (engine, config, setConfig, costRows) => ({
     preview: engine.preview, previewing: engine.previewing, loading: engine.loading,
     config, onConfigChange: setConfig, subjectOptions, subject: subjectSlot == null ? null : String(subjectSlot),
@@ -1765,7 +1808,6 @@ function App() {
   // Read from a preview of THIS payload; until one arrives, the payload's own list (and Run waits for it).
   const loadoutFresh = useMemo(() => samePayload(loadoutOpt.previewFor, loadoutOptPayload), [loadoutOpt.previewFor, loadoutOptPayload]);
   const loadoutCount = (loadoutFresh ? loadoutOpt.preview?.candidates : loadoutOptPayload?.candidates.length) || 0;
-  const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
   const abilityCount = abilityOpt.preview?.candidates ?? 0;
   const progressCount = progressOpt.preview?.candidates ?? 0;
   const swapCount = swapOpt.preview?.candidates ?? 0;
@@ -1921,6 +1963,19 @@ function App() {
           <SwapOptions preview={swapOpt.preview} config={swapOptConfig} onConfigChange={setSwapOptConfig} loading={swapOpt.loading}
             allowed={swapAllowed} onAllowedChange={(allowed) => setSwapPick({ key: swapKey, allowed })} hasInventory={!!swapInventory}
             ready={swapReady} />
+          <Group gap="xs" align="flex-end">
+            <NumberInput size="xs" w={90} label="Party loops" min={1} max={20} value={partyLoopPasses}
+              onChange={(v) => setPartyLoopPasses(Math.max(1, Math.min(20, Math.floor(Number(v)) || 1)))} disabled={partyLoopRunning} />
+            <Button size="xs" variant={partyLoopRunning ? 'light' : 'filled'} color={partyLoopRunning ? 'red' : undefined}
+              onClick={togglePartyLoop} disabled={!partyLoopRunning && (!selectedParty.length || swapOpt.loading)}>
+              {partyLoopRunning ? 'Stop party loop' : 'Optimise party'}
+            </Button>
+          </Group>
+          <Text size="xs" c="dimmed">{partyLoop
+            ? partyLoop.phase === 'done'
+              ? `${partyLoop.stopped ? 'Stopped' : 'Done'}: ${partyLoop.applied} swap${partyLoop.applied === 1 ? '' : 's'} applied.`
+              : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far.`
+            : 'Each member in turn takes its best clear-gain swap, round the party; stops early when a loop changes nothing.'}</Text>
         </CandidateOptimizerPanel>
       ),
       results: (r, onClear) => (

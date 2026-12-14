@@ -97,3 +97,15 @@ export function applySwapChanges(player, changes) {
   }
   return next;
 }
+
+/**
+ * Swaps' party loop, after one member's turn (`gained`: its clear-gain swap was applied): the next member, the next
+ * pass, or done. A pass with no gain anywhere ends it early: another would measure the same setups.
+ */
+export function nextPartyStep(loop, gained) {
+  const applied = loop.applied + (gained ? 1 : 0);
+  const changed = loop.changed || gained;
+  if (loop.i + 1 < loop.order.length) return { ...loop, i: loop.i + 1, phase: 'pick', applied, changed };
+  if (loop.pass >= loop.passes || !changed) return { ...loop, phase: 'done', applied, changed };
+  return { ...loop, pass: loop.pass + 1, i: 0, phase: 'pick', applied, changed: false };
+}
