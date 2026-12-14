@@ -1764,11 +1764,11 @@ function App() {
   // `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview to catch up.
   const [partyLoop, setPartyLoop] = useState(null); // { passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped }
   const [partyLoopPasses, setPartyLoopPasses] = useState(5);
+  const { fetchPreview: fetchSwapPreview } = swapOpt;
   const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
   useEffect(() => {
     if (!partyLoop || partyLoop.phase === 'done') return;
     const stopLoop = () => setPartyLoop(l => ({ ...l, phase: 'done', stopped: true }));
-    if (simMode !== 'swapOpt') { stopLoop(); return; }
     const slot = partyLoop.order[partyLoop.i];
     if (partyLoop.phase === 'pick') {
       if (!selectedParty.includes(slot)) setPartyLoop(l => nextPartyStep(l, false));
@@ -1776,7 +1776,10 @@ function App() {
       return;
     }
     if (partyLoop.phase === 'run') {
-      if (subjectSlot !== slot || !swapReady || swapOpt.previewing) return;
+      if (subjectSlot !== slot || swapOpt.previewing) return;
+      if (swapOpt.error) { stopLoop(); return; }
+      // Its own preview, so the loop goes on with another tool open (the panel previews only the open one).
+      if (!swapReady) { fetchSwapPreview(swapOptPayload); return; }
       if (!swapOpt.preview?.candidates) { setPartyLoop(l => nextPartyStep(l, false)); return; }
       // One swap at a time whatever the panel's search mode: a turn applies a single change.
       startSubjectRun(runSwapOptimizer, { ...swapOptPayload, search: 'swaps' });
@@ -1790,7 +1793,7 @@ function App() {
     const row = headlineRow(r.rows);
     if (row) applySwapRow(row, r.meta.subject);
     setPartyLoop(l => nextPartyStep(l, !!row));
-  }, [partyLoop, simMode, selectedParty, subjectSlot, swapReady, swapOpt.previewing, swapOpt.preview, swapOpt.loading,
+  }, [partyLoop, selectedParty, subjectSlot, swapReady, fetchSwapPreview, swapOpt.previewing, swapOpt.preview, swapOpt.loading,
     swapOpt.results, swapOpt.error, swapOpt.stale, startSubjectRun, runSwapOptimizer, swapOptPayload, applySwapRow]);
   const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
   const { cancel: cancelSwapOpt } = swapOpt;
