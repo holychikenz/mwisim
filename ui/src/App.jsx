@@ -1755,14 +1755,20 @@ function App() {
     if (player) applyPlayerEdit(subject, applySwapChanges(player, row.changes));
   }, [characters, applyPlayerEdit]);
 
-  // Swaps' party loop: each selected member in turn gets its best single swap (a clear gain only) applied, for
-  // `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview to catch up.
-  const [partyLoop, setPartyLoop] = useState(null); // { passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped }
+  // Party loop (Swaps, Abilities): each selected member in turn gets that tool's best single change (a clear gain only)
+  // applied, for `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview.
+  const [partyLoop, setPartyLoop] = useState(null); // { kind, passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped }
   const [partyLoopPasses, setPartyLoopPasses] = useState(5);
-  const { fetchPreview: fetchSwapPreview } = swapOpt;
   const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
+  const loopTools = useMemo(() => ({
+    swap: { engine: swapOpt, payload: swapOptPayload, run: runSwapOptimizer, apply: applySwapRow },
+    ability: { engine: abilityOpt, payload: abilityOptPayload, run: runAbilityOptimizer, apply: applyAbilityRow }
+  }), [swapOpt, swapOptPayload, runSwapOptimizer, applySwapRow, abilityOpt, abilityOptPayload, runAbilityOptimizer, applyAbilityRow]);
+  const loopTool = partyLoop ? loopTools[partyLoop.kind] : null;
+  const loopReady = useMemo(() => !!loopTool && samePayload(loopTool.engine.previewFor, loopTool.payload), [loopTool]);
   useEffect(() => {
-    if (!partyLoop || partyLoop.phase === 'done') return;
+    if (!partyLoop || partyLoop.phase === 'done' || !loopTool) return;
+    const { engine, payload } = loopTool;
     const stopLoop = () => setPartyLoop(l => ({ ...l, phase: 'done', stopped: true }));
     const slot = partyLoop.order[partyLoop.i];
     if (partyLoop.phase === 'pick') {
@@ -1771,31 +1777,49 @@ function App() {
       return;
     }
     if (partyLoop.phase === 'run') {
-      if (subjectSlot !== slot || swapOpt.previewing) return;
-      if (swapOpt.error) { stopLoop(); return; }
+      if (subjectSlot !== slot || engine.previewing) return;
+      if (engine.error) { stopLoop(); return; }
       // Its own preview, so the loop goes on with another tool open (the panel previews only the open one).
-      if (!swapReady) { fetchSwapPreview(swapOptPayload); return; }
-      if (!swapOpt.preview?.candidates) { setPartyLoop(l => nextPartyStep(l, false)); return; }
-      // One swap at a time whatever the panel's search mode: a turn applies a single change.
-      startSubjectRun(runSwapOptimizer, { ...swapOptPayload, search: 'swaps' });
+      if (!loopReady) { engine.fetchPreview(payload); return; }
+      if (!engine.preview?.candidates) { setPartyLoop(l => nextPartyStep(l, false)); return; }
+      // One change at a time whatever the panel's search mode: a turn applies a single change.
+      startSubjectRun(loopTool.run, { ...payload, search: 'swaps' });
       setPartyLoop(l => ({ ...l, phase: 'wait' }));
       return;
     }
-    if (swapOpt.loading) return;
-    const r = swapOpt.results;
+    if (engine.loading) return;
+    const r = engine.results;
     // Cancelled or failed: the results are an earlier run's, or none.
-    if (swapOpt.error || swapOpt.stale || r?.meta?.subject?.slot !== slot) { stopLoop(); return; }
+    if (engine.error || engine.stale || r?.meta?.subject?.slot !== slot) { stopLoop(); return; }
     const row = headlineRow(r.rows);
-    if (row) applySwapRow(row, r.meta.subject);
+    if (row) loopTool.apply(row, r.meta.subject);
     setPartyLoop(l => nextPartyStep(l, !!row));
-  }, [partyLoop, selectedParty, subjectSlot, swapReady, fetchSwapPreview, swapOpt.previewing, swapOpt.preview, swapOpt.loading,
-    swapOpt.results, swapOpt.error, swapOpt.stale, startSubjectRun, runSwapOptimizer, swapOptPayload, applySwapRow]);
+  }, [partyLoop, loopTool, loopReady, selectedParty, subjectSlot, startSubjectRun]);
   const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
-  const { cancel: cancelSwapOpt } = swapOpt;
-  const togglePartyLoop = useCallback(() => {
-    if (partyLoopRunning) { cancelSwapOpt(); setPartyLoop(l => ({ ...l, phase: 'done', stopped: true })); return; }
-    if (selectedParty.length) setPartyLoop({ passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false });
-  }, [partyLoopRunning, cancelSwapOpt, selectedParty, partyLoopPasses]);
+  const togglePartyLoop = useCallback((kind) => {
+    if (partyLoopRunning) { loopTool?.engine.cancel(); setPartyLoop(l => ({ ...l, phase: 'done', stopped: true })); return; }
+    if (selectedParty.length) setPartyLoop({ kind, passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false });
+  }, [partyLoopRunning, loopTool, selectedParty, partyLoopPasses]);
+  const partyLoopControls = (kind, engine, noun) => {
+    const mine = partyLoop?.kind === kind;
+    return (
+      <>
+        <Group gap="xs" align="flex-end">
+          <NumberInput size="xs" w={90} label="Party loops" min={1} max={20} value={partyLoopPasses}
+            onChange={(v) => setPartyLoopPasses(Math.max(1, Math.min(20, Math.floor(Number(v)) || 1)))} disabled={partyLoopRunning} />
+          <Button size="xs" variant={partyLoopRunning ? 'light' : 'filled'} color={partyLoopRunning ? 'red' : undefined}
+            onClick={() => togglePartyLoop(kind)} disabled={partyLoopRunning ? !mine : (!selectedParty.length || engine.loading)}>
+            {partyLoopRunning ? 'Stop party loop' : 'Optimise party'}
+          </Button>
+        </Group>
+        <Text size="xs" c="dimmed">{mine
+          ? partyLoop.phase === 'done'
+            ? `${partyLoop.stopped ? 'Stopped' : 'Done'}: ${partyLoop.applied} ${noun}${partyLoop.applied === 1 ? '' : 's'} applied.`
+            : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far.`
+          : `Each member in turn takes its best clear-gain ${noun}, round the party; stops early when a loop changes nothing.`}</Text>
+      </>
+    );
+  };
 
   const subjectPanelProps = (engine, config, setConfig, costRows) => ({
     preview: engine.preview, previewing: engine.previewing, loading: engine.loading,
@@ -1913,6 +1937,7 @@ function App() {
         <CandidateOptimizerPanel {...subjectPanelProps(abilityOpt, abilityOptConfig, setAbilityOptConfig, costRows)}
           title="Abilities" blurb="Tries each ability this character has a level for in each unlocked slot (the aura slot takes specials only) and each cast order of abilities 1–4, against the current setup on shared seeds.">
           <AbilitySearchOptions preview={abilityOpt.preview} config={abilityOptConfig} onConfigChange={setAbilityOptConfig} loading={abilityOpt.loading} />
+          {partyLoopControls('ability', abilityOpt, 'ability change')}
         </CandidateOptimizerPanel>
       ),
       results: (r, onClear) => (
@@ -1961,19 +1986,7 @@ function App() {
           <SwapOptions preview={swapOpt.preview} config={swapOptConfig} onConfigChange={setSwapOptConfig} loading={swapOpt.loading}
             allowed={swapAllowed} onAllowedChange={(allowed) => setSwapPick({ key: swapKey, allowed })} hasInventory={!!swapInventory}
             ready={swapReady} />
-          <Group gap="xs" align="flex-end">
-            <NumberInput size="xs" w={90} label="Party loops" min={1} max={20} value={partyLoopPasses}
-              onChange={(v) => setPartyLoopPasses(Math.max(1, Math.min(20, Math.floor(Number(v)) || 1)))} disabled={partyLoopRunning} />
-            <Button size="xs" variant={partyLoopRunning ? 'light' : 'filled'} color={partyLoopRunning ? 'red' : undefined}
-              onClick={togglePartyLoop} disabled={!partyLoopRunning && (!selectedParty.length || swapOpt.loading)}>
-              {partyLoopRunning ? 'Stop party loop' : 'Optimise party'}
-            </Button>
-          </Group>
-          <Text size="xs" c="dimmed">{partyLoop
-            ? partyLoop.phase === 'done'
-              ? `${partyLoop.stopped ? 'Stopped' : 'Done'}: ${partyLoop.applied} swap${partyLoop.applied === 1 ? '' : 's'} applied.`
-              : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far.`
-            : 'Each member in turn takes its best clear-gain swap, round the party; stops early when a loop changes nothing.'}</Text>
+          {partyLoopControls('swap', swapOpt, 'swap')}
         </CandidateOptimizerPanel>
       ),
       results: (r, onClear) => (
