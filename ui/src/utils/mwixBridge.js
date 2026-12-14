@@ -31,11 +31,14 @@
 // csim still imports P1. See partyFromBridgePayload below.
 // =============================================================================
 
-import { exportFormatToPlayer } from './importSet.js';
+import { exportFormatToPlayer, playerToExportFormat } from './importSet.js';
 import { shrineLevelsFrom } from './characterToStore.js';
 import { makeCharacterId, mergeImportedCharacter, splitPlayer } from './characterStore.js';
 
 const PARAM = 'mwiLabBridge';
+
+/** The public csim, where a shared party link opens for someone else. */
+export const SHARE_URL = 'https://holychikenz.github.io/mwisim/';
 
 function getRawHashValue() {
   // Parse the hash manually rather than via URLSearchParams: the latter
@@ -163,4 +166,25 @@ export function partyFromBridgePayload(payload) {
       player
     };
   });
+}
+
+/**
+ * A link that opens `members` as a party, through the same "Sim Party" door
+ * MWIX and cow-server's simulate_zone use (partyFromBridgePayload above), so
+ * the reader gets every member in its slot with its own shrines.
+ *
+ * @param {string} base  the page to open, e.g. SHARE_URL
+ * @param {Array<{name, characterId, loadoutName, player}>} members  in slot order
+ * @param {{zone, difficultyTier, duration}} where
+ */
+export function partyBridgeLink(base, members, { zone, difficultyTier, duration }) {
+  const party = members.map(m => ({
+    name: m.name,
+    characterId: m.characterId ?? null,
+    loadout: { name: m.loadoutName },
+    importSet: playerToExportFormat(m.player, zone, difficultyTier, duration),
+    mwixContext: { guildShrines: m.player.guildShrines || {} }
+  }));
+  const payload = { source: 'csim share link', version: 1, importSet: party[0]?.importSet, party };
+  return `${base}#${PARAM}=json:${encodeURIComponent(JSON.stringify(payload))}`;
 }

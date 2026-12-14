@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { partyFromBridgePayload, mwixStoreId, mergeBridged } = await import('../../ui/src/utils/mwixBridge.js');
+const { partyFromBridgePayload, mwixStoreId, mergeBridged, partyBridgeLink } = await import('../../ui/src/utils/mwixBridge.js');
 const { emptyStore, upsertCharacter, createLoadout } = await import('../../ui/src/utils/characterStore.js');
 
 const member = (name, attack, shrines) => ({
@@ -86,4 +86,23 @@ test('without a stored match the bridge keeps its old keys', () => {
   const out = mergeBridged(legacy, { ...base, gameId: 7, name: 'Gamma' });
   assert.equal(out.id, 'mwix_7', 'an earlier bridge record is reused, and now carries the game id');
   assert.equal(out.store.characters.mwix_7.game.id, 7);
+});
+
+test('a share link opens the same party: names, ids, slots, levels and each member\'s shrines', () => {
+  const player = (attack, shrines) => ({ ...partyFromBridgePayload({ party: [member('x', attack, {})] })[0].player, guildShrines: shrines });
+  const link = partyBridgeLink('https://example.test/', [
+    { name: 'Alpha', characterId: 17, loadoutName: 'D4', player: player(120, { '/guild_buffs/force_combat': 6 }) },
+    { name: 'Beta', characterId: null, loadoutName: 'L2', player: player(95, {}) }
+  ], { zone: '/actions/combat/pirate_cove', difficultyTier: 2, duration: 24 });
+  const [base, value] = link.split('#mwiLabBridge=json:');
+  assert.equal(base, 'https://example.test/');
+  const payload = JSON.parse(decodeURIComponent(value));
+  assert.deepEqual(payload.importSet, payload.party[0].importSet, 'an older csim imports P1');
+  assert.equal(payload.importSet.zone, '/actions/combat/pirate_cove');
+  const out = partyFromBridgePayload(payload);
+  assert.deepEqual(out.map(m => [m.slot, m.name, m.characterId, m.loadoutName, m.player.attackLevel]), [
+    [1, 'Alpha', 17, 'D4', 120],
+    [2, 'Beta', null, 'L2', 95]
+  ]);
+  assert.deepEqual(out.map(m => m.player.guildShrines), [{ '/guild_buffs/force_combat': 6 }, {}]);
 });

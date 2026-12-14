@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { Button, Group, Modal, Stack, Text, Textarea } from '@mantine/core';
 import { playerToExportFormat, exportFormatToPlayer } from '../utils/importSet';
+import { partyBridgeLink, SHARE_URL } from '../utils/mwixBridge';
 import { saveSession, SESSION_KEY } from '../utils/session';
 import { CHARACTERS_KEY } from '../utils/characterStore';
 import { GUILD_TRIAL_KEY } from '../utils/roster';
@@ -17,6 +18,7 @@ import { clampDuration } from '../../../shared/dungeonRuns.js';
 export function ImportExport({
   resolvedParty,
   party,
+  characters,
   onImportPlayer,
   selectedPlayers,
   activeTab,
@@ -92,6 +94,23 @@ export function ImportExport({
       showMessage('Failed to copy to clipboard: ' + err.message, true);
     }
   }, [resolvedParty, selectedPlayers, zone, difficultyTier, duration, showMessage]);
+
+  // Copy a link that opens the selected party, filled in, on the public csim.
+  const handleShareLink = useCallback(async () => {
+    const members = selectedPlayers.filter(id => resolvedParty[id]).map(id => {
+      const c = characters?.characters?.[party[id]?.characterId];
+      return { name: c?.name || `P${id}`, characterId: c?.game?.id ?? null, loadoutName: party[id]?.loadoutName || 'shared', player: resolvedParty[id] };
+    });
+    if (!members.length) return showMessage('No players selected to share', true);
+    // On GitHub Pages already (main or /test/): share this build; anywhere else, the public one.
+    const base = window.location.hostname.endsWith('github.io') ? window.location.origin + window.location.pathname : SHARE_URL;
+    try {
+      await navigator.clipboard.writeText(partyBridgeLink(base, members, { zone, difficultyTier, duration }));
+      showMessage(`Share link for ${members.length} player(s) copied`);
+    } catch (err) {
+      showMessage('Failed to copy to clipboard: ' + err.message, true);
+    }
+  }, [characters, party, resolvedParty, selectedPlayers, zone, difficultyTier, duration, showMessage]);
 
   // Open import modal
   const handleOpenImport = useCallback(() => {
@@ -189,6 +208,9 @@ export function ImportExport({
         </Button>
         <Button variant="default" size="compact-xs" onClick={handleExportGroup}>
           Export All
+        </Button>
+        <Button variant="default" size="compact-xs" onClick={handleShareLink} title="Copy a link that opens the selected party in the public csim">
+          Share link
         </Button>
         <Button variant="default" size="compact-xs" onClick={handleOpenImport}>
           Import

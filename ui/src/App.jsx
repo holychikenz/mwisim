@@ -2228,6 +2228,7 @@ function App() {
                 <ImportExport
                   resolvedParty={resolvedParty}
                   party={party}
+                  characters={characters}
                   onImportPlayer={handleImportPlayer}
                   selectedPlayers={selectedPlayers}
                   activeTab={activeTab}
