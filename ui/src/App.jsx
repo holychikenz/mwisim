@@ -513,143 +513,148 @@ function App() {
   // payload. Runs after child effects (ImportExport's localStorage restore),
   // so the imported loadout wins over the previous session.
   useEffect(() => {
-    const payload = readMwixBridgePayload();
-    if (!payload) return;
-    try {
-      // "Sim Party" (MWIX modules/party-sim-launch): every member into its own
-      // slot, in the game's order, each with its OWN shrines — so the shared
-      // trial knobs are not touched. A member's loadout is filed under its
-      // game characterId (its name if absent) beside its other loadouts here.
-      const partyMembers = partyFromBridgePayload(payload);
-      if (partyMembers) {
-        // Where each lands depends on the store, so the updater names it and party's, run after, reads it.
-        const refs = {};
-        setCharacters(prev => {
-          let next = prev;
-          for (const m of partyMembers) {
-            const merged = mergeBridged(next, { gameId: m.characterId, name: m.name, legacyName: m.name,
-              loadoutName: m.loadoutName, player: m.player, importSet: m.importSet });
-            refs[m.slot] = { characterId: merged.id, loadoutName: m.loadoutName };
-            next = merged.store;
-          }
-          return next;
-        });
-        setParty(() => ({ ...createInitialParty(), ...refs }));
-        setSelectedPlayers(partyMembers.map(m => m.slot));
-        setActiveTab(1);
-        const first = payload.importSet || {};
-        if (first.zone) setZone(first.zone);
-        if (first.difficultyTier != null) setDifficultyTier(Number(first.difficultyTier) || 0);
-        setMazeContext(false);
-        setBridgeMessage(
-          `MWIX party imported into P1–P${partyMembers.length}: ` +
-          partyMembers.map(m => `${m.name} (${m.loadoutName})`).join(', ')
-        );
-        console.info('[mwix-bridge] imported party from', payload.source, payload);
-        return;
-      }
-
-      const importSet = payload.importSet || payload;
-      const player = exportFormatToPlayer(importSet, 1);
-      const ctx = payload.mwixContext;
-
-      // Guild shrines: the character's own purchased shrine levels, keyed by
-      // guild-buff hrid. They are a PER-MEMBER purchase, so they are folded
-      // onto the player being imported — that is where the zone, labyrinth,
-      // sweep and optimiser paths now read them from.
-      //
-      // They are ALSO still written to the shared `trialConfig.guildBuffLevels`
-      // knobs. Those knobs are no longer what the zone path reads; they survive
-      // as the party-wide fallback for trial builds that carry no shrines of
-      // their own (utils/guildBuffs.js resolveUnitShrineBuffs), and keeping the
-      // write means a bridged character still populates a sensible default for
-      // a trial roster assembled afterwards.
-      //
-      // The payload REPLACES the stored levels rather than merging into them:
-      // it is the authoritative statement of what this character owns, and a
-      // character with no shrines must not silently inherit whatever the last
-      // session had dialled in. An absent `guildShrines` key (an older MWIX
-      // build) leaves the knobs alone — only a present object replaces them; see
-      // the else branch for what the imported player gets instead. Unknown keys
-      // are dropped by iterating our own definition list, so a future skilling
-      // shrine leaking into the payload cannot reach either.
-      const shrineLevels = ctx?.guildShrines;
-      const shrineBits = [];
-      if (shrineLevels && typeof shrineLevels === 'object') {
-        const levels = shrineLevelsFrom(shrineLevels);
-        for (const def of GUILD_COMBAT_BUFFS) {
-          if (levels[def.hrid]) shrineBits.push(`${def.name} ${levels[def.hrid]}`);
+    // Async: a gz: payload decompresses through DecompressionStream. `live` stops a
+    // StrictMode double-mount importing twice (the first run is cleaned up first).
+    let live = true;
+    readMwixBridgePayload().then(payload => {
+      if (!live || !payload) return;
+      try {
+        // "Sim Party" (MWIX modules/party-sim-launch): every member into its own
+        // slot, in the game's order, each with its OWN shrines — so the shared
+        // trial knobs are not touched. A member's loadout is filed under its
+        // game characterId (its name if absent) beside its other loadouts here.
+        const partyMembers = partyFromBridgePayload(payload);
+        if (partyMembers) {
+          // Where each lands depends on the store, so the updater names it and party's, run after, reads it.
+          const refs = {};
+          setCharacters(prev => {
+            let next = prev;
+            for (const m of partyMembers) {
+              const merged = mergeBridged(next, { gameId: m.characterId, name: m.name, legacyName: m.name,
+                loadoutName: m.loadoutName, player: m.player, importSet: m.importSet });
+              refs[m.slot] = { characterId: merged.id, loadoutName: m.loadoutName };
+              next = merged.store;
+            }
+            return next;
+          });
+          setParty(() => ({ ...createInitialParty(), ...refs }));
+          setSelectedPlayers(partyMembers.map(m => m.slot));
+          setActiveTab(1);
+          const first = payload.importSet || {};
+          if (first.zone) setZone(first.zone);
+          if (first.difficultyTier != null) setDifficultyTier(Number(first.difficultyTier) || 0);
+          setMazeContext(false);
+          setBridgeMessage(
+            `MWIX party imported into P1–P${partyMembers.length}: ` +
+            partyMembers.map(m => `${m.name} (${m.loadoutName})`).join(', ')
+          );
+          console.info('[mwix-bridge] imported party from', payload.source, payload);
+          return;
         }
-        player.guildShrines = levels;
-        setTrialConfig(prev => ({ ...prev, guildBuffLevels: levels }));
-      } else {
-        // No shrine object in the payload: an older MWIX build, which says
-        // nothing about shrines rather than saying the character owns none.
-        // Seed the imported player from the stored party-wide knobs, for the
-        // same reason the old session migration did — before that change those
-        // knobs WERE this character's shrines, and a bridge import that silently
-        // zeroed them would quietly understate every number the app then prints.
-        player.guildShrines = { ...(loadGuildTrialState().data.trialConfig?.guildBuffLevels || {}) };
-      }
 
-      // ADAPTED ON ARRIVAL. The payload is a flat loadout and carries no
-      // character grouping to begin with, so there is nothing richer upstream
-      // to carry and no reason to break tampermonkey/src/kernel/sim-launch.js:
-      // it becomes a character with a single loadout named `bridge`.
-      const characterName = payload.character?.name || payload.loadout?.name || 'MWIX import';
-      // Onto the stored character with the game's characterId, as the party path above.
-      let landed;
-      setCharacters(prev => {
-        const merged = mergeBridged(prev, { gameId: payload.characterId ?? payload.character?.id, name: characterName,
-          legacyName: payload.loadout?.name || 'MWIX import', loadoutName: 'bridge', player, importSet });
-        landed = merged.id;
-        return merged.store;
-      });
-      setParty(prev => ({ ...prev, 1: { characterId: landed, loadoutName: 'bridge' } }));
-      setSelectedPlayers([1]);
-      setActiveTab(1);
-      if (importSet.zone) setZone(importSet.zone);
-      if (importSet.difficultyTier != null) {
-        setDifficultyTier(Number(importSet.difficultyTier) || 0);
-      }
-      if (importSet.simulationTime != null) {
-        setDuration(clampDuration(Number(importSet.simulationTime) || 24));
-      }
-      // Labyrinth context: the worker understands extra.mwixLabUpgrades and
-      // extra.mwixMaze (the lab-shop combat upgrades apply only when the
-      // maze toggle is on — see csim/src/worker.js).
-      const labUpgrades = ctx?.labUpgrades || null;
-      const maze = ctx?.maze || null;
-      if (labUpgrades) {
-        setLabConfig(prev => ({
-          ...prev,
-          upgrades: {
-            combatDamage: Math.max(0, Number(labUpgrades.combatDamage) || 0),
-            attackSpeed: Math.max(0, Number(labUpgrades.attackSpeed) || 0),
-            castSpeed: Math.max(0, Number(labUpgrades.castSpeed) || 0),
-            criticalRate: Math.max(0, Number(labUpgrades.criticalRate) || 0)
+        const importSet = payload.importSet || payload;
+        const player = exportFormatToPlayer(importSet, 1);
+        const ctx = payload.mwixContext;
+
+        // Guild shrines: the character's own purchased shrine levels, keyed by
+        // guild-buff hrid. They are a PER-MEMBER purchase, so they are folded
+        // onto the player being imported — that is where the zone, labyrinth,
+        // sweep and optimiser paths now read them from.
+        //
+        // They are ALSO still written to the shared `trialConfig.guildBuffLevels`
+        // knobs. Those knobs are no longer what the zone path reads; they survive
+        // as the party-wide fallback for trial builds that carry no shrines of
+        // their own (utils/guildBuffs.js resolveUnitShrineBuffs), and keeping the
+        // write means a bridged character still populates a sensible default for
+        // a trial roster assembled afterwards.
+        //
+        // The payload REPLACES the stored levels rather than merging into them:
+        // it is the authoritative statement of what this character owns, and a
+        // character with no shrines must not silently inherit whatever the last
+        // session had dialled in. An absent `guildShrines` key (an older MWIX
+        // build) leaves the knobs alone — only a present object replaces them; see
+        // the else branch for what the imported player gets instead. Unknown keys
+        // are dropped by iterating our own definition list, so a future skilling
+        // shrine leaking into the payload cannot reach either.
+        const shrineLevels = ctx?.guildShrines;
+        const shrineBits = [];
+        if (shrineLevels && typeof shrineLevels === 'object') {
+          const levels = shrineLevelsFrom(shrineLevels);
+          for (const def of GUILD_COMBAT_BUFFS) {
+            if (levels[def.hrid]) shrineBits.push(`${def.name} ${levels[def.hrid]}`);
           }
-        }));
-      }
-      setMazeContext(!!maze?.enabled);
+          player.guildShrines = levels;
+          setTrialConfig(prev => ({ ...prev, guildBuffLevels: levels }));
+        } else {
+          // No shrine object in the payload: an older MWIX build, which says
+          // nothing about shrines rather than saying the character owns none.
+          // Seed the imported player from the stored party-wide knobs, for the
+          // same reason the old session migration did — before that change those
+          // knobs WERE this character's shrines, and a bridge import that silently
+          // zeroed them would quietly understate every number the app then prints.
+          player.guildShrines = { ...(loadGuildTrialState().data.trialConfig?.guildBuffLevels || {}) };
+        }
 
-      const bits = [];
-      if (payload.loadout?.name) bits.push(payload.loadout.name);
-      if (maze?.enabled) bits.push('maze on');
-      if (labUpgrades && (labUpgrades.combatDamage || labUpgrades.attackSpeed || labUpgrades.castSpeed || labUpgrades.criticalRate)) {
-        bits.push('lab upgrades applied');
+        // ADAPTED ON ARRIVAL. The payload is a flat loadout and carries no
+        // character grouping to begin with, so there is nothing richer upstream
+        // to carry and no reason to break tampermonkey/src/kernel/sim-launch.js:
+        // it becomes a character with a single loadout named `bridge`.
+        const characterName = payload.character?.name || payload.loadout?.name || 'MWIX import';
+        // Onto the stored character with the game's characterId, as the party path above.
+        let landed;
+        setCharacters(prev => {
+          const merged = mergeBridged(prev, { gameId: payload.characterId ?? payload.character?.id, name: characterName,
+            legacyName: payload.loadout?.name || 'MWIX import', loadoutName: 'bridge', player, importSet });
+          landed = merged.id;
+          return merged.store;
+        });
+        setParty(prev => ({ ...prev, 1: { characterId: landed, loadoutName: 'bridge' } }));
+        setSelectedPlayers([1]);
+        setActiveTab(1);
+        if (importSet.zone) setZone(importSet.zone);
+        if (importSet.difficultyTier != null) {
+          setDifficultyTier(Number(importSet.difficultyTier) || 0);
+        }
+        if (importSet.simulationTime != null) {
+          setDuration(clampDuration(Number(importSet.simulationTime) || 24));
+        }
+        // Labyrinth context: the worker understands extra.mwixLabUpgrades and
+        // extra.mwixMaze (the lab-shop combat upgrades apply only when the
+        // maze toggle is on — see csim/src/worker.js).
+        const labUpgrades = ctx?.labUpgrades || null;
+        const maze = ctx?.maze || null;
+        if (labUpgrades) {
+          setLabConfig(prev => ({
+            ...prev,
+            upgrades: {
+              combatDamage: Math.max(0, Number(labUpgrades.combatDamage) || 0),
+              attackSpeed: Math.max(0, Number(labUpgrades.attackSpeed) || 0),
+              castSpeed: Math.max(0, Number(labUpgrades.castSpeed) || 0),
+              criticalRate: Math.max(0, Number(labUpgrades.criticalRate) || 0)
+            }
+          }));
+        }
+        setMazeContext(!!maze?.enabled);
+
+        const bits = [];
+        if (payload.loadout?.name) bits.push(payload.loadout.name);
+        if (maze?.enabled) bits.push('maze on');
+        if (labUpgrades && (labUpgrades.combatDamage || labUpgrades.attackSpeed || labUpgrades.castSpeed || labUpgrades.criticalRate)) {
+          bits.push('lab upgrades applied');
+        }
+        if (shrineBits.length) bits.push('shrines: ' + shrineBits.join(', '));
+        setBridgeMessage(
+          `MWIX loadout imported into P1${bits.length ? ' — ' + bits.join(' · ') : ''}`
+        );
+        console.info('[mwix-bridge] imported payload from', payload.source, payload);
+      } catch (err) {
+        console.error('[mwix-bridge] import failed:', err);
+        setBridgeMessage('MWIX import failed — see console.');
+      } finally {
+        clearMwixBridgeHash();
       }
-      if (shrineBits.length) bits.push('shrines: ' + shrineBits.join(', '));
-      setBridgeMessage(
-        `MWIX loadout imported into P1${bits.length ? ' — ' + bits.join(' · ') : ''}`
-      );
-      console.info('[mwix-bridge] imported payload from', payload.source, payload);
-    } catch (err) {
-      console.error('[mwix-bridge] import failed:', err);
-      setBridgeMessage('MWIX import failed — see console.');
-    } finally {
-      clearMwixBridgeHash();
-    }
+    });
+    return () => { live = false; };
   }, []);
 
   // Every route into `zone` — the header select, an import, the MWIX bridge,

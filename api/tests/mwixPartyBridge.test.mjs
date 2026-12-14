@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 const { partyFromBridgePayload, mwixStoreId, mergeBridged, partyBridgeLink } = await import('../../ui/src/utils/mwixBridge.js');
 const { emptyStore, upsertCharacter, createLoadout } = await import('../../ui/src/utils/characterStore.js');
+const { decodeRosterLinkValue } = await import('../../ui/src/utils/rosterBridge.js');
 
 const member = (name, attack, shrines) => ({
   name,
@@ -88,15 +89,16 @@ test('without a stored match the bridge keeps its old keys', () => {
   assert.equal(out.store.characters.mwix_7.game.id, 7);
 });
 
-test('a share link opens the same party: names, ids, slots, levels and each member\'s shrines', () => {
+test('a share link opens the same party: names, ids, slots, levels and each member\'s shrines', async () => {
   const player = (attack, shrines) => ({ ...partyFromBridgePayload({ party: [member('x', attack, {})] })[0].player, guildShrines: shrines });
-  const link = partyBridgeLink('https://example.test/', [
+  const link = await partyBridgeLink('https://example.test/', [
     { name: 'Alpha', characterId: 17, loadoutName: 'D4', player: player(120, { '/guild_buffs/force_combat': 6 }) },
     { name: 'Beta', characterId: null, loadoutName: 'L2', player: player(95, {}) }
   ], { zone: '/actions/combat/pirate_cove', difficultyTier: 2, duration: 24 });
-  const [base, value] = link.split('#mwiLabBridge=json:');
+  const [base, value] = link.split('#mwiLabBridge=');
   assert.equal(base, 'https://example.test/');
-  const payload = JSON.parse(decodeURIComponent(value));
+  assert.match(value, /^gz:[A-Za-z0-9_-]+$/, 'gzip in the URL-safe alphabet');
+  const payload = await decodeRosterLinkValue(value);
   assert.deepEqual(payload.importSet, payload.party[0].importSet, 'an older csim imports P1');
   assert.equal(payload.importSet.zone, '/actions/combat/pirate_cove');
   const out = partyFromBridgePayload(payload);

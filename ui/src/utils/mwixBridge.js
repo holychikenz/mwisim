@@ -3,10 +3,12 @@
 //
 // The in-game launcher (tampermonkey/src/kernel/sim-launch.js) opens this UI
 // with `#mwiLabBridge=<encoded>` in the URL. The encoding is
-// `json:` + encodeURIComponent(JSON.stringify(payload)); the decoder below
-// also accepts the legacy plain encodeURIComponent(JSON) form. (`lz:`
-// payloads are not supported here — the sender deliberately emits `json:`
-// only; see the comment in sim-launch.js.)
+// `json:` + encodeURIComponent(JSON.stringify(payload)), or `gz:` +
+// base64url(gzip(JSON)) — rosterBridge.js's format, which cow-server's
+// csim links and the Share link button send, because a five-member party is
+// ~80 kB as `json:` (past Firefox's ~65 kB URL ceiling) and ~4x less gzipped.
+// The decoder also accepts the legacy plain encodeURIComponent(JSON) form.
+// (`lz:` payloads are not supported here — see the comment in sim-launch.js.)
 //
 // Payload shape:
 //   {
@@ -34,6 +36,7 @@
 import { exportFormatToPlayer, playerToExportFormat } from './importSet.js';
 import { shrineLevelsFrom } from './characterToStore.js';
 import { makeCharacterId, mergeImportedCharacter, splitPlayer } from './characterStore.js';
+import { decodeRosterLinkValue } from './rosterBridge.js';
 
 const PARAM = 'mwiLabBridge';
 
@@ -50,8 +53,16 @@ function getRawHashValue() {
   return m ? m[1] : null;
 }
 
-function decodePayload(value) {
+async function decodePayload(value) {
   if (!value) return null;
+  if (value.startsWith('gz:')) {
+    try {
+      return await decodeRosterLinkValue(value); // the same gz: format, so the same decoder
+    } catch (err) {
+      console.error('[mwix-bridge] gz: decode failed', err);
+      return null;
+    }
+  }
   if (value.startsWith('json:')) {
     try {
       return JSON.parse(decodeURIComponent(value.slice(5)));
@@ -73,10 +84,10 @@ function decodePayload(value) {
   }
 }
 
-/** Read and decode the MWIX payload from the current URL hash, or null. */
-export function readMwixBridgePayload() {
+/** Read and decode the MWIX payload from the current URL hash: a Promise of it, or of null. */
+export async function readMwixBridgePayload() {
   try {
-    return decodePayload(getRawHashValue());
+    return await decodePayload(getRawHashValue());
   } catch (err) {
     console.error('[mwix-bridge] readMwixBridgePayload threw:', err);
     return null;
@@ -177,7 +188,7 @@ export function partyFromBridgePayload(payload) {
  * @param {Array<{name, characterId, loadoutName, player}>} members  in slot order
  * @param {{zone, difficultyTier, duration}} where
  */
-export function partyBridgeLink(base, members, { zone, difficultyTier, duration }) {
+export async function partyBridgeLink(base, members, { zone, difficultyTier, duration }) {
   const party = members.map(m => ({
     name: m.name,
     characterId: m.characterId ?? null,
@@ -186,5 +197,14 @@ export function partyBridgeLink(base, members, { zone, difficultyTier, duration 
     mwixContext: { guildShrines: m.player.guildShrines || {} }
   }));
   const payload = { source: 'csim share link', version: 1, importSet: party[0]?.importSet, party };
-  return `${base}#${PARAM}=json:${encodeURIComponent(JSON.stringify(payload))}`;
+  return `${base}#${PARAM}=${await gzValue(JSON.stringify(payload))}`;
+}
+
+/** `gz:` + base64url(gzip(text)): the encoder for rosterBridge.js's decodeRosterLinkValue. */
+async function gzValue(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return 'gz:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

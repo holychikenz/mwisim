@@ -105,7 +105,7 @@ export function ImportExport({
     // On GitHub Pages already (main or /test/): share this build; anywhere else, the public one.
     const base = window.location.hostname.endsWith('github.io') ? window.location.origin + window.location.pathname : SHARE_URL;
     try {
-      await navigator.clipboard.writeText(partyBridgeLink(base, members, { zone, difficultyTier, duration }));
+      await navigator.clipboard.writeText(await partyBridgeLink(base, members, { zone, difficultyTier, duration }));
       showMessage(`Share link for ${members.length} player(s) copied`);
     } catch (err) {
       showMessage('Failed to copy to clipboard: ' + err.message, true);
