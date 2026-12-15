@@ -109,3 +109,18 @@ export function nextPartyStep(loop, gained) {
   if (loop.pass >= loop.passes || !changed) return { ...loop, phase: 'done', applied, changed };
   return { ...loop, pass: loop.pass + 1, i: 0, phase: 'pick', applied, changed: false };
 }
+
+/** A candidate is pruned from a member's later turns when even the top of its interval is this far below the setup. */
+export const PRUNE_BELOW = 0.02;
+
+/**
+ * The party loop's prune list for one member after its turn: the ids it skipped before, plus the rows this turn
+ * measured as clearly worse (deltaPct + marginPct < -PRUNE_BELOW). A turn that applied a change moved the member's
+ * baseline, so its earlier measurements no longer hold: the list starts again.
+ */
+export function prunedAfterTurn(previous, rows, applied) {
+  if (applied) return [];
+  const worse = (rows || []).filter((row) => !row.unmeasured && row.deltaPct != null && row.marginPct != null
+    && row.deltaPct + row.marginPct < -PRUNE_BELOW).map((row) => row.id);
+  return [...new Set([...(previous || []), ...worse])];
+}
