@@ -111,6 +111,7 @@ import {
   progressColumns,
   samePayload,
   nextPartyStep,
+  prunedAfterTurn,
   headlineRow
 } from './utils/candidateOptimizer';
 // The ONE atomic repair: party AND roster (AND the trial selection) rewritten
@@ -1762,7 +1763,7 @@ function App() {
 
   // Party loop (Swaps, Abilities): each selected member in turn gets that tool's best single change (a clear gain only)
   // applied, for `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview.
-  const [partyLoop, setPartyLoop] = useState(null); // { kind, passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped }
+  const [partyLoop, setPartyLoop] = useState(null); // { kind, passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped, pruned: {slot: [candidate id]} }
   const [partyLoopPasses, setPartyLoopPasses] = useState(5);
   const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
   const loopTools = useMemo(() => ({
@@ -1770,10 +1771,16 @@ function App() {
     ability: { engine: abilityOpt, payload: abilityOptPayload, run: runAbilityOptimizer, apply: applyAbilityRow }
   }), [swapOpt, swapOptPayload, runSwapOptimizer, applySwapRow, abilityOpt, abilityOptPayload, runAbilityOptimizer, applyAbilityRow]);
   const loopTool = partyLoop ? loopTools[partyLoop.kind] : null;
-  const loopReady = useMemo(() => !!loopTool && samePayload(loopTool.engine.previewFor, loopTool.payload), [loopTool]);
+  // Abilities' later passes skip what this member's earlier turns measured as clearly worse (prunedAfterTurn).
+  const loopSlot = partyLoop?.order[partyLoop.i];
+  const loopPruned = partyLoop?.pruned?.[loopSlot];
+  const loopPayload = useMemo(() => (loopTool?.payload && partyLoop?.kind === 'ability'
+    ? { ...loopTool.payload, exclude: loopPruned || [] } : loopTool?.payload), [loopTool, partyLoop?.kind, loopPruned]);
+  const loopReady = useMemo(() => !!loopTool && samePayload(loopTool.engine.previewFor, loopPayload), [loopTool, loopPayload]);
   useEffect(() => {
     if (!partyLoop || partyLoop.phase === 'done' || !loopTool) return;
-    const { engine, payload } = loopTool;
+    const { engine } = loopTool;
+    const payload = loopPayload;
     const stopLoop = () => setPartyLoop(l => ({ ...l, phase: 'done', stopped: true }));
     const slot = partyLoop.order[partyLoop.i];
     if (partyLoop.phase === 'pick') {
@@ -1798,12 +1805,13 @@ function App() {
     if (engine.error || engine.stale || r?.meta?.subject?.slot !== slot) { stopLoop(); return; }
     const row = headlineRow(r.rows);
     if (row) loopTool.apply(row, r.meta.subject);
-    setPartyLoop(l => nextPartyStep(l, !!row));
-  }, [partyLoop, loopTool, loopReady, selectedParty, subjectSlot, startSubjectRun]);
+    setPartyLoop(l => ({ ...nextPartyStep(l, !!row),
+      pruned: l.kind === 'ability' ? { ...l.pruned, [slot]: prunedAfterTurn(l.pruned?.[slot], r.rows, !!row) } : l.pruned }));
+  }, [partyLoop, loopTool, loopPayload, loopReady, selectedParty, subjectSlot, startSubjectRun]);
   const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
   const togglePartyLoop = useCallback((kind) => {
     if (partyLoopRunning) { loopTool?.engine.cancel(); setPartyLoop(l => ({ ...l, phase: 'done', stopped: true })); return; }
-    if (selectedParty.length) setPartyLoop({ kind, passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false });
+    if (selectedParty.length) setPartyLoop({ kind, passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false, pruned: {} });
   }, [partyLoopRunning, loopTool, selectedParty, partyLoopPasses]);
   const partyLoopControls = (kind, engine, noun) => {
     const mine = partyLoop?.kind === kind;
@@ -1820,7 +1828,8 @@ function App() {
         <Text size="xs" c="dimmed">{mine
           ? partyLoop.phase === 'done'
             ? `${partyLoop.stopped ? 'Stopped' : 'Done'}: ${partyLoop.applied} ${noun}${partyLoop.applied === 1 ? '' : 's'} applied.`
-            : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far.`
+            : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far`
+              + (loopPruned?.length ? ` · ${loopPruned.length} clearly worse skipped.` : '.')
           : `Each member in turn takes its best clear-gain ${noun}, round the party; stops early when a loop changes nothing.`}</Text>
       </>
     );

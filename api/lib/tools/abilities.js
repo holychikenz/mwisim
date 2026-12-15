@@ -12,7 +12,9 @@ function prepare({ simPlayers, subjectIndex, scan }, body) {
   const ctx = abilityContext(simPlayers[subjectIndex], body.ownedAbilities, body.triggerMemory);
   const asked = Array.isArray(body.coordinates) ? new Set(body.coordinates.map(String)) : null;
   const coordinates = COORDINATES.filter((key) => !asked || asked.has(key));
-  const all = coordinates.flatMap((key) => candidatesAt(ctx.abilities, key, ctx));
+  // The party loop's prune list: candidate ids an earlier pass measured as clearly worse.
+  const excluded = new Set(Array.isArray(body.exclude) ? body.exclude.map(String) : []);
+  const all = coordinates.flatMap((key) => candidatesAt(ctx.abilities, key, ctx)).filter((c) => !excluded.has(c.id));
   const plan = planSearch(body, all, scan, (passes) => estimateDescent(ctx, coordinates, passes, scan), 'Untick a slot.');
   return { ctx, coordinates, ...plan, echo: { ...plan.echo, slots: coordinateSummary(ctx) } };
 }
