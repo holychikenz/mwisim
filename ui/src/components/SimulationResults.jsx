@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { Accordion, Badge, Button, Group, Progress, ScrollArea, SimpleGrid, Stack, Table, Tabs, Text, Title } from '@mantine/core';
 import { DropsEconomy } from './DropsEconomy';
-import { ClearResultsButton, NumTd, Section, StatGroup } from './ResultParts';
+import { ClearResultsButton, NumTd, PartyShare, Section, StatGroup } from './ResultParts';
 import { nameOf } from '../utils/names';
 import { effectiveHint, effectiveRateFor, summariseConsumableCost } from '../utils/consumableCosts';
 import { formatNetSeconds, formatSeconds } from '../utils/triggerOptimizer';
@@ -225,13 +225,18 @@ function ExperienceTable({ experienceGained, simulatedTime, playerNames }) {
   const totals = Object.fromEntries(players.map(p => [
     p, skills.reduce((s, k) => s + (experienceGained[p][k] || 0), 0)
   ]));
-  const partyTotal = Object.values(totals).reduce((a, b) => a + b, 0);
   // Zero cells stay in the table (nothing is hidden) but fade, so the skills a
   // run actually trains stand out at a glance.
   const faded = { color: 'color-mix(in srgb, var(--mantine-color-dimmed) 55%, transparent)' };
 
   return (
     <Stack gap="sm">
+      <PartyShare
+        title="Share of party experience"
+        players={players}
+        names={playerNames}
+        series={[{ key: 'xp', color: 'sand', values: totals, format: v => `${formatNumber(v / hoursSimulated)}/hr` }]}
+      />
       <Table striped highlightOnHover withTableBorder>
         <Table.Thead>
           <Table.Tr>
@@ -262,21 +267,6 @@ function ExperienceTable({ experienceGained, simulatedTime, playerNames }) {
           })}
         </Table.Tbody>
       </Table>
-      {players.length > 1 && partyTotal > 0 && (
-        <Stack gap={4}>
-          <Text size="xs" c="dimmed">Share of party experience</Text>
-          {players.map(player => {
-            const share = totals[player] / partyTotal;
-            return (
-              <Group key={player} gap="sm" wrap="nowrap">
-                <Text size="sm" w={160} truncate>{playerNames?.[player] || player}</Text>
-                <Progress value={share * 100} color="sand" size="sm" style={{ flex: 1 }} />
-                <Text size="sm" w={56} ta="right">{(share * 100).toFixed(1)}%</Text>
-              </Group>
-            );
-          })}
-        </Stack>
-      )}
     </Stack>
   );
 }
@@ -466,7 +456,27 @@ function ConsumablesPanel({ results, items, abilities, playerNames }) {
   );
 }
 
-function DamageBreakdown({ attacks, names }) {
+function DamageBreakdown({ attacks, healingDone, simulatedTime, names }) {
+  const hoursSimulated = simulatedTime / ONE_HOUR;
+  const players = PLAYER_HRIDS.filter(p => p in (attacks || {}) || p in (healingDone || {}));
+  const sumAll = (m) => Object.fromEntries(players.map(p => [p, Object.values(m?.[p] || {}).reduce((a, b) => a + b, 0)]));
+  // attacks[source][target][ability][damage|'miss'] = count
+  const damageDone = Object.fromEntries(players.map(p => [p,
+    Object.values(attacks?.[p] || {}).flatMap(Object.values).flatMap(Object.entries)
+      .reduce((a, [d, c]) => d === 'miss' ? a : a + Number(d) * c, 0)]));
+  const perHour = v => `${formatNumber(v / hoursSimulated)}/hr`;
+  const share = (
+    <PartyShare
+      title="Share of party damage (green: healing done)"
+      players={players}
+      names={names.playerNames}
+      series={[
+        { key: 'damage', color: 'sand', values: damageDone, format: perHour },
+        { key: 'healing', color: 'green', values: sumAll(healingDone), format: perHour }
+      ]}
+    />
+  );
+
   const breakdown = useMemo(() => {
     if (!attacks) return [];
     const results = [];
@@ -505,11 +515,13 @@ function DamageBreakdown({ attacks, names }) {
   }, [attacks]);
 
   if (breakdown.length === 0) {
-    return <Text size="sm" c="dimmed">No damage data.</Text>;
+    return <Stack gap="sm">{share}<Text size="sm" c="dimmed">No damage data.</Text></Stack>;
   }
 
   const CAP = 30;
   return (
+    <Stack gap="sm">
+    {share}
     <Section
       title="Damage by source, target and ability"
       right={breakdown.length > CAP && (
@@ -543,6 +555,7 @@ function DamageBreakdown({ attacks, names }) {
         </Table.Tbody>
       </Table>
     </Section>
+    </Stack>
   );
 }
 
@@ -982,7 +995,7 @@ export function SimulationResults({ results, monsters, items, abilities, pricing
         </Tabs.Panel>
 
         <Tabs.Panel value="damage" pt="sm">
-          <DamageBreakdown attacks={results.attacks} names={{ monsters, items, abilities, playerNames }} />
+          <DamageBreakdown attacks={results.attacks} healingDone={results.healingDone} simulatedTime={results.simulatedTime} names={{ monsters, items, abilities, playerNames }} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

@@ -78,14 +78,37 @@ export function NumTd({ faded, strong, children, style, ...rest }) {
   );
 }
 
-// A share of a whole (0..1) as a sand bar with its percentage.
-export function ShareBar({ value, color = 'sand', w }) {
+// A share of a whole (0..1) as a sand bar with its percentage (and, optionally, the absolute total).
+export function ShareBar({ value, color = 'sand', w, total }) {
   const pct = Math.max(0, Math.min(1, Number(value) || 0)) * 100;
   return (
     <Group gap="sm" wrap="nowrap" w={w}>
       <Progress value={pct} color={color} size="sm" style={{ flex: 1 }} />
       <Text size="sm" w={56} ta="right">{pct.toFixed(1)}%</Text>
+      {total != null && <Text size="sm" w={88} ta="right" c="dimmed">{total}</Text>}
     </Group>
+  );
+}
+
+// Each player's share of a party total: one row per player, one bar per series
+// ({ key, color, values: {player: amount}, format }). A series summing to 0 is not drawn.
+export function PartyShare({ title, players, names, series }) {
+  const sums = series.map(s => players.reduce((a, p) => a + (s.values?.[p] || 0), 0));
+  if (players.length < 2 || !sums.some(x => x > 0)) return null;
+  return (
+    <Stack gap={4}>
+      <Text size="xs" c="dimmed">{title}</Text>
+      {players.map(p => (
+        <Group key={p} gap="sm" wrap="nowrap" align="center">
+          <Text size="sm" w={160} truncate>{names?.[p] || p}</Text>
+          <Stack gap={2} style={{ flex: 1 }}>
+            {series.map((s, i) => sums[i] > 0 && (
+              <ShareBar key={s.key} value={(s.values[p] || 0) / sums[i]} color={s.color} total={s.format(s.values[p] || 0)} />
+            ))}
+          </Stack>
+        </Group>
+      ))}
+    </Stack>
   );
 }
 
