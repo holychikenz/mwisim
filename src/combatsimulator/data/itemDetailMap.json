@@ -572,7 +572,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 990
+        "sortIndex": 998
     },
     "/items/advanced_brewing_charm": {
         "hrid": "/items/advanced_brewing_charm",
@@ -830,7 +830,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 999
+        "sortIndex": 1007
     },
     "/items/advanced_cooking_charm": {
         "hrid": "/items/advanced_cooking_charm",
@@ -1313,7 +1313,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 993
+        "sortIndex": 1001
     },
     "/items/advanced_foraging_charm": {
         "hrid": "/items/advanced_foraging_charm",
@@ -1987,7 +1987,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 987
+        "sortIndex": 995
     },
     "/items/advanced_stamina_charm": {
         "hrid": "/items/advanced_stamina_charm",
@@ -2221,10 +2221,20 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 300000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/basic_talisman_core",
+                    "count": 1
+                },
+                {
+                    "itemHrid": "/items/elder_eye",
+                    "count": 10
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
@@ -2295,7 +2305,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 996
+        "sortIndex": 1004
     },
     "/items/advanced_torch": {
         "hrid": "/items/advanced_torch",
@@ -2311,7 +2321,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 984
+        "sortIndex": 992
     },
     "/items/advanced_woodcutting_charm": {
         "hrid": "/items/advanced_woodcutting_charm",
@@ -5048,14 +5058,44 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 500000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/creation_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "count": 15
+                },
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "count": 10
+                },
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "count": 10
+                },
+                {
+                    "itemHrid": "/items/infinity_rune",
+                    "count": 3
+                },
+                {
+                    "itemHrid": "/items/mirror_of_protection",
+                    "count": 10
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 970
+        "sortIndex": 978
     },
     "/items/azure_alembic": {
         "hrid": "/items/azure_alembic",
@@ -6592,6 +6632,42 @@
         "isOpenable": true,
         "sortIndex": 19
     },
+    "/items/balance_rune": {
+        "hrid": "/items/balance_rune",
+        "name": "Balance Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 10000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/infinity_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 971
+    },
     "/items/bamboo_boots": {
         "hrid": "/items/bamboo_boots",
         "name": "Bamboo Boots",
@@ -7338,7 +7414,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 989
+        "sortIndex": 997
     },
     "/items/basic_brewing_charm": {
         "hrid": "/items/basic_brewing_charm",
@@ -7588,7 +7664,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 998
+        "sortIndex": 1006
     },
     "/items/basic_cooking_charm": {
         "hrid": "/items/basic_cooking_charm",
@@ -8050,7 +8126,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 992
+        "sortIndex": 1000
     },
     "/items/basic_foraging_charm": {
         "hrid": "/items/basic_foraging_charm",
@@ -8680,7 +8756,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 986
+        "sortIndex": 994
     },
     "/items/basic_stamina_charm": {
         "hrid": "/items/basic_stamina_charm",
@@ -8901,10 +8977,20 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 20000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 200
+                },
+                {
+                    "itemHrid": "/items/ancient_lumber",
+                    "count": 200
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
@@ -8971,7 +9057,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 995
+        "sortIndex": 1003
     },
     "/items/basic_torch": {
         "hrid": "/items/basic_torch",
@@ -8987,7 +9073,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 983
+        "sortIndex": 991
     },
     "/items/basic_woodcutting_charm": {
         "hrid": "/items/basic_woodcutting_charm",
@@ -9760,14 +9846,44 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 500000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/power_rune",
+                    "count": 50
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/infinity_rune",
+                    "count": 15
+                },
+                {
+                    "itemHrid": "/items/philosophers_stone",
+                    "count": 1
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 971
+        "sortIndex": 979
     },
     "/items/birch_bow": {
         "hrid": "/items/birch_bow",
@@ -16330,6 +16446,42 @@
         },
         "sortIndex": 358
     },
+    "/items/change_rune": {
+        "hrid": "/items/change_rune",
+        "name": "Change Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 5000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/creation_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/change_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 966
+    },
     "/items/channeling_coffee": {
         "hrid": "/items/channeling_coffee",
         "name": "Channeling Coffee",
@@ -16412,6 +16564,42 @@
             }
         ],
         "sortIndex": 165
+    },
+    "/items/chaos_rune": {
+        "hrid": "/items/chaos_rune",
+        "name": "Chaos Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 10000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/power_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 969
     },
     "/items/chaotic_chain": {
         "hrid": "/items/chaotic_chain",
@@ -21271,6 +21459,36 @@
         ],
         "sortIndex": 111
     },
+    "/items/creation_rune": {
+        "hrid": "/items/creation_rune",
+        "name": "Creation Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 5000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/creation_rune",
+                    "dropRate": 0.7,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/change_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 965
+    },
     "/items/crimson_alembic": {
         "hrid": "/items/crimson_alembic",
         "name": "Crimson Alembic",
@@ -23137,7 +23355,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 973
+        "sortIndex": 981
     },
     "/items/crushed_amethyst": {
         "hrid": "/items/crushed_amethyst",
@@ -23210,7 +23428,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 976
+        "sortIndex": 984
     },
     "/items/crushed_garnet": {
         "hrid": "/items/crushed_garnet",
@@ -23283,7 +23501,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 974
+        "sortIndex": 982
     },
     "/items/crushed_jade": {
         "hrid": "/items/crushed_jade",
@@ -23356,7 +23574,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 975
+        "sortIndex": 983
     },
     "/items/crushed_moonstone": {
         "hrid": "/items/crushed_moonstone",
@@ -23429,7 +23647,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 977
+        "sortIndex": 985
     },
     "/items/crushed_pearl": {
         "hrid": "/items/crushed_pearl",
@@ -23502,7 +23720,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 972
+        "sortIndex": 980
     },
     "/items/crushed_philosophers_stone": {
         "hrid": "/items/crushed_philosophers_stone",
@@ -23551,7 +23769,7 @@
                 "creditCount": 20
             }
         ],
-        "sortIndex": 979
+        "sortIndex": 987
     },
     "/items/crushed_sunstone": {
         "hrid": "/items/crushed_sunstone",
@@ -23600,7 +23818,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 978
+        "sortIndex": 986
     },
     "/items/culinary_cape": {
         "hrid": "/items/culinary_cape",
@@ -24805,6 +25023,42 @@
         ],
         "sortIndex": 453
     },
+    "/items/destruction_rune": {
+        "hrid": "/items/destruction_rune",
+        "name": "Destruction Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 5000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/change_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/power_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 967
+    },
     "/items/dodocamel_gauntlets": {
         "hrid": "/items/dodocamel_gauntlets",
         "name": "Dodocamel Gauntlets",
@@ -25205,9 +25459,51 @@
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
-            "transmuteSuccessRate": 0,
-            "transmuteDropTable": null
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/constellation_essence",
+                    "count": 3000
+                }
+            ],
+            "transmuteSuccessRate": 0.96,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/orions_light",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/gemini_sigil",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.115384,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/taurus_horn",
+                    "dropRate": 0.115384,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/crushed_philosophers_stone",
+                    "dropRate": 0.25,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
         },
         "sortIndex": 914
     },
@@ -25232,6 +25528,9 @@
                 "itemHrid": "/items/coin",
                 "count": 18350
             }
+        ],
+        "protectionItemHrids": [
+            "/items/dragon_claw"
         ],
         "alchemyDetail": {
             "bulkMultiplier": 1,
@@ -25667,12 +25966,37 @@
         "categoryHrid": "/item_categories/drink",
         "sellPrice": 200,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
-            "transmuteSuccessRate": 0,
-            "transmuteDropTable": null
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/brewing_essence",
+                    "count": 30
+                }
+            ],
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/dragon_scale_coffee",
+                    "dropRate": 0.7498,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/critical_coffee",
+                    "dropRate": 0.25,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/guzzling_energy",
+                    "dropRate": 0.0002,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
         },
         "consumableDetail": {
             "cooldownDuration": 300000000000,
@@ -27585,16 +27909,42 @@
         "name": "Exchange Orb",
         "description": "Shuffles the unlocked modifiers of a talisman between their lines, so each type takes another line's grade",
         "categoryHrid": "/item_categories/resource",
-        "sellPrice": 300000,
+        "sellPrice": 400000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/change_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/power_rune",
+                    "count": 20
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "count": 10
+                },
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "count": 5
+                },
+                {
+                    "itemHrid": "/items/sunstone",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 968
+        "sortIndex": 977
     },
     "/items/expert_alchemy_charm": {
         "hrid": "/items/expert_alchemy_charm",
@@ -27835,7 +28185,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 991
+        "sortIndex": 999
     },
     "/items/expert_brewing_charm": {
         "hrid": "/items/expert_brewing_charm",
@@ -28093,7 +28443,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 1000
+        "sortIndex": 1008
     },
     "/items/expert_cooking_charm": {
         "hrid": "/items/expert_cooking_charm",
@@ -28576,7 +28926,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 994
+        "sortIndex": 1002
     },
     "/items/expert_foraging_charm": {
         "hrid": "/items/expert_foraging_charm",
@@ -29250,7 +29600,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 988
+        "sortIndex": 996
     },
     "/items/expert_stamina_charm": {
         "hrid": "/items/expert_stamina_charm",
@@ -29484,10 +29834,20 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 600000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/advanced_talisman_core",
+                    "count": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "count": 10
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
@@ -29558,7 +29918,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 997
+        "sortIndex": 1005
     },
     "/items/expert_torch": {
         "hrid": "/items/expert_torch",
@@ -29574,7 +29934,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 985
+        "sortIndex": 993
     },
     "/items/expert_woodcutting_charm": {
         "hrid": "/items/expert_woodcutting_charm",
@@ -30950,14 +31310,56 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 250000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/creation_rune",
+                    "count": 5
+                },
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "count": 5
+                },
+                {
+                    "itemHrid": "/items/power_rune",
+                    "count": 10
+                },
+                {
+                    "itemHrid": "/items/pearl",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/amber",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/garnet",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/jade",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/amethyst",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/moonstone",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 967
+        "sortIndex": 975
     },
     "/items/foragers_bottoms": {
         "hrid": "/items/foragers_bottoms",
@@ -32666,19 +33068,31 @@
             "transmuteDropTable": [
                 {
                     "itemHrid": "/items/orions_light",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/gemini_sigil",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/taurus_horn",
-                    "dropRate": 0.1875,
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
@@ -32690,7 +33104,7 @@
                 }
             ]
         },
-        "sortIndex": 913
+        "sortIndex": 912
     },
     "/items/giant_pouch": {
         "hrid": "/items/giant_pouch",
@@ -40434,6 +40848,36 @@
             }
         ],
         "sortIndex": 882
+    },
+    "/items/infinity_rune": {
+        "hrid": "/items/infinity_rune",
+        "name": "Infinity Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 20000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/infinity_rune",
+                    "dropRate": 0.7,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 972
     },
     "/items/insanity": {
         "hrid": "/items/insanity",
@@ -48186,7 +48630,7 @@
                 "creditCount": 100
             }
         ],
-        "sortIndex": 981
+        "sortIndex": 989
     },
     "/items/mooberry": {
         "hrid": "/items/mooberry",
@@ -48554,16 +48998,42 @@
         "name": "Mutation Orb",
         "description": "Rerolls two random unlocked modifiers on a talisman, up to grade 6",
         "categoryHrid": "/item_categories/resource",
-        "sellPrice": 400000,
+        "sellPrice": 300000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/change_rune",
+                    "count": 15
+                },
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "count": 15
+                },
+                {
+                    "itemHrid": "/items/power_rune",
+                    "count": 15
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/dragon_scale",
+                    "count": 500
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 969
+        "sortIndex": 976
     },
     "/items/mystic_aura": {
         "hrid": "/items/mystic_aura",
@@ -49232,6 +49702,9 @@
                 "count": 45400
             }
         ],
+        "protectionItemHrids": [
+            "/items/orions_star"
+        ],
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
@@ -49291,6 +49764,7 @@
             }
         ],
         "protectionItemHrids": [
+            "/items/orions_star",
             "/items/orions_belt"
         ],
         "baseItemHrids": [
@@ -49324,7 +49798,7 @@
             "levelRequirements": [
                 {
                     "skillHrid": "/skills/total_level",
-                    "level": 1500
+                    "level": 1600
                 }
             ],
             "combatStats": {
@@ -49360,19 +49834,31 @@
             "transmuteDropTable": [
                 {
                     "itemHrid": "/items/orions_light",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/gemini_sigil",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/taurus_horn",
-                    "dropRate": 0.1875,
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
@@ -49384,7 +49870,7 @@
                 }
             ]
         },
-        "sortIndex": 912
+        "sortIndex": 911
     },
     "/items/orions_shield": {
         "hrid": "/items/orions_shield",
@@ -49590,17 +50076,59 @@
         "name": "Orion's Star",
         "description": "Material used in tailoring Orion's Belt",
         "categoryHrid": "/item_categories/resource",
-        "sellPrice": 50000,
+        "sellPrice": 40000,
         "isTradable": true,
         "itemLevel": 95,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
-            "transmuteSuccessRate": 0,
-            "transmuteDropTable": null
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/constellation_essence",
+                    "count": 2000
+                }
+            ],
+            "transmuteSuccessRate": 0.64,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/orions_light",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/gemini_sigil",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.115384,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/taurus_horn",
+                    "dropRate": 0.115384,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/crushed_philosophers_stone",
+                    "dropRate": 0.25,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
         },
-        "sortIndex": 915
+        "sortIndex": 913
     },
     "/items/panda_fluff": {
         "hrid": "/items/panda_fluff",
@@ -51325,7 +51853,7 @@
                 "creditCount": 1150
             }
         ],
-        "sortIndex": 982
+        "sortIndex": 990
     },
     "/items/philosophers_necklace": {
         "hrid": "/items/philosophers_necklace",
@@ -52275,6 +52803,42 @@
         ],
         "sortIndex": 522
     },
+    "/items/power_rune": {
+        "hrid": "/items/power_rune",
+        "name": "Power Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 5000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/power_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 968
+    },
     "/items/precision": {
         "hrid": "/items/precision",
         "name": "Precision",
@@ -52660,6 +53224,42 @@
         "sellPrice": 0,
         "isOpenable": true,
         "sortIndex": 40
+    },
+    "/items/purity_rune": {
+        "hrid": "/items/purity_rune",
+        "name": "Purity Rune",
+        "description": "Material used in crafting talisman orbs",
+        "categoryHrid": "/item_categories/resource",
+        "sellPrice": 10000,
+        "isTradable": true,
+        "itemLevel": 100,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0.5,
+            "transmuteDropTable": [
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/purity_rune",
+                    "dropRate": 0.4,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "sortIndex": 970
     },
     "/items/purple_guild_credit": {
         "hrid": "/items/purple_guild_credit",
@@ -56652,14 +57252,36 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 300000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/creation_rune",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/change_rune",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/destruction_rune",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/star_fragment",
+                    "count": 100
+                },
+                {
+                    "itemHrid": "/items/reshaping_orb",
+                    "count": 1
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 966
+        "sortIndex": 974
     },
     "/items/regal_jewel": {
         "hrid": "/items/regal_jewel",
@@ -57591,14 +58213,28 @@
         "categoryHrid": "/item_categories/resource",
         "sellPrice": 10000,
         "isTradable": true,
+        "itemLevel": 100,
         "alchemyDetail": {
             "bulkMultiplier": 1,
             "isCoinifiable": true,
-            "decomposeItems": null,
+            "decomposeItems": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 50
+                },
+                {
+                    "itemHrid": "/items/ancient_lumber",
+                    "count": 50
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 50
+                }
+            ],
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 965
+        "sortIndex": 973
     },
     "/items/retribution": {
         "hrid": "/items/retribution",
@@ -61754,7 +62390,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 980
+        "sortIndex": 988
     },
     "/items/shield_bash": {
         "hrid": "/items/shield_bash",
@@ -68203,19 +68839,31 @@
             "transmuteDropTable": [
                 {
                     "itemHrid": "/items/orions_light",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/gemini_sigil",
-                    "dropRate": 0.28125,
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.173077,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/taurus_horn",
-                    "dropRate": 0.1875,
+                    "dropRate": 0.115384,
                     "minCount": 1,
                     "maxCount": 1
                 },
@@ -68227,7 +68875,7 @@
                 }
             ]
         },
-        "sortIndex": 911
+        "sortIndex": 915
     },
     "/items/taurus_slasher": {
         "hrid": "/items/taurus_slasher",
@@ -68268,7 +68916,7 @@
                 },
                 {
                     "itemHrid": "/items/holy_sword",
-                    "count": 60
+                    "count": 80
                 },
                 {
                     "itemHrid": "/items/garnet",
@@ -68283,13 +68931,13 @@
             "transmuteDropTable": [
                 {
                     "itemHrid": "/items/taurus_slasher",
-                    "dropRate": 0.75,
+                    "dropRate": 0.72,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/philosophers_stone",
-                    "dropRate": 0.25,
+                    "dropRate": 0.28,
                     "minCount": 1,
                     "maxCount": 1
                 }
@@ -68373,13 +69021,13 @@
             "transmuteDropTable": [
                 {
                     "itemHrid": "/items/taurus_slasher_refined",
-                    "dropRate": 0.45,
+                    "dropRate": 0.42,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
                     "itemHrid": "/items/philosophers_stone",
-                    "dropRate": 0.55,
+                    "dropRate": 0.58,
                     "minCount": 1,
                     "maxCount": 1
                 }

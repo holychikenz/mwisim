@@ -1160,18 +1160,18 @@
         "maxDifficulty": 0,
         "levelRequirement": {
             "skillHrid": "/skills/brewing",
-            "level": 85
+            "level": 100
         },
         "baseTimeCost": 18000000000,
         "experienceGain": {
             "skillHrid": "/skills/brewing",
-            "value": 63
+            "value": 78
         },
         "dropTable": null,
         "essenceDropTable": [
             {
                 "itemHrid": "/items/brewing_essence",
-                "dropRate": 0.09250000000000001,
+                "dropRate": 0.1,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -1179,7 +1179,7 @@
         "rareDropTable": [
             {
                 "itemHrid": "/items/large_artisans_crate",
-                "dropRate": 0.00023958333333333332,
+                "dropRate": 0.0002708333333333334,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -1196,7 +1196,7 @@
                 "count": 1
             },
             {
-                "itemHrid": "/items/holy_milk",
+                "itemHrid": "/items/eternal_milk",
                 "count": 1
             }
         ],
@@ -1209,7 +1209,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 67
+        "sortIndex": 71
     },
     "/actions/brewing/efficiency_tea": {
         "hrid": "/actions/brewing/efficiency_tea",
@@ -3645,7 +3645,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 68
+        "sortIndex": 67
     },
     "/actions/brewing/ultra_defense_coffee": {
         "hrid": "/actions/brewing/ultra_defense_coffee",
@@ -3913,7 +3913,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 71
+        "sortIndex": 70
     },
     "/actions/brewing/ultra_melee_coffee": {
         "hrid": "/actions/brewing/ultra_melee_coffee",
@@ -4073,7 +4073,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 69
+        "sortIndex": 68
     },
     "/actions/brewing/ultra_stamina_coffee": {
         "hrid": "/actions/brewing/ultra_stamina_coffee",
@@ -4181,7 +4181,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 70
+        "sortIndex": 69
     },
     "/actions/brewing/ultra_woodcutting_tea": {
         "hrid": "/actions/brewing/ultra_woodcutting_tea",
@@ -14299,7 +14299,7 @@
             },
             {
                 "itemHrid": "/items/holy_sword",
-                "count": 60
+                "count": 80
             },
             {
                 "itemHrid": "/items/garnet",
@@ -16846,7 +16846,7 @@
                         ]
                     },
                     "15": {
-                        "maxSpawnCount": 4,
+                        "maxSpawnCount": 5,
                         "maxTotalStrength": 350,
                         "spawns": [
                             {
@@ -24889,6 +24889,78 @@
         "buffs": null,
         "sortIndex": 130
     },
+    "/actions/crafting/attunement_orb": {
+        "hrid": "/actions/crafting/attunement_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Attunement Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 20000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/creation_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/chaos_rune",
+                "count": 15
+            },
+            {
+                "itemHrid": "/items/purity_rune",
+                "count": 10
+            },
+            {
+                "itemHrid": "/items/balance_rune",
+                "count": 10
+            },
+            {
+                "itemHrid": "/items/infinity_rune",
+                "count": 3
+            },
+            {
+                "itemHrid": "/items/mirror_of_protection",
+                "count": 10
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/attunement_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 203
+    },
     "/actions/crafting/basic_alchemy_charm": {
         "hrid": "/actions/crafting/basic_alchemy_charm",
         "function": "/action_functions/production",
@@ -25577,6 +25649,78 @@
         "buffs": null,
         "sortIndex": 26
     },
+    "/actions/crafting/binding_orb": {
+        "hrid": "/actions/crafting/binding_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Binding Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 40000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/power_rune",
+                "count": 50
+            },
+            {
+                "itemHrid": "/items/chaos_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/purity_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/balance_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/infinity_rune",
+                "count": 15
+            },
+            {
+                "itemHrid": "/items/philosophers_stone",
+                "count": 1
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/binding_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 204
+    },
     "/actions/crafting/birch_bow": {
         "hrid": "/actions/crafting/birch_bow",
         "function": "/action_functions/production",
@@ -26059,7 +26203,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 202
+        "sortIndex": 208
     },
     "/actions/crafting/blazing_trident": {
         "hrid": "/actions/crafting/blazing_trident",
@@ -26171,7 +26315,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 207
+        "sortIndex": 213
     },
     "/actions/crafting/blooming_trident": {
         "hrid": "/actions/crafting/blooming_trident",
@@ -26283,7 +26427,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 206
+        "sortIndex": 212
     },
     "/actions/crafting/catalyst_of_coinification": {
         "hrid": "/actions/crafting/catalyst_of_coinification",
@@ -27019,7 +27163,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 200
+        "sortIndex": 206
     },
     "/actions/crafting/constellation_entry_key": {
         "hrid": "/actions/crafting/constellation_entry_key",
@@ -27083,7 +27227,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 199
+        "sortIndex": 205
     },
     "/actions/crafting/crushed_amber": {
         "hrid": "/actions/crafting/crushed_amber",
@@ -27611,7 +27755,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 203
+        "sortIndex": 209
     },
     "/actions/crafting/earrings_of_armor": {
         "hrid": "/actions/crafting/earrings_of_armor",
@@ -28140,6 +28284,74 @@
         "maxPartySize": 0,
         "buffs": null,
         "sortIndex": 155
+    },
+    "/actions/crafting/exchange_orb": {
+        "hrid": "/actions/crafting/exchange_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Exchange Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 20000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/change_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "count": 20
+            },
+            {
+                "itemHrid": "/items/chaos_rune",
+                "count": 10
+            },
+            {
+                "itemHrid": "/items/purity_rune",
+                "count": 5
+            },
+            {
+                "itemHrid": "/items/sunstone",
+                "count": 100
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/exchange_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 202
     },
     "/actions/crafting/expert_alchemy_charm": {
         "hrid": "/actions/crafting/expert_alchemy_charm",
@@ -29316,6 +29528,90 @@
         "maxPartySize": 0,
         "buffs": null,
         "sortIndex": 74
+    },
+    "/actions/crafting/focus_orb": {
+        "hrid": "/actions/crafting/focus_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Focus Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 6000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/creation_rune",
+                "count": 5
+            },
+            {
+                "itemHrid": "/items/destruction_rune",
+                "count": 5
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "count": 10
+            },
+            {
+                "itemHrid": "/items/pearl",
+                "count": 100
+            },
+            {
+                "itemHrid": "/items/amber",
+                "count": 100
+            },
+            {
+                "itemHrid": "/items/garnet",
+                "count": 100
+            },
+            {
+                "itemHrid": "/items/jade",
+                "count": 100
+            },
+            {
+                "itemHrid": "/items/amethyst",
+                "count": 100
+            },
+            {
+                "itemHrid": "/items/moonstone",
+                "count": 100
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/focus_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 200
     },
     "/actions/crafting/frost_staff": {
         "hrid": "/actions/crafting/frost_staff",
@@ -31761,6 +32057,74 @@
         "buffs": null,
         "sortIndex": 125
     },
+    "/actions/crafting/mutation_orb": {
+        "hrid": "/actions/crafting/mutation_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Mutation Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 12000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/change_rune",
+                "count": 15
+            },
+            {
+                "itemHrid": "/items/destruction_rune",
+                "count": 15
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "count": 15
+            },
+            {
+                "itemHrid": "/items/chaos_rune",
+                "count": 8
+            },
+            {
+                "itemHrid": "/items/dragon_scale",
+                "count": 500
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/mutation_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 201
+    },
     "/actions/crafting/necklace_of_efficiency": {
         "hrid": "/actions/crafting/necklace_of_efficiency",
         "function": "/action_functions/production",
@@ -32047,7 +32411,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 201
+        "sortIndex": 207
     },
     "/actions/crafting/philosophers_earrings": {
         "hrid": "/actions/crafting/philosophers_earrings",
@@ -33239,6 +33603,70 @@
         "buffs": null,
         "sortIndex": 114
     },
+    "/actions/crafting/reforging_orb": {
+        "hrid": "/actions/crafting/reforging_orb",
+        "function": "/action_functions/production",
+        "type": "/action_types/crafting",
+        "category": "/action_categories/crafting/talisman",
+        "name": "Reforging Orb",
+        "maxDifficulty": 0,
+        "levelRequirement": {
+            "skillHrid": "/skills/crafting",
+            "level": 100
+        },
+        "baseTimeCost": 60000000000,
+        "experienceGain": {
+            "skillHrid": "/skills/crafting",
+            "value": 3000
+        },
+        "dropTable": null,
+        "essenceDropTable": [
+            {
+                "itemHrid": "/items/crafting_essence",
+                "dropRate": 0.3333333333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_artisans_crate",
+                "dropRate": 0.0009027777777777778,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "upgradeItemHrid": "/items/reshaping_orb",
+        "retainAllEnhancement": false,
+        "inputItems": [
+            {
+                "itemHrid": "/items/creation_rune",
+                "count": 4
+            },
+            {
+                "itemHrid": "/items/change_rune",
+                "count": 4
+            },
+            {
+                "itemHrid": "/items/destruction_rune",
+                "count": 4
+            },
+            {
+                "itemHrid": "/items/star_fragment",
+                "count": 100
+            }
+        ],
+        "outputItems": [
+            {
+                "itemHrid": "/items/reforging_orb",
+                "count": 1
+            }
+        ],
+        "combatZoneInfo": null,
+        "maxPartySize": 0,
+        "buffs": null,
+        "sortIndex": 199
+    },
     "/actions/crafting/reshaping_orb": {
         "hrid": "/actions/crafting/reshaping_orb",
         "function": "/action_functions/production",
@@ -33253,7 +33681,7 @@
         "baseTimeCost": 30000000000,
         "experienceGain": {
             "skillHrid": "/skills/crafting",
-            "value": 864
+            "value": 3240
         },
         "dropTable": null,
         "essenceDropTable": [
@@ -33276,12 +33704,16 @@
         "retainAllEnhancement": false,
         "inputItems": [
             {
+                "itemHrid": "/items/eternal_cheese",
+                "count": 50
+            },
+            {
                 "itemHrid": "/items/ancient_lumber",
-                "count": 20
+                "count": 50
             },
             {
                 "itemHrid": "/items/dragon_leather",
-                "count": 20
+                "count": 50
             }
         ],
         "outputItems": [
@@ -33809,7 +34241,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 205
+        "sortIndex": 211
     },
     "/actions/crafting/sinister_chest_key": {
         "hrid": "/actions/crafting/sinister_chest_key",
@@ -34097,7 +34529,7 @@
         "combatZoneInfo": null,
         "maxPartySize": 0,
         "buffs": null,
-        "sortIndex": 204
+        "sortIndex": 210
     },
     "/actions/crafting/treant_shield": {
         "hrid": "/actions/crafting/treant_shield",
