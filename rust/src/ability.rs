@@ -48,6 +48,7 @@ impl AbilityEffect {
             silence_chance: 0.0,
             stun_chance: 0.0,
             pierce_chance: 0.0,
+            hp_drain_ratio: 0.0, // the repeat is damage only
             buffs: None,
             ..self.clone()
         }

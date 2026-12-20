@@ -950,7 +950,14 @@ impl Unit {
         self.is_blinded = false;
         self.blind_expire_time = None;
         self.charge_end = None;
-        self.cd.cs.damage_taken = 0.0;
+        // Drop the buff part only: a player's gear (talisman Damage Taken lines) keeps its share.
+        let gear = crate::generated::EQUIPMENT_COMBAT_STATS.iter().position(|n| *n == "damageTaken");
+        self.cd.cs.damage_taken = match (self.player(), gear) {
+            (Some(p), Some(i)) => p.totals[i],
+            _ => 0.0,
+        };
+        // A banked Overkill does not outlive a reset, death or respawn [U].
+        self.overkill_bank = 0.0;
     }
 
     /// `reset(currentTime = 0)`. `random_start` is resolveMonsterStartCooldown() === "random".

@@ -457,6 +457,14 @@ fn overkill_banks_excess_and_spends_it_on_the_next_hit() {
 }
 
 #[test]
+fn a_reset_drops_the_overkill_bank() {
+    let mut u = duel_unit(1, 1e6, 0.0, 0.0, 100.0);
+    u.overkill_bank = 500.0;
+    u.clear_ccs();
+    assert_eq!(u.overkill_bank, 0.0);
+}
+
+#[test]
 fn talisman_lines_add_with_belt_power_and_slots() {
     if without_patch_data() {
         return;
