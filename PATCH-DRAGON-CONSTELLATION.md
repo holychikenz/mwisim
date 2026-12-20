@@ -97,7 +97,10 @@ attacks; exactly 50% does not count.
 ## Talismans (`player.rs` `add_talisman_lines`, `utilities.rs`, `simulator.rs`)
 
 - **Input**: `PlayerDto.talismans`, `[{modifiers: [{hrid, grade}]}]` in belt-slot order. The UI importer
-  (`characterToStore.js`) fills it from a combat loadout's `talismanIdMap`; combat talismans only.
+  (`characterToStore.js`) fills it from a combat loadout's `talismanIdMap`; combat talismans only, an empty slot
+  kept in place. The store keeps them per loadout (`LOADOUT_KEYS`) and the import set carries `talismans`.
+  Not yet: the `worn` fallback (a character with no combat loadouts) imports none, and MWIX's Sim Party bridge
+  sends none until its import set adds the field.
 - **Lines**: each adds `gradeValues[grade-1] × (1 + talismanPower)` to every stat in its `keys`. `talismanPower` and
   `talismanSlots` come from the worn belt; talismans past the slot count are ignored.
 - **Specials** (dev, 2026-12-12):
@@ -106,10 +109,10 @@ attacks; exactly 50% does not count.
   - Consistency: auto attacks only: min = max(normal min, consistency × max).
   - Overkill: on a kill, `floor(overkill × excess)` is stored `[U: whole points]` and added after mitigation to the
     next successful hit. An ability spends it on the cast's first target only; auto attacks on any hit. `[U]` A new
-    kill overwrites the store.
+    kill overwrites the store; a reset, death, respawn or revive empties it.
   - Echo: one roll per cast; on success each damage hit repeats at half damage with its own hit and crit rolls (the
     armor/OR part halved too), with no DoT, CC, buffs, pierce or Overkill, not feeding `isPerDamageDealt` buffs. Each
-    heal repeats at half strength `[U: floor of half a fresh roll]`.
+    heal repeats at half strength `[U: floor of half a fresh roll]`. The repeat drains no HP `[U]`.
   - Fortify: every enemy attack on the unit, hit or miss, adds a stack of `fortify` × armor and each resistance for
     5 s, at most 3 stacks `[U: a fourth refreshes the oldest; a ratio of the base value]`.
 - A talisman-free run is bit-identical: no new RNG draws, every multiplier exactly 1.
