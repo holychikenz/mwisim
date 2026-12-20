@@ -14,10 +14,9 @@
 const KEY = 'csim_experimental';
 
 export const EXPERIMENTAL_DEFAULTS = Object.freeze({
-  // "auto"   = labyrinth gets "half", everything else "random" — each context
-  //            gets the model measured for it (see simSettings.js)
-  // "random" = force upstream everywhere (U[0.5, 1.0)*CD, mean 0.75)
-  // "half"   = force a flat 0.5*CD everywhere
+  // "auto"   = "random" everywhere since the dragon patch
+  // "random" = U[0.3, 0.7)*CD (specials U[0.1, 0.4)) everywhere
+  // "half"   = the midpoint, 0.5*CD (specials 0.25*CD), everywhere
   monsterStartCooldown: 'auto'
   // The engine is always the wasm twin (engine-retirement); an old stored `engine` key is ignored.
 });

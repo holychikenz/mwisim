@@ -250,6 +250,8 @@ export function resolvePlayer(character, loadout) {
   // header's party-wide knobs", and manufacturing one from the other is the bug
   // this whole distinction exists to prevent.
   if (has(c, 'guildShrines')) player.guildShrines = c.guildShrines;
+  // Absent unless the loadout has talismans, so a talisman-free DTO is byte-identical to before.
+  if (Array.isArray(l.talismans) && l.talismans.length) player.talismans = l.talismans;
   return player;
 }
 

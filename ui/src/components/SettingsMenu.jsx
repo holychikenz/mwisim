@@ -79,8 +79,9 @@ export function SettingsMenu({ settings, onChange }) {
           <Text size="xs" c="dimmed">
             How much of an ability's cooldown a monster still owes when the
             fight starts. <b>Auto</b> (default) uses the model measured for each
-            context: a flat 0.5 × cooldown in the labyrinth, and a uniform draw
-            on 0.5–1.0 × cooldown (mean 0.75) in zone and dungeon combat.
+            context: since the dragon patch, a uniform draw on 0.3–0.7 × cooldown
+            (0.1–0.4 for auras, Insanity, Invincible, Promote and Revive) everywhere,
+            the labyrinth included. Half takes the midpoint (0.5, or 0.25).
             <b> Random</b> and <b>Half</b> force one model everywhere, for A/B
             work.
           </Text>
