@@ -263,6 +263,13 @@ test('a saved or imported enhancement level reaches the engine as a whole number
   assert.equal(imported.equipment['/equipment_types/main_hand'].enhancementLevel, 6);
 });
 
+test('imported talismans keep only well-formed lines and their belt slots', () => {
+  const { talismans } = exportFormatToPlayer({ talismans: [
+    null, { modifiers: [{ hrid: '/talisman_modifiers/smite', grade: '2' }, { hrid: '/talisman_modifiers/echo', grade: 3, x: 1 }] }, {}
+  ] }, 1);
+  assert.deepEqual(talismans, [{ modifiers: [] }, { modifiers: [{ hrid: '/talisman_modifiers/echo', grade: 3 }] }, { modifiers: [] }]);
+});
+
 test('the version gate backs up rather than mangles', () => {
   localStorage.clear();
   const FALLBACK = { schemaVersion: 2, party: {}, selectedPlayers: [1] };

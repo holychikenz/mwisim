@@ -1806,7 +1806,8 @@ function App() {
     const row = headlineRow(r.rows);
     if (row) loopTool.apply(row, r.meta.subject);
     setPartyLoop(l => ({ ...nextPartyStep(l, !!row),
-      pruned: l.kind === 'ability' ? { ...l.pruned, [slot]: prunedAfterTurn(l.pruned?.[slot], r.rows, !!row) } : l.pruned }));
+      // An applied change moves every member's baseline (party fights), so every prune list starts again.
+      pruned: l.kind !== 'ability' ? l.pruned : row ? {} : { ...l.pruned, [slot]: prunedAfterTurn(l.pruned?.[slot], r.rows, false) } }));
   }, [partyLoop, loopTool, loopPayload, loopReady, selectedParty, subjectSlot, startSubjectRun]);
   const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
   const togglePartyLoop = useCallback((kind) => {
