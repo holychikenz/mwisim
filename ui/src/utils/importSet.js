@@ -94,7 +94,8 @@ export function playerToExportFormat(player, zone, difficultyTier, duration) {
     guildShrines: player.guildShrines || {},
     personalBuffs: player.personalBuffs || [],
     abilityMemory: player.abilityMemory || {},
-    abilityMemoryVersion: ABILITY_MEMORY_VERSION
+    abilityMemoryVersion: ABILITY_MEMORY_VERSION,
+    talismans: player.talismans || []
   };
 }
 
@@ -136,6 +137,8 @@ export function exportFormatToPlayer(data, playerId) {
   if (data.guildShrines && typeof data.guildShrines === 'object') {
     player.guildShrines = data.guildShrines;
   }
+  // Combat talismans in belt-slot order; absent when none, so a talisman-free player is unchanged.
+  if (Array.isArray(data.talismans) && data.talismans.length) player.talismans = data.talismans;
 
   // Parse equipment
   if (data.player?.equipment && Array.isArray(data.player.equipment)) {

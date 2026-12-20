@@ -63,7 +63,8 @@ export const LOADOUT_KEYS = Object.freeze([
   'food',
   'drinks',
   'abilities',
-  'triggerMemory'
+  'triggerMemory',
+  'talismans'
 ]);
 
 const LEVEL_FIELDS = Object.freeze([
@@ -102,7 +103,8 @@ export function createLoadout() {
     food: [null, null, null],
     drinks: [null, null, null],
     abilities: [null, null, null, null, null],
-    triggerMemory: {}
+    triggerMemory: {},
+    talismans: []
   };
 }
 
@@ -308,7 +310,8 @@ export function splitPlayer(flat) {
     food: Array.isArray(p.food) ? p.food : [null, null, null],
     drinks: Array.isArray(p.drinks) ? p.drinks : [null, null, null],
     abilities,
-    triggerMemory
+    triggerMemory,
+    talismans: Array.isArray(p.talismans) ? p.talismans : []
   };
   return { character, loadout };
 }
