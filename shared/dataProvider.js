@@ -22,6 +22,7 @@ import _houseRoomDetailMap from "../src/combatsimulator/data/houseRoomDetailMap.
 import _itemDetailMap from "../src/combatsimulator/data/itemDetailMap.json";
 import _labyrinthCrateDetailMap from "../src/combatsimulator/data/labyrinthCrateDetailMap.json";
 import _guildTrialDetailMap from "../src/combatsimulator/data/guildTrialDetailMap.json";
+import _talismanModifierDetailMap from "../src/combatsimulator/data/talismanModifierDetailMap.json";
 
 // ---- Mutable copies that consumers import -----------------------------------
 export const abilityDetailMap = { ..._abilityDetailMap };
@@ -41,3 +42,5 @@ export const houseRoomDetailMap = { ..._houseRoomDetailMap };
 export const itemDetailMap = { ..._itemDetailMap };
 export const labyrinthCrateDetailMap = { ..._labyrinthCrateDetailMap };
 export const guildTrialDetailMap = { ..._guildTrialDetailMap };
+// Empty until the Constellation patch is live (talismans inert); the wasm twin reads it (TWIN_DATA_NAMES).
+export const talismanModifierDetailMap = { ..._talismanModifierDetailMap };

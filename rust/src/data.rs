@@ -35,6 +35,9 @@ pub struct RawBuff {
     pub multiplier_for_skill_hrid: Option<String>,
     #[serde(default)]
     pub multiplier_per_skill_level: Option<f64>,
+    /// Dragon patch: Shield Bash's buffs scale with the damage the cast dealt.
+    #[serde(default)]
+    pub is_per_damage_dealt: bool,
 }
 
 /// A buff number. null is 0, as every JS use site makes it (arithmetic, `?? 0`, `|| 0`).
@@ -96,6 +99,10 @@ pub struct AbilityEffectData {
     pub armor_damage_ratio: f64,
     #[serde(default = "nan")]
     pub armor_damage_ratio_level_bonus: f64,
+    #[serde(default)]
+    pub overall_resistance_damage_ratio: f64,
+    #[serde(default)]
+    pub overall_resistance_damage_ratio_level_bonus: f64,
     #[serde(default = "nan")]
     pub hp_drain_ratio: f64,
     #[serde(default = "nan")]
@@ -132,6 +139,9 @@ pub struct AbilityData {
     pub cast_duration: f64,
     #[serde(default)]
     pub is_special_ability: bool,
+    /// Dragon patch: castDuration is a charge that stun or silence interrupts.
+    #[serde(default)]
+    pub is_charged: bool,
     #[serde(default)]
     pub ability_effects: Vec<AbilityEffectData>,
     #[serde(default)]
@@ -351,6 +361,17 @@ struct RawGameData {
     item_detail_map: FastMap<String, ItemData>,
     #[serde(default)]
     labyrinth_crate_detail_map: FastMap<String, Value>,
+    #[serde(default)]
+    talisman_modifier_detail_map: FastMap<String, TalismanModifierData>,
+}
+
+/// One talisman line: its stat keys (game casing, e.g. `StabDamage`) and the value per grade.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TalismanModifierData {
+    pub talisman_type_hrid: String,
+    pub keys: Vec<String>,
+    pub grade_values: Vec<f64>,
 }
 
 /// generated/statSchema.js's per-block source, built once per monster (H15).
@@ -382,6 +403,7 @@ pub struct GameData {
     pub house_rooms: FastMap<String, HouseRoomData>,
     pub items: FastMap<String, ItemData>,
     pub labyrinth_crates: FastMap<String, Value>,
+    pub talisman_modifiers: FastMap<String, TalismanModifierData>,
 }
 
 /// `value != null` as a number: absent, null and non-numbers are None.
@@ -441,6 +463,7 @@ impl GameData {
             house_rooms: raw.house_room_detail_map,
             items: raw.item_detail_map,
             labyrinth_crates: raw.labyrinth_crate_detail_map,
+            talisman_modifiers: raw.talisman_modifier_detail_map,
         })
     }
 }

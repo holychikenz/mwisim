@@ -69,6 +69,22 @@ pub struct PlayerDto {
     pub debuff_on_level_gap: Option<Value>,
     #[serde(default)]
     pub extra_buffs: Option<Vec<RawBuff>>,
+    /// Equipped talismans, in slot order; only as many as the belt has slots count.
+    #[serde(default)]
+    pub talismans: Option<Vec<TalismanDto>>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TalismanDto {
+    pub modifiers: Vec<TalismanLineDto>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TalismanLineDto {
+    pub hrid: String,
+    pub grade: f64,
 }
 
 #[derive(Deserialize, Clone, Debug)]

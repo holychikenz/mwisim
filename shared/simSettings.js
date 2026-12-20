@@ -19,9 +19,11 @@
 // What fraction of an ability's cooldown a monster still has to wait when the
 // fight begins.
 //
-//   "auto"   (default)  labyrinth → "half", everything else → "random"
-//   "random" (upstream) remaining ~ U[0.5*CD, 1.0*CD)   → mean 0.75*CD
-//   "half"   (measured) remaining  = 0.5*CD exactly     → mean 0.50*CD
+// Since the Dragon patch (PATCH-DRAGON-CONSTELLATION.md; dev-confirmed):
+//   "auto"   (default)  "random" everywhere, the labyrinth and trials included
+//   "random"            remaining ~ U[0.3, 0.7)*CD; specials U[0.1, 0.4)*CD
+//   "half"              the midpoint, 0.5*CD (specials 0.25*CD)
+// Everything below is the PRE-patch model and its evidence, kept for the record.
 //
 // The split is measured, not assumed. Two websocket captures of live play were
 // fitted REFERENCE-FREE: if every ability in an encounter owes the same

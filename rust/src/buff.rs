@@ -57,6 +57,7 @@ pub struct Buff {
     pub duration: f64,
     pub multiplier_for_skill_hrid: S,
     pub multiplier_per_skill_level: f64,
+    pub is_per_damage_dealt: bool,
 }
 
 impl Buff {
@@ -71,6 +72,7 @@ impl Buff {
             duration: b.duration,
             multiplier_for_skill_hrid: s(b.multiplier_for_skill_hrid.as_deref().unwrap_or("")),
             multiplier_per_skill_level: b.multiplier_per_skill_level.unwrap_or(0.0),
+            is_per_damage_dealt: b.is_per_damage_dealt,
         })
     }
 
@@ -85,6 +87,7 @@ impl Buff {
             duration: b.duration,
             multiplier_for_skill_hrid: s(b.multiplier_for_skill_hrid.as_deref().unwrap_or("")),
             multiplier_per_skill_level: b.multiplier_per_skill_level.unwrap_or(f64::NAN),
+            is_per_damage_dealt: b.is_per_damage_dealt,
         })
     }
 
@@ -99,6 +102,7 @@ impl Buff {
             duration,
             multiplier_for_skill_hrid: s(""),
             multiplier_per_skill_level: f64::NAN,
+            is_per_damage_dealt: false,
         }
     }
 }

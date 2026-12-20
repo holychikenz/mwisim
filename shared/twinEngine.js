@@ -32,6 +32,7 @@ export const TWIN_DATA_NAMES = [
   'houseRoomDetailMap',
   'itemDetailMap',
   'labyrinthCrateDetailMap',
+  'talismanModifierDetailMap',
 ];
 
 /** The twin's request shapes, written once; every seam builds its request here. */
