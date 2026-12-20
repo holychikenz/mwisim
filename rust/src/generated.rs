@@ -74,6 +74,14 @@ pub const EQUIPMENT_COMBAT_STATS: &[&str] = &[
     "rangedExperience",
     "magicExperience",
     "retaliation",
+    "finisher",
+    "damageTaken",
+    "smite",
+    "shatter",
+    "overkill",
+    "echo",
+    "fortify",
+    "consistency",
 ];
 
 pub const MONSTER_ZEROED_COMBAT_STATS: &[&str] = &[
@@ -140,6 +148,7 @@ pub const MONSTER_ZEROED_COMBAT_STATS: &[&str] = &[
     "autoAttackDamage",
     "abilityDamage",
     "retaliation",
+    "damageTaken",
 ];
 
 pub const MONSTER_RESIDUAL_STATS: &[&str] = &[
@@ -157,6 +166,7 @@ pub const TRIGGER_CONDITION_KINDS: &[(&str, &str)] = &[
     ("/combat_trigger_conditions/blind_status", "BLIND_STATUS"),
     ("/combat_trigger_conditions/boss_status", "BOSS_STATUS"),
     ("/combat_trigger_conditions/channeling_coffee", "EXACT_BUFF"),
+    ("/combat_trigger_conditions/charging_status", "CHARGING_STATUS"),
     ("/combat_trigger_conditions/crippling_slash", "EXACT_BUFF"),
     ("/combat_trigger_conditions/critical_aura", "PREFIX_BUFF"),
     ("/combat_trigger_conditions/critical_coffee", "PREFIX_BUFF"),
@@ -164,6 +174,7 @@ pub const TRIGGER_CONDITION_KINDS: &[(&str, &str)] = &[
     ("/combat_trigger_conditions/current_mp", "CURRENT_MP"),
     ("/combat_trigger_conditions/curse", "EXACT_BUFF"),
     ("/combat_trigger_conditions/defense_coffee", "EXACT_BUFF"),
+    ("/combat_trigger_conditions/dragon_scale_coffee", "EXACT_BUFF"),
     ("/combat_trigger_conditions/elemental_affinity", "PREFIX_BUFF"),
     ("/combat_trigger_conditions/elusiveness", "EXACT_BUFF"),
     ("/combat_trigger_conditions/enrage", "PREFIX_BUFF"),
@@ -234,12 +245,14 @@ pub const BUFF_TYPE_NAMES: &[&str] = &[
     "/buff_types/damage",
     "/buff_types/damage_taken",
     "/buff_types/defense_level",
+    "/buff_types/dragonbreath_resistance",
     "/buff_types/efficiency",
     "/buff_types/elemental_thorns",
     "/buff_types/enhancing_level",
     "/buff_types/enhancing_success",
     "/buff_types/essence_find",
     "/buff_types/evasion",
+    "/buff_types/expose",
     "/buff_types/fire_amplify",
     "/buff_types/fire_resistance",
     "/buff_types/foraging_level",
@@ -294,4 +307,5 @@ pub const TWIN_DATA_NAMES: &[&str] = &[
     "houseRoomDetailMap",
     "itemDetailMap",
     "labyrinthCrateDetailMap",
+    "talismanModifierDetailMap",
 ];
