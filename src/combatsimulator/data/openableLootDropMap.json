@@ -156,15 +156,9 @@
         },
         {
             "itemHrid": "/items/chimerical_refinement_shard",
-            "dropRate": 0.03,
+            "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.05,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/constellation_chest": [
@@ -316,15 +310,9 @@
         },
         {
             "itemHrid": "/items/constellation_refinement_shard",
-            "dropRate": 0.03,
+            "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.1,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/enchanted_chest": [
@@ -512,15 +500,9 @@
         },
         {
             "itemHrid": "/items/enchanted_refinement_shard",
-            "dropRate": 0.03,
+            "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.07,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/labyrinth_refinement_chest": [
@@ -535,12 +517,6 @@
             "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.04,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/large_artisans_crate": [
@@ -1070,15 +1046,9 @@
         },
         {
             "itemHrid": "/items/pirate_refinement_shard",
-            "dropRate": 0.03,
+            "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.08,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/purdoras_box_combat": [
@@ -1221,6 +1191,12 @@
             "dropRate": 0.05,
             "minCount": 1,
             "maxCount": 2
+        },
+        {
+            "itemHrid": "/items/explorers_compass",
+            "dropRate": 0.02,
+            "minCount": 1,
+            "maxCount": 1
         },
         {
             "itemHrid": "/items/gatherer_cape",
@@ -1470,15 +1446,9 @@
         },
         {
             "itemHrid": "/items/sinister_refinement_shard",
-            "dropRate": 0.03,
+            "dropRate": 0.05,
             "minCount": 5,
             "maxCount": 10
-        },
-        {
-            "itemHrid": "/items/purity_rune",
-            "dropRate": 0.06,
-            "minCount": 1,
-            "maxCount": 1
         }
     ],
     "/items/small_artisans_crate": [
