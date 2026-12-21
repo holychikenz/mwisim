@@ -465,6 +465,15 @@ fn a_reset_drops_the_overkill_bank() {
 }
 
 #[test]
+fn a_removed_talisman_line_has_no_effect() {
+    use crate::request::{TalismanDto, TalismanLineDto};
+    let gone = TalismanDto { modifiers: vec![TalismanLineDto { hrid: "/talisman_modifiers/milking_rare_find".into(), grade: 3.0 }] };
+    let mut totals = vec![0.0; crate::generated::EQUIPMENT_COMBAT_STATS.len()];
+    crate::player::add_talisman_lines_for_test(data(), &[gone], 1.0, 0.0, &mut totals).unwrap();
+    assert!(totals.iter().all(|t| *t == 0.0));
+}
+
+#[test]
 fn talisman_lines_add_with_belt_power_and_slots() {
     if without_patch_data() {
         return;

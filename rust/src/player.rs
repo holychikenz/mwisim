@@ -74,7 +74,8 @@ fn add_talisman_lines(data: &GameData, talismans: &[crate::request::TalismanDto]
             break;
         }
         for line in &t.modifiers {
-            let m = data.talisman_modifiers.get(&line.hrid).ok_or_else(|| format!("unknown talisman modifier {}", line.hrid))?;
+            // A line the game has since removed shows blank with no effect until rerolled (2026-12-21 patch).
+            let Some(m) = data.talisman_modifiers.get(&line.hrid) else { continue };
             if !m.talisman_type_hrid.ends_with("/combat") {
                 return Err(format!("talisman modifier {} is not a combat line", line.hrid));
             }
