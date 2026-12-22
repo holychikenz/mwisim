@@ -247,13 +247,13 @@
             "maxCount": 1
         },
         {
-            "itemHrid": "/items/orions_light",
+            "itemHrid": "/items/gemini_sigil",
             "dropRate": 0.03,
             "minCount": 1,
             "maxCount": 1
         },
         {
-            "itemHrid": "/items/gemini_sigil",
+            "itemHrid": "/items/orions_light",
             "dropRate": 0.03,
             "minCount": 1,
             "maxCount": 1

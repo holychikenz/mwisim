@@ -2228,7 +2228,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 974
+        "sortIndex": 985
     },
     "/items/advanced_task_badge": {
         "hrid": "/items/advanced_task_badge",
@@ -5067,7 +5067,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 989
+        "sortIndex": 1000
     },
     "/items/azure_alembic": {
         "hrid": "/items/azure_alembic",
@@ -6638,7 +6638,7 @@
                 }
             ]
         },
-        "sortIndex": 982
+        "sortIndex": 993
     },
     "/items/bamboo_boots": {
         "hrid": "/items/bamboo_boots",
@@ -8956,7 +8956,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 973
+        "sortIndex": 984
     },
     "/items/basic_task_badge": {
         "hrid": "/items/basic_task_badge",
@@ -9815,7 +9815,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 990
+        "sortIndex": 1001
     },
     "/items/birch_bow": {
         "hrid": "/items/birch_bow",
@@ -16412,7 +16412,7 @@
                 }
             ]
         },
-        "sortIndex": 977
+        "sortIndex": 988
     },
     "/items/channeling_coffee": {
         "hrid": "/items/channeling_coffee",
@@ -16531,7 +16531,7 @@
                 }
             ]
         },
-        "sortIndex": 980
+        "sortIndex": 991
     },
     "/items/chaotic_chain": {
         "hrid": "/items/chaotic_chain",
@@ -21419,7 +21419,7 @@
                 }
             ]
         },
-        "sortIndex": 976
+        "sortIndex": 987
     },
     "/items/crimson_alembic": {
         "hrid": "/items/crimson_alembic",
@@ -23287,7 +23287,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 992
+        "sortIndex": 974
     },
     "/items/crushed_amethyst": {
         "hrid": "/items/crushed_amethyst",
@@ -23360,7 +23360,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 995
+        "sortIndex": 977
     },
     "/items/crushed_garnet": {
         "hrid": "/items/crushed_garnet",
@@ -23433,7 +23433,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 993
+        "sortIndex": 975
     },
     "/items/crushed_jade": {
         "hrid": "/items/crushed_jade",
@@ -23506,7 +23506,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 994
+        "sortIndex": 976
     },
     "/items/crushed_moonstone": {
         "hrid": "/items/crushed_moonstone",
@@ -23579,7 +23579,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 996
+        "sortIndex": 978
     },
     "/items/crushed_pearl": {
         "hrid": "/items/crushed_pearl",
@@ -23652,7 +23652,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 991
+        "sortIndex": 973
     },
     "/items/crushed_philosophers_stone": {
         "hrid": "/items/crushed_philosophers_stone",
@@ -23701,7 +23701,7 @@
                 "creditCount": 20
             }
         ],
-        "sortIndex": 998
+        "sortIndex": 980
     },
     "/items/crushed_sunstone": {
         "hrid": "/items/crushed_sunstone",
@@ -23750,7 +23750,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 997
+        "sortIndex": 979
     },
     "/items/culinary_cape": {
         "hrid": "/items/culinary_cape",
@@ -24989,7 +24989,7 @@
                 }
             ]
         },
-        "sortIndex": 978
+        "sortIndex": 989
     },
     "/items/dodocamel_gauntlets": {
         "hrid": "/items/dodocamel_gauntlets",
@@ -25400,13 +25400,13 @@
             "transmuteSuccessRate": 0.96,
             "transmuteDropTable": [
                 {
-                    "itemHrid": "/items/orions_light",
+                    "itemHrid": "/items/gemini_sigil",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
-                    "itemHrid": "/items/gemini_sigil",
+                    "itemHrid": "/items/orions_light",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
@@ -25475,6 +25475,18 @@
                 {
                     "itemHrid": "/items/dragon_claw",
                     "count": 20
+                },
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 750
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 750
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 750
                 },
                 {
                     "itemHrid": "/items/talisman_belt",
@@ -27974,7 +27986,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 988
+        "sortIndex": 999
     },
     "/items/expert_alchemy_charm": {
         "hrid": "/items/expert_alchemy_charm",
@@ -29871,7 +29883,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 975
+        "sortIndex": 986
     },
     "/items/expert_task_badge": {
         "hrid": "/items/expert_task_badge",
@@ -32318,7 +32330,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 986
+        "sortIndex": 997
     },
     "/items/foragers_bottoms": {
         "hrid": "/items/foragers_bottoms",
@@ -34026,13 +34038,13 @@
             "transmuteSuccessRate": 0.64,
             "transmuteDropTable": [
                 {
-                    "itemHrid": "/items/orions_light",
+                    "itemHrid": "/items/gemini_sigil",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
-                    "itemHrid": "/items/gemini_sigil",
+                    "itemHrid": "/items/orions_light",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
@@ -34063,7 +34075,7 @@
                 }
             ]
         },
-        "sortIndex": 922
+        "sortIndex": 921
     },
     "/items/giant_pouch": {
         "hrid": "/items/giant_pouch",
@@ -41836,7 +41848,7 @@
                 }
             ]
         },
-        "sortIndex": 983
+        "sortIndex": 994
     },
     "/items/insanity": {
         "hrid": "/items/insanity",
@@ -49589,7 +49601,7 @@
                 "creditCount": 100
             }
         ],
-        "sortIndex": 1000
+        "sortIndex": 982
     },
     "/items/mooberry": {
         "hrid": "/items/mooberry",
@@ -49966,7 +49978,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 987
+        "sortIndex": 998
     },
     "/items/mystic_aura": {
         "hrid": "/items/mystic_aura",
@@ -50651,6 +50663,18 @@
                     "count": 20
                 },
                 {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 1000
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 1000
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 1000
+                },
+                {
                     "itemHrid": "/items/dragon_belt",
                     "count": 1
                 }
@@ -50774,13 +50798,13 @@
             "transmuteSuccessRate": 0.64,
             "transmuteDropTable": [
                 {
-                    "itemHrid": "/items/orions_light",
+                    "itemHrid": "/items/gemini_sigil",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
-                    "itemHrid": "/items/gemini_sigil",
+                    "itemHrid": "/items/orions_light",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
@@ -50811,7 +50835,7 @@
                 }
             ]
         },
-        "sortIndex": 921
+        "sortIndex": 922
     },
     "/items/orions_shield": {
         "hrid": "/items/orions_shield",
@@ -51032,13 +51056,13 @@
             "transmuteSuccessRate": 0.64,
             "transmuteDropTable": [
                 {
-                    "itemHrid": "/items/orions_light",
+                    "itemHrid": "/items/gemini_sigil",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
-                    "itemHrid": "/items/gemini_sigil",
+                    "itemHrid": "/items/orions_light",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
@@ -52794,7 +52818,7 @@
                 "creditCount": 1150
             }
         ],
-        "sortIndex": 1001
+        "sortIndex": 983
     },
     "/items/philosophers_necklace": {
         "hrid": "/items/philosophers_necklace",
@@ -53778,7 +53802,7 @@
                 }
             ]
         },
-        "sortIndex": 979
+        "sortIndex": 990
     },
     "/items/precision": {
         "hrid": "/items/precision",
@@ -54200,7 +54224,7 @@
                 }
             ]
         },
-        "sortIndex": 981
+        "sortIndex": 992
     },
     "/items/purple_guild_credit": {
         "hrid": "/items/purple_guild_credit",
@@ -58212,7 +58236,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 985
+        "sortIndex": 996
     },
     "/items/regal_jewel": {
         "hrid": "/items/regal_jewel",
@@ -59151,7 +59175,7 @@
             "transmuteSuccessRate": 0,
             "transmuteDropTable": null
         },
-        "sortIndex": 984
+        "sortIndex": 995
     },
     "/items/retribution": {
         "hrid": "/items/retribution",
@@ -63307,7 +63331,7 @@
                 "creditCount": 1
             }
         ],
-        "sortIndex": 999
+        "sortIndex": 981
     },
     "/items/shield_bash": {
         "hrid": "/items/shield_bash",
@@ -69763,13 +69787,13 @@
             "transmuteSuccessRate": 0.96,
             "transmuteDropTable": [
                 {
-                    "itemHrid": "/items/orions_light",
+                    "itemHrid": "/items/gemini_sigil",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
                 },
                 {
-                    "itemHrid": "/items/gemini_sigil",
+                    "itemHrid": "/items/orions_light",
                     "dropRate": 0.173077,
                     "minCount": 1,
                     "maxCount": 1
@@ -69883,14 +69907,14 @@
                 "damageType": "/damage_types/physical",
                 "attackInterval": 2800000000,
                 "slashAccuracy": 1.7,
-                "slashDamage": 1.92,
+                "slashDamage": 2,
                 "primaryTraining": "/skills/melee",
                 "finisher": 0.3
             },
             "noncombatStats": {},
             "combatEnhancementBonuses": {
                 "slashAccuracy": 0.034,
-                "slashDamage": 0.0384
+                "slashDamage": 0.04
             },
             "noncombatEnhancementBonuses": {}
         },
@@ -69980,14 +70004,14 @@
                 "damageType": "/damage_types/physical",
                 "attackInterval": 2800000000,
                 "slashAccuracy": 1.836,
-                "slashDamage": 2.0736,
+                "slashDamage": 2.16,
                 "primaryTraining": "/skills/melee",
                 "finisher": 0.32
             },
             "noncombatStats": {},
             "combatEnhancementBonuses": {
                 "slashAccuracy": 0.03672,
-                "slashDamage": 0.041472
+                "slashDamage": 0.0432
             },
             "noncombatEnhancementBonuses": {}
         },

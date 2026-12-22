@@ -85,7 +85,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 71
+        "sortIndex": 69
     },
     "/talisman_modifiers/alchemy_experience": {
         "hrid": "/talisman_modifiers/alchemy_experience",
@@ -107,7 +107,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 80
+        "sortIndex": 79
     },
     "/talisman_modifiers/alchemy_speed": {
         "hrid": "/talisman_modifiers/alchemy_speed",
@@ -129,7 +129,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 61
+        "sortIndex": 58
     },
     "/talisman_modifiers/armor": {
         "hrid": "/talisman_modifiers/armor",
@@ -151,7 +151,7 @@
             12
         ],
         "weight": 1,
-        "sortIndex": 23
+        "sortIndex": 26
     },
     "/talisman_modifiers/armor_penetration": {
         "hrid": "/talisman_modifiers/armor_penetration",
@@ -173,7 +173,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 9
+        "sortIndex": 18
     },
     "/talisman_modifiers/attack_experience": {
         "hrid": "/talisman_modifiers/attack_experience",
@@ -261,7 +261,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 70
+        "sortIndex": 68
     },
     "/talisman_modifiers/brewing_experience": {
         "hrid": "/talisman_modifiers/brewing_experience",
@@ -283,7 +283,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 79
+        "sortIndex": 78
     },
     "/talisman_modifiers/brewing_speed": {
         "hrid": "/talisman_modifiers/brewing_speed",
@@ -305,7 +305,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 60
+        "sortIndex": 57
     },
     "/talisman_modifiers/cast_speed": {
         "hrid": "/talisman_modifiers/cast_speed",
@@ -349,7 +349,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 66
+        "sortIndex": 64
     },
     "/talisman_modifiers/cheesesmithing_experience": {
         "hrid": "/talisman_modifiers/cheesesmithing_experience",
@@ -371,7 +371,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 75
+        "sortIndex": 74
     },
     "/talisman_modifiers/cheesesmithing_speed": {
         "hrid": "/talisman_modifiers/cheesesmithing_speed",
@@ -393,7 +393,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 56
+        "sortIndex": 53
     },
     "/talisman_modifiers/combat_drop_rate": {
         "hrid": "/talisman_modifiers/combat_drop_rate",
@@ -525,7 +525,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 69
+        "sortIndex": 67
     },
     "/talisman_modifiers/cooking_experience": {
         "hrid": "/talisman_modifiers/cooking_experience",
@@ -547,7 +547,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 78
+        "sortIndex": 77
     },
     "/talisman_modifiers/cooking_speed": {
         "hrid": "/talisman_modifiers/cooking_speed",
@@ -569,7 +569,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 59
+        "sortIndex": 56
     },
     "/talisman_modifiers/crafting_efficiency": {
         "hrid": "/talisman_modifiers/crafting_efficiency",
@@ -591,7 +591,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 67
+        "sortIndex": 65
     },
     "/talisman_modifiers/crafting_experience": {
         "hrid": "/talisman_modifiers/crafting_experience",
@@ -613,7 +613,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 76
+        "sortIndex": 75
     },
     "/talisman_modifiers/crafting_speed": {
         "hrid": "/talisman_modifiers/crafting_speed",
@@ -635,7 +635,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 57
+        "sortIndex": 54
     },
     "/talisman_modifiers/critical_damage": {
         "hrid": "/talisman_modifiers/critical_damage",
@@ -701,7 +701,7 @@
             -0.02
         ],
         "weight": 1,
-        "sortIndex": 24
+        "sortIndex": 28
     },
     "/talisman_modifiers/defense_experience": {
         "hrid": "/talisman_modifiers/defense_experience",
@@ -745,7 +745,7 @@
             0.12
         ],
         "weight": 1,
-        "sortIndex": 16
+        "sortIndex": 14
     },
     "/talisman_modifiers/echo": {
         "hrid": "/talisman_modifiers/echo",
@@ -791,7 +791,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 18
+        "sortIndex": 16
     },
     "/talisman_modifiers/elemental_penetration": {
         "hrid": "/talisman_modifiers/elemental_penetration",
@@ -839,7 +839,7 @@
             12
         ],
         "weight": 1,
-        "sortIndex": 31
+        "sortIndex": 27
     },
     "/talisman_modifiers/enhancing_experience": {
         "hrid": "/talisman_modifiers/enhancing_experience",
@@ -861,7 +861,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 81
+        "sortIndex": 80
     },
     "/talisman_modifiers/enhancing_speed": {
         "hrid": "/talisman_modifiers/enhancing_speed",
@@ -883,7 +883,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 62
+        "sortIndex": 59
     },
     "/talisman_modifiers/epiphany": {
         "hrid": "/talisman_modifiers/epiphany",
@@ -949,7 +949,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 64
+        "sortIndex": 62
     },
     "/talisman_modifiers/foraging_experience": {
         "hrid": "/talisman_modifiers/foraging_experience",
@@ -971,7 +971,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 73
+        "sortIndex": 72
     },
     "/talisman_modifiers/foraging_speed": {
         "hrid": "/talisman_modifiers/foraging_speed",
@@ -993,7 +993,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 54
+        "sortIndex": 51
     },
     "/talisman_modifiers/fortify": {
         "hrid": "/talisman_modifiers/fortify",
@@ -1037,7 +1037,7 @@
             0.04
         ],
         "weight": 1,
-        "sortIndex": 8
+        "sortIndex": 17
     },
     "/talisman_modifiers/hp_regen": {
         "hrid": "/talisman_modifiers/hp_regen",
@@ -1059,7 +1059,7 @@
             0.0012
         ],
         "weight": 1,
-        "sortIndex": 26
+        "sortIndex": 31
     },
     "/talisman_modifiers/intelligence_experience": {
         "hrid": "/talisman_modifiers/intelligence_experience",
@@ -1125,7 +1125,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 12
+        "sortIndex": 10
     },
     "/talisman_modifiers/magic_damage": {
         "hrid": "/talisman_modifiers/magic_damage",
@@ -1147,7 +1147,7 @@
             0.12
         ],
         "weight": 1,
-        "sortIndex": 15
+        "sortIndex": 13
     },
     "/talisman_modifiers/magic_evasion": {
         "hrid": "/talisman_modifiers/magic_evasion",
@@ -1169,7 +1169,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 30
+        "sortIndex": 25
     },
     "/talisman_modifiers/magic_experience": {
         "hrid": "/talisman_modifiers/magic_experience",
@@ -1259,7 +1259,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 10
+        "sortIndex": 8
     },
     "/talisman_modifiers/melee_damage": {
         "hrid": "/talisman_modifiers/melee_damage",
@@ -1283,7 +1283,7 @@
             0.12
         ],
         "weight": 1,
-        "sortIndex": 13
+        "sortIndex": 11
     },
     "/talisman_modifiers/melee_evasion": {
         "hrid": "/talisman_modifiers/melee_evasion",
@@ -1307,7 +1307,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 28
+        "sortIndex": 23
     },
     "/talisman_modifiers/melee_experience": {
         "hrid": "/talisman_modifiers/melee_experience",
@@ -1351,7 +1351,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 63
+        "sortIndex": 61
     },
     "/talisman_modifiers/milking_experience": {
         "hrid": "/talisman_modifiers/milking_experience",
@@ -1373,7 +1373,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 72
+        "sortIndex": 71
     },
     "/talisman_modifiers/milking_speed": {
         "hrid": "/talisman_modifiers/milking_speed",
@@ -1395,7 +1395,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 53
+        "sortIndex": 50
     },
     "/talisman_modifiers/mp_regen": {
         "hrid": "/talisman_modifiers/mp_regen",
@@ -1417,7 +1417,7 @@
             0.0012
         ],
         "weight": 1,
-        "sortIndex": 27
+        "sortIndex": 32
     },
     "/talisman_modifiers/overkill": {
         "hrid": "/talisman_modifiers/overkill",
@@ -1461,7 +1461,7 @@
             0.04
         ],
         "weight": 1,
-        "sortIndex": 17
+        "sortIndex": 15
     },
     "/talisman_modifiers/prosperity": {
         "hrid": "/talisman_modifiers/prosperity",
@@ -1505,7 +1505,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 11
+        "sortIndex": 9
     },
     "/talisman_modifiers/ranged_damage": {
         "hrid": "/talisman_modifiers/ranged_damage",
@@ -1527,7 +1527,7 @@
             0.12
         ],
         "weight": 1,
-        "sortIndex": 14
+        "sortIndex": 12
     },
     "/talisman_modifiers/ranged_evasion": {
         "hrid": "/talisman_modifiers/ranged_evasion",
@@ -1549,7 +1549,7 @@
             0.32
         ],
         "weight": 1,
-        "sortIndex": 29
+        "sortIndex": 24
     },
     "/talisman_modifiers/ranged_experience": {
         "hrid": "/talisman_modifiers/ranged_experience",
@@ -1637,7 +1637,7 @@
             0.04
         ],
         "weight": 1,
-        "sortIndex": 50
+        "sortIndex": 60
     },
     "/talisman_modifiers/skilling_experience": {
         "hrid": "/talisman_modifiers/skilling_experience",
@@ -1659,7 +1659,7 @@
             0.04
         ],
         "weight": 1,
-        "sortIndex": 51
+        "sortIndex": 70
     },
     "/talisman_modifiers/skilling_rare_find": {
         "hrid": "/talisman_modifiers/skilling_rare_find",
@@ -1681,7 +1681,7 @@
             0.12
         ],
         "weight": 1,
-        "sortIndex": 52
+        "sortIndex": 81
     },
     "/talisman_modifiers/skilling_speed": {
         "hrid": "/talisman_modifiers/skilling_speed",
@@ -1769,7 +1769,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 68
+        "sortIndex": 66
     },
     "/talisman_modifiers/tailoring_experience": {
         "hrid": "/talisman_modifiers/tailoring_experience",
@@ -1791,7 +1791,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 77
+        "sortIndex": 76
     },
     "/talisman_modifiers/tailoring_speed": {
         "hrid": "/talisman_modifiers/tailoring_speed",
@@ -1813,7 +1813,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 58
+        "sortIndex": 55
     },
     "/talisman_modifiers/tenacity": {
         "hrid": "/talisman_modifiers/tenacity",
@@ -1835,7 +1835,7 @@
             24
         ],
         "weight": 1,
-        "sortIndex": 25
+        "sortIndex": 29
     },
     "/talisman_modifiers/thorns": {
         "hrid": "/talisman_modifiers/thorns",
@@ -1880,7 +1880,7 @@
             16
         ],
         "weight": 1,
-        "sortIndex": 32
+        "sortIndex": 30
     },
     "/talisman_modifiers/woodcutting_efficiency": {
         "hrid": "/talisman_modifiers/woodcutting_efficiency",
@@ -1902,7 +1902,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 65
+        "sortIndex": 63
     },
     "/talisman_modifiers/woodcutting_experience": {
         "hrid": "/talisman_modifiers/woodcutting_experience",
@@ -1924,7 +1924,7 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 74
+        "sortIndex": 73
     },
     "/talisman_modifiers/woodcutting_speed": {
         "hrid": "/talisman_modifiers/woodcutting_speed",
@@ -1946,6 +1946,6 @@
             0.08
         ],
         "weight": 1,
-        "sortIndex": 55
+        "sortIndex": 52
     }
 }

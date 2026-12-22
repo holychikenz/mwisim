@@ -24315,6 +24315,14 @@
             {
                 "itemHrid": "/items/elder_eye",
                 "count": 10
+            },
+            {
+                "itemHrid": "/items/eternal_cheese",
+                "count": 300
+            },
+            {
+                "itemHrid": "/items/ancient_lumber",
+                "count": 300
             }
         ],
         "outputItems": [
@@ -29259,6 +29267,14 @@
             {
                 "itemHrid": "/items/dracos_eye",
                 "count": 10
+            },
+            {
+                "itemHrid": "/items/eternal_cheese",
+                "count": 400
+            },
+            {
+                "itemHrid": "/items/ancient_lumber",
+                "count": 400
             }
         ],
         "outputItems": [
@@ -39999,6 +40015,18 @@
             {
                 "itemHrid": "/items/dragon_claw",
                 "count": 20
+            },
+            {
+                "itemHrid": "/items/eternal_cheese",
+                "count": 750
+            },
+            {
+                "itemHrid": "/items/dragon_leather",
+                "count": 750
+            },
+            {
+                "itemHrid": "/items/ethereal_fabric",
+                "count": 750
             }
         ],
         "outputItems": [
@@ -43227,6 +43255,18 @@
             {
                 "itemHrid": "/items/orions_star",
                 "count": 20
+            },
+            {
+                "itemHrid": "/items/eternal_cheese",
+                "count": 1000
+            },
+            {
+                "itemHrid": "/items/dragon_leather",
+                "count": 1000
+            },
+            {
+                "itemHrid": "/items/ethereal_fabric",
+                "count": 1000
             }
         ],
         "outputItems": [
