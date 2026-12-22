@@ -157,13 +157,6 @@ pub struct RunLimits {
 }
 
 #[derive(Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Settings {
-    #[serde(default)]
-    pub monster_start_cooldown: String,
-}
-
-#[derive(Deserialize, Clone, Debug)]
 pub struct TraceReq {
     #[serde(default)]
     pub from: u64,
@@ -194,7 +187,6 @@ pub struct Request {
     pub simulation_time_limit: Option<f64>,
     #[serde(default)]
     pub run_limits: Option<RunLimits>,
-    pub settings: Settings,
     pub rng_state: u32,
     /// Trial requests only: run this many iterations on one stream and answer `simResults`.
     #[serde(default)]

@@ -7,8 +7,8 @@
 
 import { startPool } from "../../../api/lib/triggerSearch/poolCore.js";
 
-/** One optimizerSim worker, initialised with `init`, behind the worker_threads surface. */
-function spawnSimWorker(init) {
+/** One optimizerSim worker, behind the worker_threads surface. */
+function spawnSimWorker() {
     const worker = new Worker(new URL("./optimizerSim.js", import.meta.url), { type: "module" });
     const listeners = { message: [], error: [], exit: [] };
     const emit = (event, value) => listeners[event].forEach((fn) => fn(value));
@@ -35,7 +35,7 @@ function spawnSimWorker(init) {
         emit("error", new Error(event?.message || "optimiser worker crashed"));
         exit();
     };
-    worker.postMessage({ type: "init", ...init });
+    worker.postMessage({ type: "init" });
     return {
         on: (event, fn) => listeners[event]?.push(fn),
         postMessage: (message) => worker.postMessage(message),
@@ -44,11 +44,9 @@ function spawnSimWorker(init) {
 }
 
 /**
- * A started pool of `size` optimiser workers on the wasm twin, with the
- * Simulate tab's `experimental` knobs; resolves once every worker has its engine loaded.
+ * A started pool of `size` optimiser workers on the wasm twin; resolves once every worker has its engine loaded.
  */
-export const createBrowserPool = (size, { experimental }) =>
-    startPool(size, () => spawnSimWorker({ experimental }));
+export const createBrowserPool = (size) => startPool(size, spawnSimWorker);
 
 /** Cores minus one, as the API's pool leaves one free (there for the event loop, here for the page). */
 export const browserPoolSize = () => Math.max(1, (navigator.hardwareConcurrency || 4) - 1);

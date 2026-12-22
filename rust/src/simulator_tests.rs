@@ -10,7 +10,7 @@ use crate::unit::{PlayerPart, SMASH};
 const HOUR: f64 = 3600e9;
 
 fn new_sim<'a>(players: Vec<Unit>, zone: Option<Zone<'a>>, trial: Option<GuildTrial>, seed: u32) -> Sim<'a> {
-    Sim::new(data(), players, zone, trial, None, Mulberry32::new(seed), true)
+    Sim::new(data(), players, zone, trial, None, Mulberry32::new(seed))
 }
 
 fn zone(hrid: &str) -> Zone<'static> {
@@ -22,7 +22,7 @@ fn ready(sim: &mut Sim) {
     let mut rng = Mulberry32::new(0); // a player's reset(0) draws nothing
     for i in 0..sim.n {
         sim.units[i].generate_permanent_buffs();
-        sim.units[i].reset(0.0, true, &mut rng);
+        sim.units[i].reset(0.0, &mut rng);
     }
 }
 
@@ -33,7 +33,7 @@ fn put_enemies(sim: &mut Sim, monsters: &[(&str, f64)]) {
         let uid = sim.next_uid;
         sim.next_uid += 1;
         let mut m = create_monster(sim.data, &mut sim.ability_cache, h, 0.0, *room, uid).expect("monster");
-        m.reset(0.0, false, &mut sim.rng);
+        m.reset(0.0, &mut Mulberry32::new(1));
         sim.units.push(m);
     }
     sim.enemies_on = true;
@@ -1051,7 +1051,7 @@ fn run_zone(players: Vec<serde_json::Value>) -> serde_json::Value {
     let req = serde_json::json!({
         "kind": "zone", "players": players,
         "zone": {"zoneHrid": "/actions/combat/fly", "difficultyTier": 0},
-        "simulationTimeLimit": 60e9, "settings": {}, "rngState": 1,
+        "simulationTimeLimit": 60e9, "rngState": 1,
     });
     serde_json::from_str(&crate::run(data(), &req.to_string(), None)).unwrap()
 }
@@ -1092,7 +1092,7 @@ fn a_bad_participant_count_is_a_range_error() {
         let req = serde_json::json!({
             "kind": "trial", "players": [dto_json("melee", 90.0, 1)],
             "guildTrial": {"trialHrid": "/guild_combat/badger", "startTier": 100, "participantCount": n},
-            "settings": {}, "rngState": 1,
+            "rngState": 1,
         });
         serde_json::from_str(&crate::run(data(), &req.to_string(), None)).unwrap()
     };
@@ -1175,13 +1175,8 @@ fn dragon_patch_opening_cooldowns() {
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     let m = dragon(&mut sim, "/monsters/elder_dragon", 2.0); // fierce_aura (special) from T2
     let mut rng = Mulberry32::new(3);
-    sim.units[m].reset(0.0, false, &mut rng);
-    for a in sim.units[m].abilities.iter().flatten() {
-        let mid = if a.is_special_ability { 0.25 } else { 0.5 };
-        assert_eq!(a.last_used + a.cooldown_duration, a.cooldown_duration - (a.cooldown_duration * (1.0 - mid)).floor(), "{}", a.hrid);
-    }
     for _ in 0..200 {
-        sim.units[m].reset(0.0, true, &mut rng);
+        sim.units[m].reset(0.0, &mut rng);
         for a in sim.units[m].abilities.iter().flatten() {
             let f = (a.last_used + a.cooldown_duration) / a.cooldown_duration;
             let (lo, hi) = if a.is_special_ability { (0.1, 0.4) } else { (0.3, 0.7) };

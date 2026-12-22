@@ -963,12 +963,12 @@ impl Unit {
         self.overkill_bank = 0.0;
     }
 
-    /// `reset(currentTime = 0)`. `random_start` is resolveMonsterStartCooldown() === "random".
-    pub fn reset(&mut self, now: f64, random_start: bool, rng: &mut Mulberry32) {
+    /// `reset(currentTime = 0)`.
+    pub fn reset(&mut self, now: f64, rng: &mut Mulberry32) {
         self.clear_ccs();
         if now == 0.0 || !self.is_player {
             self.clear_buffs();
-            self.reset_cooldowns(now, random_start, rng);
+            self.reset_cooldowns(now, rng);
         } else {
             self.remove_expired_buffs(now);
         }
@@ -976,7 +976,7 @@ impl Unit {
         self.cd.current_manapoints = self.cd.max_manapoints;
     }
 
-    pub fn reset_cooldowns(&mut self, now: f64, random_start: bool, rng: &mut Mulberry32) {
+    pub fn reset_cooldowns(&mut self, now: f64, rng: &mut Mulberry32) {
         for f in self.food.iter_mut().flatten() {
             f.last_used = MIN_SAFE_INTEGER;
         }
@@ -994,13 +994,9 @@ impl Unit {
                     cooldown = cooldown * 100.0 / (100.0 + haste);
                 }
                 // Dragon patch: first use at U[0.3, 0.7) x cooldown after spawn, specials
-                // (auras, Insanity, Invincible, Promote, Revive) U[0.1, 0.4); "half" takes the midpoint [U].
+                // (auras, Insanity, Invincible, Promote, Revive) U[0.1, 0.4); the labyrinth and trials too.
                 let (lo, hi) = if a.is_special_ability { (0.1, 0.4) } else { (0.3, 0.7) };
-                if !random_start {
-                    a.last_used = now - (cooldown * (1.0 - (lo + hi) / 2.0)).floor();
-                } else {
-                    a.last_used = now - (cooldown * (1.0 - lo)).floor() + (rng.next_f64() * cooldown * (hi - lo)).floor();
-                }
+                a.last_used = now - (cooldown * (1.0 - lo)).floor() + (rng.next_f64() * cooldown * (hi - lo)).floor();
             }
         }
     }

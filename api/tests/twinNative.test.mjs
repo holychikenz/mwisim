@@ -108,7 +108,7 @@ test('a run far longer than the stall limit is kept alive by its heartbeats', { 
   try {
     const t0 = Date.now();
     const req = { players: [basePlayer()], zone: ZONE, simulationTimeLimit: 4000 * 3600e9 };
-    const json = JSON.stringify({ kind: 'zone', ...req, partyBuffs: [], settings: { monsterStartCooldown: 'auto' }, rngState: 1 });
+    const json = JSON.stringify({ kind: 'zone', ...req, partyBuffs: [], rngState: 1 });
     const res = JSON.parse(await b.run(json, (x) => beats.push(x)));
     assert.equal(res.ok, true);
     assert.ok(Date.now() - t0 > 3000, `the run must outlast the 1.5 s limit twice to prove anything (took ${Date.now() - t0} ms)`);

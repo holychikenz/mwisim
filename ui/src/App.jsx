@@ -61,7 +61,6 @@ import { ROBOBURBLE_ENABLED } from './assistant/enabled';
 import { TextInput } from '@mantine/core';
 import { toPlayerDTO } from './utils/playerDTO';
 import { withLevelGapDebuff } from './utils/combatLevel';
-import { loadExperimental, saveExperimental } from './utils/experimental';
 import { resolvePlayerExtraBuffs, sealsApply } from './utils/playerBuffs';
 import { resolveGuildBuildingBuffs, GUILD_COMBAT_BUFFS } from './utils/guildBuffs';
 import { shrineLevelsFrom } from './utils/characterToStore';
@@ -449,15 +448,6 @@ function App() {
     comDrop: 0,
     mooPass: false
   });
-  // Experimental engine knobs. Their own localStorage key, deliberately NOT
-  // part of the session blob or an exported build — a bench setting must not
-  // travel with a loadout (see utils/experimental.js). Every run path folds
-  // them into `extra.experimental`, which worker.js applies to the engine.
-  const [experimental, setExperimental] = useState(loadExperimental);
-  const handleExperimentalChange = useCallback((next) => {
-    setExperimental(next);
-    saveExperimental(next);
-  }, []);
   // Set when an MWIX bridge payload carries labyrinth context (maze on) —
   // zone sims then still apply the lab-shop upgrades, like the old UI.
   const [mazeContext, setMazeContext] = useState(false);
@@ -1315,10 +1305,7 @@ function App() {
       extra: {
         comExp: 0,
         comDrop: 0,
-        mooPass: false,
-        // Experimental knobs are not buffs — they are which engine you are
-        // running, so they travel even on the otherwise-neutral trial extra.
-        experimental
+        mooPass: false
       },
       iterations: trialIterations(trialConfig),
       aggregateOptions: {
@@ -1338,7 +1325,7 @@ function App() {
         hridToLoadout
       }
     });
-  }, [roster, characters, trialConfig, gameData, runGuildTrial, experimental]);
+  }, [roster, characters, trialConfig, gameData, runGuildTrial]);
 
   // -- Optimiser tools (TOOLS, utils/optimizerTarget.js) ---------------------
   // What every tool sends, built once: the selected party as engine DTOs, the
@@ -1399,9 +1386,7 @@ function App() {
       extra: {
         comExp: extraOptions.comExp,
         comDrop: extraOptions.comDrop,
-        mooPass: extraOptions.mooPass,
-        // The experimental knobs, as the Simulate tab's worker reads them (workers/optimizerHost.js).
-        experimental
+        mooPass: extraOptions.mooPass
       },
       // Empty, and deliberately still sent: this field is the PARTY-WIDE buff
       // list, and shrines are no longer party-wide. The server composes
@@ -1420,7 +1405,6 @@ function App() {
     zone,
     difficultyTier,
     extraOptions,
-    experimental,
     // usePrices returns a fresh object literal each render, so depend on the stable
     // values inside it rather than the wrapper — otherwise the preview refetches on
     // every keystroke anywhere in the app.
@@ -1572,7 +1556,6 @@ function App() {
       workers: allZonesWorkers,
       extra: {
         ...extraOptions,
-        experimental,
         mwixLabUpgrades: labConfig.upgrades,
         mwixMaze: { enabled: mazeContext }
       },
@@ -1580,7 +1563,7 @@ function App() {
       // Run below for the full account.
       guildBuffs: []
     };
-  }, [resolvedParty, selectedParty, mazeContext, extraOptions, experimental, labConfig, allZonesWorkers]);
+  }, [resolvedParty, selectedParty, mazeContext, extraOptions, labConfig, allZonesWorkers]);
 
   const handleRunAllZones = useCallback(() => {
     // Game order (sortIndex), then tier — the pool consumes the list in order,
@@ -2057,7 +2040,6 @@ function App() {
     }));
     const extra = {
       ...extraOptions,
-      experimental,
       // Lab-shop upgrades apply only when the maze context is on; the
       // worker gates them on extra.mwixMaze.enabled (see csim/src/worker.js).
       mwixLabUpgrades: labConfig.upgrades,
@@ -2104,7 +2086,7 @@ function App() {
       // Labels as of this run, so re-binding a slot later does not relabel it.
       meta: { playerNames }
     });
-  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, experimental, runSimulation, handleStartTrial, startTool, playerNames]);
+  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, runSimulation, handleStartTrial, startTool, playerNames]);
 
   // Pickers for the slot binder, and the label the party checkboxes wear.
   const characterOptions = useMemo(
@@ -2215,8 +2197,6 @@ function App() {
           optTarget={optTarget}
           onOptTargetChange={setOptTarget}
           labConfig={labConfig}
-          experimental={experimental}
-          onExperimentalChange={handleExperimentalChange}
           characterChip={
             <MainCharacterChip
               characters={characters}

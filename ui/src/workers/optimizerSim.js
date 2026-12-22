@@ -1,11 +1,10 @@
 // =============================================================================
 // optimizerSim — one worker of the in-browser optimiser pool (browserPool.js):
 // the browser twin of api/lib/triggerSearch/poolWorker.js. `init` loads the
-// wasm twin once and applies the experimental knobs; then each `run` is one seeded,
+// wasm twin once; then each `run` is one seeded,
 // scored job (api/lib/triggerSearch/runJob.js), answered as a `result`.
 // =============================================================================
 
-import { applySimSettingsFromExtra } from "../../../shared/simSettings.js";
 import { setTwinBackend } from "../../../shared/twinEngine.js";
 import { loadWasmTwin } from "../../../src/twinWasm.js";
 
@@ -17,7 +16,6 @@ onmessage = async ({ data }) => {
     if (data?.type === "init") {
         try {
             await loaded;
-            applySimSettingsFromExtra({ experimental: data.experimental });
             await loadWasmTwin();
             postMessage({ type: "ready" });
         } catch (error) {

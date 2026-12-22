@@ -115,7 +115,6 @@ pub struct Sim<'a> {
     dungeon_run_start_time: f64,
     dungeons_timed_out: f64,
     fresh_run_pending: bool,
-    random_start: bool,
     /// Dragon patch: damage dealt so far by the cast in progress (Shield Bash's per-damage buffs).
     last_cast_damage: f64,
     /// Talisman Echo rolled for the ability being cast: repeat its damage or healing at half strength.
@@ -136,7 +135,6 @@ impl<'a> Sim<'a> {
         trial: Option<GuildTrial>,
         lab: Option<Lab>,
         rng: Mulberry32,
-        random_start: bool,
     ) -> Sim<'a> {
         let n = players.len();
         let next_uid = players.iter().map(|p| p.uid).max().unwrap_or(0) + 1;
@@ -167,7 +165,6 @@ impl<'a> Sim<'a> {
             dungeon_run_start_time: -1.0,
             dungeons_timed_out: 0.0,
             fresh_run_pending: false,
-            random_start,
             last_cast_damage: 0.0,
             echo_cast: false,
             trace: None,
@@ -617,9 +614,8 @@ impl<'a> Sim<'a> {
             if event_time == 0.0 {
                 self.units[i].generate_permanent_buffs();
             }
-            let rs = self.random_start;
             let t = if self.lab.is_some() { 0.0 } else { now };
-            self.units[i].reset(t, rs, &mut self.rng);
+            self.units[i].reset(t, &mut self.rng);
         }
         self.add(now + REGEN_TICK_INTERVAL, Kind::RegenTick);
         self.start_new_encounter()
@@ -715,9 +711,8 @@ impl<'a> Sim<'a> {
     fn start_fresh_run(&mut self) {
         self.fresh_run_pending = false;
         self.clear_queue();
-        let rs = self.random_start;
         for i in 0..self.n {
-            self.units[i].reset(0.0, rs, &mut self.rng);
+            self.units[i].reset(0.0, &mut self.rng);
             self.units[i].is_out_of_mana = false;
         }
     }
@@ -841,9 +836,8 @@ impl<'a> Sim<'a> {
         if !self.enemies_on {
             return Err("TypeError: Cannot read properties of null (reading 'forEach')".into());
         }
-        let rs = self.random_start;
         for i in self.n..self.units.len() {
-            self.units[i].reset(now, rs, &mut self.rng);
+            self.units[i].reset(now, &mut self.rng);
             let h = self.hrid(i);
             self.sim_result.update_time_spent_alive(&h, true, now);
         }
@@ -2136,8 +2130,7 @@ impl<'a> Sim<'a> {
         let uid = self.next_uid;
         self.next_uid += 1;
         let mut promoted = create_monster(self.data, &mut self.ability_cache, PROMOTIONS[k], tier, room, uid)?;
-        let rs = self.random_start;
-        promoted.reset(now, rs, &mut self.rng);
+        promoted.reset(now, &mut self.rng);
         if !(self.enemies_on && si >= self.n) {
             return Err("twin: promote of a unit outside this.enemies is not modelled".into());
         }
