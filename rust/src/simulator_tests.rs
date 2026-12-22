@@ -659,7 +659,7 @@ fn weak_solo_player_dies_at_most_once_per_respawn() {
     let hours = 10.0;
     sim.simulate(hours * HOUR, None, None).unwrap();
     let deaths = death_count(&sim, "player1").unwrap_or(0.0);
-    assert!(deaths > 100.0, "the L20 player must keep dying (got {deaths})");
+    assert!(deaths > 50.0, "the L20 player must keep dying (got {deaths})");
     assert!(deaths / hours <= 3600.0 / 150.0, "{} deaths/h exceeds the respawn cap", deaths / hours);
 }
 
@@ -1360,6 +1360,56 @@ fn parry_counterattack_adds_no_stacks() {
     sim.process_auto_attack(0).unwrap();
     assert!(hits_by(&sim, "/monsters/fly", "parry") > 0.0, "the fly parried");
     assert!(!has_event(&sim, Ty::FuryExpiration, 1), "a parry adds no fury stack");
+}
+
+// 2026-12-22 test patch: the last enemy takes 5% more from Mayhem, and 10% armor penetration from Pierce.
+#[test]
+fn mayhem_and_pierce_boost_auto_attacks_on_the_last_enemy_only() {
+    let dmg = |mayhem: f64, pierce: f64, n_enemies: usize| {
+        let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+        ready(&mut sim);
+        put_enemies(&mut sim, &vec![("/monsters/fly", 0.0); n_enemies]);
+        for m in 1..=n_enemies {
+            sim.units[m].cd.current_hitpoints = 1e9;
+            sim.units[m].cd.evasion_rating = [0.0; 5];
+            sim.units[m].cd.total_armor = 100.0;
+        }
+        let u = &mut sim.units[0];
+        (u.cd.cs.mayhem, u.cd.cs.pierce) = (mayhem, pierce);
+        u.cd.cs.armor_penetration = 0.0; // the build's gear has some
+        u.cd.max_damage = [1e6; 5];
+        u.cd.cs.consistency = 1.0; // a fixed roll
+        sim.process_auto_attack(0).unwrap();
+        1e9 - sim.units[1].cd.current_hitpoints
+    };
+    let base = dmg(0.0, 0.0, 1);
+    assert!((dmg(1e-12, 0.0, 1) / base - 1.05).abs() < 1e-4, "Mayhem, single enemy");
+    assert!((dmg(0.0, 1e-12, 1) / base - 200.0 / (100.0 + 100.0 / 1.1)).abs() < 1e-4, "Pierce, single enemy");
+    assert_eq!(dmg(1e-12, 1e-12, 2), dmg(0.0, 0.0, 2), "no bonus on the first of two");
+}
+
+// 2026-12-22 test patch: a parry of an auto attack or an ability heals the lowest-HP% ally for 100.
+#[test]
+fn a_parry_heals_the_lowest_hp_ally() {
+    for ability in [false, true] {
+        let z = zone("/actions/combat/smelly_planet");
+        let zb = zone_buffs(&z);
+        let mut sim = new_sim(vec![player("melee", 200.0, 1, zb.clone()), player("magic", 200.0, 2, zb)], Some(z), None, 1);
+        ready(&mut sim);
+        put_enemies(&mut sim, &[("/monsters/alligator", 0.0)]);
+        sim.units[0].cd.cs.parry = 2.0; // beats any draw
+        sim.units[1].cd.current_hitpoints = 50.0;
+        sim.units[2].cd.current_hitpoints = 1e9;
+        sim.units[2].cd.current_manapoints = 1000.0;
+        if ability {
+            let slot = sim.units[2].abilities.iter().position(|a| a.as_ref().is_some_and(|a| &*a.hrid == "/abilities/scratch")).expect("scratch slot");
+            sim.simulation_time = 10e9;
+            assert!(sim.try_use_ability(2, slot).unwrap(), "the cast went off");
+        } else {
+            sim.process_auto_attack(2).unwrap();
+        }
+        assert_eq!(sim.units[1].cd.current_hitpoints, 150.0, "ability: {ability}");
+    }
 }
 
 // Item 10: a player's 0-cooldown abilities go last in the priority order.

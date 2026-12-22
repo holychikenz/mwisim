@@ -294,6 +294,8 @@ pub struct Unit {
     pub overkill_bank: f64,
     /// Whether this unit's next process_attack may spend the Overkill bank (an ability's first target only).
     pub overkill_spend_ok: bool,
+    /// Whether this unit's current auto attack is on the last enemy in line (Mayhem and Pierce bonuses).
+    pub on_last_enemy: bool,
     /// Talisman Fortify: expiry time of each of the three stacks.
     pub fortify_expire: [f64; 3],
     pub is_out_of_mana: bool,
@@ -340,6 +342,7 @@ impl Unit {
             charge_end: None,
             overkill_bank: 0.0,
             overkill_spend_ok: true,
+            on_last_enemy: false,
             fortify_expire: [0.0; 3],
             is_out_of_mana: false,
             pending_action_count: 0,

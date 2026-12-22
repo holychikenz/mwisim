@@ -30,6 +30,8 @@ const RESTART_INTERVAL: f64 = 3.0 * ONE_SECOND;
 const ENRAGE_TICK_INTERVAL: f64 = 60.0 * ONE_SECOND;
 const RUN_GUARD_SLACK_NS: f64 = 60.0 * ONE_SECOND;
 const MAX_PARRY_ATTEMPTS: f64 = 5.0;
+/// 2026-12-22 test patch: HP each parry heals. The data carries no stat for it.
+const PARRY_HEAL: f64 = 100.0;
 const MIN_MAX_TICKS: u64 = 5_000_000;
 const MAX_TICKS_PER_SIM_HOUR: f64 = 100_000.0;
 const EXPIRE_15S: f64 = 15000000000.0;
@@ -903,6 +905,19 @@ impl<'a> Sim<'a> {
         p > self.rng.next_f64()
     }
 
+    fn lowest_hp_ally(&self, side: Side) -> Option<usize> {
+        let hp_ratio = |i: usize| self.units[i].cd.current_hitpoints / self.units[i].cd.max_hitpoints;
+        self.alive_of(side).into_iter().reduce(|best, i| if hp_ratio(i) < hp_ratio(best) { i } else { best })
+    }
+
+    /// Each parry, hit or miss, heals the parrying side's lowest-HP% unit, itself included, for a flat amount [U].
+    fn parry_heal(&mut self, parrier: usize) {
+        let Some(t) = self.lowest_hp_ally(self.side_of(parrier)) else { return };
+        let healed = self.units[t].add_hitpoints(PARRY_HEAL);
+        let (th, ph) = (self.hrid(t), self.hrid(parrier));
+        self.sim_result.add_hitpoints_gained(&th, "parry", healed, Some(&ph));
+    }
+
     /// pickByThreat: one draw in either branch.
     fn pick_by_threat(&mut self, units: &[usize]) -> usize {
         let mut cumulative = 0.0;
@@ -1084,7 +1099,13 @@ impl<'a> Sim<'a> {
                 source = p;
             }
 
+            // A parry counterattack gets no last-enemy bonus [U].
+            self.units[source].on_last_enemy = parry_target.is_none() && k == n_alive - 1;
             let r = self.attack(source, target, None)?;
+            self.units[source].on_last_enemy = false;
+            if parry_target.is_some() {
+                self.parry_heal(source);
+            }
             let mayhem = self.units[source].cd.cs.mayhem > self.rng.next_f64();
 
             // A parry counterattack is an auto attack but adds no curse, fury or weaken stacks (dev, 2026-12-12).
@@ -1882,6 +1903,7 @@ impl<'a> Sim<'a> {
             if let Some(p) = parry_target {
                 let (temp_source, temp_target) = (p, si);
                 let r = self.attack(temp_source, temp_target, None)?;
+                self.parry_heal(temp_source);
                 let (sh, th) = (self.hrid(temp_source), self.hrid(temp_target));
                 self.sim_result.add_attack(&sh, &th, "parry", Self::hit_of(&r));
                 if r.life_steal_heal > 0.0 {
@@ -2051,19 +2073,7 @@ impl<'a> Sim<'a> {
                 Ok(())
             }
             "lowestHpAlly" => {
-                let mut heal_target: Option<usize> = None;
-                for t in self.alive_of(own) {
-                    let Some(h) = heal_target else {
-                        heal_target = Some(t);
-                        continue;
-                    };
-                    let tp = self.units[t].cd.current_hitpoints / self.units[t].cd.max_hitpoints;
-                    let hp = self.units[h].cd.current_hitpoints / self.units[h].cd.max_hitpoints;
-                    if tp < hp {
-                        heal_target = Some(t);
-                    }
-                }
-                if let Some(t) = heal_target {
+                if let Some(t) = self.lowest_hp_ally(own) {
                     let heal = heal_roll(&mut self.rng, &self.units[si], e)?;
                     let healed = self.units[t].add_hitpoints(heal);
                     let th = self.hrid(t);

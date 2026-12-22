@@ -48,6 +48,10 @@ pub struct AttackResult {
     pub mana_leech_mana: f64,
 }
 
+// 2026-12-22 test patch: auto attacks against the last enemy. The data carries no stat for either.
+const MAYHEM_LAST_ENEMY_DAMAGE: f64 = 0.05;
+const PIERCE_LAST_ENEMY_ARMOR_PENETRATION: f64 = 0.1;
+
 pub fn process_attack(
     rng: &mut Mulberry32,
     source: &mut Unit,
@@ -183,6 +187,15 @@ pub fn process_attack(
         Some(e) if !e.is_proc => damage_roll *= 1.0 + s.cs.ability_damage,
         Some(_) => {}
     }
+    let on_last_enemy = effect.is_none() && source.on_last_enemy;
+    if on_last_enemy && s.cs.mayhem > 0.0 {
+        damage_roll *= 1.0 + MAYHEM_LAST_ENEMY_DAMAGE;
+    }
+    let last_enemy_penetration = if on_last_enemy && s.cs.pierce > 0.0 && &*damage_type == "/damage_types/physical" {
+        PIERCE_LAST_ENEMY_ARMOR_PENETRATION
+    } else {
+        0.0
+    };
 
     let mut damage_done = 0.0;
     let mut thorn_damage_done = 0.0;
@@ -190,7 +203,7 @@ pub fn process_attack(
     if rng.next_f64() < hit_chance {
         did_hit = true;
         let mut penetrated_target_resistance = target_resistance;
-        let source_penetration = source_penetration + crit_penetration;
+        let source_penetration = source_penetration + crit_penetration + last_enemy_penetration;
         if source_penetration > 0.0 && target_resistance > 0.0 {
             penetrated_target_resistance = target_resistance / (1.0 + source_penetration);
         }
