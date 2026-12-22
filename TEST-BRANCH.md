@@ -115,6 +115,11 @@ Modelled on `test` only (`feat(test)` commits), from the patch notes. Every `[U]
 
 **Thorns and retaliation**: take the owner's amplify (thorns: of the reflected damage type; retaliation: physical) and can crit on the owner's flat crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. Talisman Smite multiplies them; see Talismans.
 
+**Mayhem, Pierce, Parry** (patch notes, 2026-12-22 test; `utilities.rs`, `simulator.rs`). The values are constants in the code: the 2026-12-22 dump has no stat for them.
+- Mayhem: an auto attack on the last alive enemy in line, or on the only one, rolls ×1.05. It applies whenever the attacker has Mayhem, not only when Mayhem procs `[U]`, and multiplies separately from Auto Attack Damage `[U]`.
+- Pierce: the same auto attack gets +0.10 armor penetration, added to the unit's own `[U]`; physical damage only. It needs no Pierce proc `[U]`.
+- Parry: each parry, hit or miss `[U]`, heals the lowest-HP% unit on the parrier's side, the parrier included `[U]`, for a flat 100 HP that Healing Amplify does not raise `[U]`. The counterattack itself gets no Mayhem or Pierce bonus `[U]`.
+
 **Data vs notes discrepancies**
 - Provoke expose `duration` 65 s in the data vs "6 seconds" in the notes: not a conflict. 65 s is the caster's Expose; 6 s is the attacker's debuff, re-applied on each attack (confirmed 2026-12-07).
 - "Removed the Defense Experience bonus from bulwarks": the data removes it only from `griffin_bulwark(_refined)` and `spiked_bulwark`; the tiered bulwarks (cheese … holy) still carry `defenseExperience` 0.01–0.06.
