@@ -68,13 +68,13 @@ test('a loose DTO (locked/unused slots without triggers, array achievements, nul
   p.abilities[1].level = null;
   p.equipment['/equipment_types/pouch'] = null; // one food slot
   p.food[2] = { hrid: p.food[0].hrid };
-  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, '9517ba42cc314e757c4fe7d15fdeb2a864b79ca2c5d101315efdb257c4f8c436');
+  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'a4108e5a3d49acd51075401752f09d252ff567240381aaa2fc49bab8d9ae14dd');
 });
 
 const dojo = (over) => ({ uniqueHrid: '/buff_uniques/guild_building_dojo', typeHrid: '/buff_types/attack_level', ratioBoost: null, ratioBoostLevelBonus: null, flatBoost: 4, flatBoostLevelBonus: 0, duration: null, ...over });
 
 test('a null buff number is 0, as in JS; a string one is refused', { skip }, async () => {
-  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, '2e9123be79b492b72878a56052db6b2cffdd7c18b370b54dfd7df6e0ed2aa924');
+  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'a99a9662b091539c189df8c8229d837e65a12a3a87325b94ce623f095faf1476');
   await assert.rejects(runOn({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo({ flatBoost: '4' })] }), /number or null/);
 });
 
@@ -248,7 +248,7 @@ test('a chunked trial batch fires onIteration once per iteration, in order, and 
   };
   const tw = await go();
   assert.deepEqual(tw.seen, Array.from({ length: iterations }, (_, i) => i + 1));
-  assert.equal(tw.d, '7af2eb09ed33778e231cbea065fa36c4b0f0fe4bf3ba87450c758a9d113eac28'); // the JS loop's summaries, re-pinned on `test` for the dragon patch
+  assert.equal(tw.d, '03698aae1af7fd790dfce0148d031ae201372b6f8a7dc8fb55b2b47b7425d177'); // the JS loop's summaries, re-pinned on `test` for the dragon patch
 });
 
 test('the native backend refuses to run when pow differs from Math.pow', { skip }, async (t) => {

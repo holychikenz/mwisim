@@ -13,7 +13,7 @@
     "startTier": 100,
     "metric": "trialMaxTierCleared"
   },
-  "recordedAt": "2026-12-13T09:45:17.017Z",
+  "recordedAt": "2026-12-22T13:43:37.641Z",
   "node": "v26.8.2",
   "platform": "darwin/arm64",
   "seeds": 16,
