@@ -19,7 +19,8 @@ The engine keys every new mechanic on what the data contains, so on today's live
   and return (`without_patch_data()` in `rust/src/simulator_tests.rs`).
 
 **Not inert** (unconditional constants, so this PR must not merge before the patch is live): monster stamina
-`1 + 0.5T`, the tier XP table, the common-drop tier factor `1 + 0.2T`, and monster opening cooldowns. They move every
+`1 + 0.5T`, the tier XP table, the common-drop tier factor `1 + 0.2T`, monster opening cooldowns, and the
+Mayhem/Pierce last-enemy bonuses and parry heal. They move every
 seeded stream, which is why the goldens were re-recorded on live data.
 
 ## Patch-day checklist
@@ -93,6 +94,14 @@ crit rate and crit damage (`max × (1 + critDamage)`, `min = max`) `[U]`. Talism
 
 The damage roll × `(1 + finisher)` when the target is below 50% HP before the hit. `[U]` Abilities as well as auto
 attacks; exactly 50% does not count.
+
+## Mayhem, Pierce, Parry (minor patch, 2026-12-22 test; `utilities.rs`, `simulator.rs`)
+
+The values are constants in the code: the 2026-12-22 dump has no stat for them.
+
+- Mayhem: an auto attack on the last alive enemy in line, or on the only one, rolls ×1.05. It applies whenever the attacker has Mayhem, not only when Mayhem procs `[U]`, and multiplies separately from Auto Attack Damage `[U]`.
+- Pierce: the same auto attack gets +0.10 armor penetration, added to the unit's own `[U]`; physical damage only. It needs no Pierce proc `[U]`.
+- Parry: each parry, hit or miss `[U]`, heals the lowest-HP% unit on the parrier's side, the parrier included `[U]`, for a flat 100 HP that Healing Amplify does not raise `[U]`. The counterattack itself gets no Mayhem or Pierce bonus `[U]`.
 
 ## Talismans (`player.rs` `add_talisman_lines`, `utilities.rs`, `simulator.rs`)
 
