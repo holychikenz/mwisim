@@ -49,8 +49,8 @@ seeded stream, which is why the goldens were re-recorded on live data.
 - A monster's first use of each ability is at `U[0.3, 0.7)` × cooldown after spawn; specials (`isSpecialAbility`:
   the five auras, Insanity, Invincible, Promote, Revive) `U[0.1, 0.4)` (*dev, 2026-12-12*). Haste shortens the
   cooldown first. Players start ready.
-- The same in the labyrinth and guild trials, so the setting's `auto` is `random` everywhere (*dev, 2026-12-04*).
-  `[U]` `half` now means the midpoint (0.5, specials 0.25).
+- The same in the labyrinth and guild trials (*dev, 2026-12-04*), so the UI's "Monster
+  opening cooldown" setting is gone; a request that still sends `settings` is accepted and ignored.
 
 ## Overall Resistance (`CombatDetails::overall_resistance`)
 
