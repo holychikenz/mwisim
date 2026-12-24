@@ -19,6 +19,7 @@ pub struct AbilityEffect {
     pub damage_over_time_ratio: f64,
     pub damage_over_time_duration: f64,
     pub armor_damage_ratio: f64,
+    pub overall_resistance_damage_ratio: f64,
     pub hp_drain_ratio: f64,
     pub pierce_chance: f64,
     pub blind_chance: f64,
@@ -33,6 +34,27 @@ pub struct AbilityEffect {
     pub is_proc: bool,
 }
 
+impl AbilityEffect {
+    /// Talisman Echo's repeat: half the damage (the armor / Overall Resistance part too), with no DoT, no
+    /// stun/blind/silence, no buffs and no pierce (dev, 2026-12-12). Hit and crit are rolled anew.
+    pub fn echo_half(&self) -> AbilityEffect {
+        AbilityEffect {
+            damage_flat: self.damage_flat * 0.5,
+            damage_ratio: self.damage_ratio * 0.5,
+            armor_damage_ratio: self.armor_damage_ratio * 0.5,
+            overall_resistance_damage_ratio: self.overall_resistance_damage_ratio * 0.5,
+            damage_over_time_ratio: 0.0,
+            blind_chance: 0.0,
+            silence_chance: 0.0,
+            stun_chance: 0.0,
+            pierce_chance: 0.0,
+            hp_drain_ratio: 0.0, // the repeat is damage only
+            buffs: None,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Ability {
     pub hrid: S,
@@ -41,6 +63,7 @@ pub struct Ability {
     pub cooldown_duration: f64,
     pub cast_duration: f64,
     pub is_special_ability: bool,
+    pub is_charged: bool,
     pub effects: Rc<Vec<AbilityEffect>>,
     pub triggers: Vec<Trigger>,
     pub last_used: f64,
@@ -59,6 +82,7 @@ fn effect(e: &AbilityEffectData, level: f64, is_proc: bool) -> Result<AbilityEff
         damage_over_time_ratio: e.damage_over_time_ratio,
         damage_over_time_duration: e.damage_over_time_duration,
         armor_damage_ratio: e.armor_damage_ratio + lv * e.armor_damage_ratio_level_bonus,
+        overall_resistance_damage_ratio: e.overall_resistance_damage_ratio + lv * e.overall_resistance_damage_ratio_level_bonus,
         hp_drain_ratio: e.hp_drain_ratio,
         pierce_chance: e.pierce_chance,
         blind_chance: e.blind_chance,
@@ -112,6 +136,7 @@ impl Ability {
             cooldown_duration: a.cooldown_duration,
             cast_duration: a.cast_duration,
             is_special_ability: a.is_special_ability,
+            is_charged: a.is_charged,
             effects: Rc::new(effects),
             triggers,
             last_used: MIN_SAFE_INTEGER,

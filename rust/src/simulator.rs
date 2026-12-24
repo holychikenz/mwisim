@@ -30,9 +30,27 @@ const RESTART_INTERVAL: f64 = 3.0 * ONE_SECOND;
 const ENRAGE_TICK_INTERVAL: f64 = 60.0 * ONE_SECOND;
 const RUN_GUARD_SLACK_NS: f64 = 60.0 * ONE_SECOND;
 const MAX_PARRY_ATTEMPTS: f64 = 5.0;
+/// 2026-12-22 test patch: HP each parry heals. The data carries no stat for it.
+const PARRY_HEAL: f64 = 100.0;
 const MIN_MAX_TICKS: u64 = 5_000_000;
 const MAX_TICKS_PER_SIM_HOUR: f64 = 100_000.0;
 const EXPIRE_15S: f64 = 15000000000.0;
+/// Dragon patch notes: Provoke's debuff on attackers lasts 6 s (the data's 65 s is the caster's Expose buff).
+const EXPOSE_DURATION: f64 = 6000000000.0;
+/// Talisman Fortify: "gain {value} armor and resistances for 5s, stacking up to 3 times" (game text).
+const FORTIFY_DURATION: f64 = 5000000000.0;
+const FORTIFY_UNIQUES: [[(&str, &str); 4]; 3] = {
+    const fn stack(a: &'static str, w: &'static str, n: &'static str, f: &'static str) -> [(&'static str, &'static str); 4] {
+        [(a, "/buff_types/armor"), (w, "/buff_types/water_resistance"), (n, "/buff_types/nature_resistance"), (f, "/buff_types/fire_resistance")]
+    }
+    [
+        stack("/buff_uniques/talisman_fortify_1_armor", "/buff_uniques/talisman_fortify_1_water", "/buff_uniques/talisman_fortify_1_nature", "/buff_uniques/talisman_fortify_1_fire"),
+        stack("/buff_uniques/talisman_fortify_2_armor", "/buff_uniques/talisman_fortify_2_water", "/buff_uniques/talisman_fortify_2_nature", "/buff_uniques/talisman_fortify_2_fire"),
+        stack("/buff_uniques/talisman_fortify_3_armor", "/buff_uniques/talisman_fortify_3_water", "/buff_uniques/talisman_fortify_3_nature", "/buff_uniques/talisman_fortify_3_fire"),
+    ]
+};
+/// The data's ratioBoostCap on /buff_uniques/provoke_expose.
+const EXPOSE_CAP: f64 = 0.5;
 
 /// Curse/weaken stacking by value, so sources of different strength mix (dev, 2026-12-12):
 /// min(existing + perHit, 5 x perHit), never below the existing value.
@@ -97,7 +115,10 @@ pub struct Sim<'a> {
     dungeon_run_start_time: f64,
     dungeons_timed_out: f64,
     fresh_run_pending: bool,
-    random_start: bool,
+    /// Dragon patch: damage dealt so far by the cast in progress (Shield Bash's per-damage buffs).
+    last_cast_damage: f64,
+    /// Talisman Echo rolled for the ability being cast: repeat its damage or healing at half strength.
+    echo_cast: bool,
     pub trace: Option<TraceCfg>,
     pub trace_out: Vec<String>,
     events_processed: u64,
@@ -114,7 +135,6 @@ impl<'a> Sim<'a> {
         trial: Option<GuildTrial>,
         lab: Option<Lab>,
         rng: Mulberry32,
-        random_start: bool,
     ) -> Sim<'a> {
         let n = players.len();
         let next_uid = players.iter().map(|p| p.uid).max().unwrap_or(0) + 1;
@@ -145,7 +165,8 @@ impl<'a> Sim<'a> {
             dungeon_run_start_time: -1.0,
             dungeons_timed_out: 0.0,
             fresh_run_pending: false,
-            random_start,
+            last_cast_damage: 0.0,
+            echo_cast: false,
             trace: None,
             trace_out: Vec::new(),
             events_processed: 0,
@@ -593,9 +614,8 @@ impl<'a> Sim<'a> {
             if event_time == 0.0 {
                 self.units[i].generate_permanent_buffs();
             }
-            let rs = self.random_start;
             let t = if self.lab.is_some() { 0.0 } else { now };
-            self.units[i].reset(t, rs, &mut self.rng);
+            self.units[i].reset(t, &mut self.rng);
         }
         self.add(now + REGEN_TICK_INTERVAL, Kind::RegenTick);
         self.start_new_encounter()
@@ -691,9 +711,8 @@ impl<'a> Sim<'a> {
     fn start_fresh_run(&mut self) {
         self.fresh_run_pending = false;
         self.clear_queue();
-        let rs = self.random_start;
         for i in 0..self.n {
-            self.units[i].reset(0.0, rs, &mut self.rng);
+            self.units[i].reset(0.0, &mut self.rng);
             self.units[i].is_out_of_mana = false;
         }
     }
@@ -817,9 +836,8 @@ impl<'a> Sim<'a> {
         if !self.enemies_on {
             return Err("TypeError: Cannot read properties of null (reading 'forEach')".into());
         }
-        let rs = self.random_start;
         for i in self.n..self.units.len() {
-            self.units[i].reset(now, rs, &mut self.rng);
+            self.units[i].reset(now, &mut self.rng);
             let h = self.hrid(i);
             self.sim_result.update_time_spent_alive(&h, true, now);
         }
@@ -879,6 +897,19 @@ impl<'a> Sim<'a> {
         *attempts += 1.0;
         let p = u.cd.cs.parry;
         p > self.rng.next_f64()
+    }
+
+    fn lowest_hp_ally(&self, side: Side) -> Option<usize> {
+        let hp_ratio = |i: usize| self.units[i].cd.current_hitpoints / self.units[i].cd.max_hitpoints;
+        self.alive_of(side).into_iter().reduce(|best, i| if hp_ratio(i) < hp_ratio(best) { i } else { best })
+    }
+
+    /// Each parry, hit or miss, heals the parrying side's lowest-HP% unit, itself included, for a flat amount [U].
+    fn parry_heal(&mut self, parrier: usize) {
+        let Some(t) = self.lowest_hp_ally(self.side_of(parrier)) else { return };
+        let healed = self.units[t].add_hitpoints(PARRY_HEAL);
+        let (th, ph) = (self.hrid(t), self.hrid(parrier));
+        self.sim_result.add_hitpoints_gained(&th, "parry", healed, Some(&ph));
     }
 
     /// pickByThreat: one draw in either branch.
@@ -968,6 +999,49 @@ impl<'a> Sim<'a> {
         self.add(now + EXPIRE_15S, Kind::WeakenExpiration { src: r, amount });
     }
 
+    /// Dragon patch, Provoke: an enemy that attacks a unit with Expose loses
+    /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
+    /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
+    fn apply_expose(&mut self, source: usize, target: usize) {
+        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).iter().map(|(r, _)| r).sum();
+        if expose <= 0.0 {
+            return;
+        }
+        let cut = js::min(EXPOSE_CAP, expose * self.units[target].cd.overall_resistance() / 100.0);
+        let now = self.simulation_time;
+        let from = self.units[target].uid;
+        let buffs: Vec<Buff> = [
+            ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
+            ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
+            ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
+            ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
+        ]
+        .iter()
+        .map(|(u, t)| Buff::synth(u, t, -cut, 0.0, EXPOSE_DURATION))
+        .collect();
+        self.units[source].add_buffs(&buffs, Some(now), Some(from));
+        let r = self.uref(source);
+        self.add(now + EXPOSE_DURATION, Kind::CheckBuffExpiration { src: r });
+    }
+
+    /// Talisman Fortify: every enemy attack on the unit, hit or miss (dev, 2026-12-12), adds a stack of
+    /// `fortify` x armor and each resistance for 5 s, at most 3; a fourth refreshes the oldest.
+    /// A ratio of the base value, like other ratio buffs [U].
+    fn apply_fortify(&mut self, target: usize) {
+        let f = self.units[target].cd.cs.fortify;
+        if f <= 0.0 || !self.units[target].alive() {
+            return;
+        }
+        let now = self.simulation_time;
+        let u = &mut self.units[target];
+        let k = (0..3).fold(0, |best, i| if u.fortify_expire[i] < u.fortify_expire[best] { i } else { best });
+        u.fortify_expire[k] = now + FORTIFY_DURATION;
+        let buffs: Vec<Buff> = FORTIFY_UNIQUES[k].iter().map(|(un, ty)| Buff::synth(un, ty, f, 0.0, FORTIFY_DURATION)).collect();
+        u.add_buffs(&buffs, Some(now), None);
+        let r = self.uref(target);
+        self.add(now + FORTIFY_DURATION, Kind::CheckBuffExpiration { src: r });
+    }
+
     fn hit_of(r: &AttackResult) -> Hit {
         if r.did_hit {
             Hit::Dmg(r.damage_done)
@@ -1019,7 +1093,13 @@ impl<'a> Sim<'a> {
                 source = p;
             }
 
+            // A parry counterattack gets no last-enemy bonus [U].
+            self.units[source].on_last_enemy = parry_target.is_none() && k == n_alive - 1;
             let r = self.attack(source, target, None)?;
+            self.units[source].on_last_enemy = false;
+            if parry_target.is_some() {
+                self.parry_heal(source);
+            }
             let mayhem = self.units[source].cd.cs.mayhem > self.rng.next_f64();
 
             // A parry counterattack is an auto attack but adds no curse, fury or weaken stacks (dev, 2026-12-12).
@@ -1033,6 +1113,8 @@ impl<'a> Sim<'a> {
             if stacks && self.units[target].cd.cs.weaken > 0.0 {
                 self.apply_weaken(source, target);
             }
+            self.apply_expose(source, target);
+            self.apply_fortify(target);
 
             if !mayhem || r.did_hit || k == n_alive - 1 {
                 let ty = if parry_target.is_some() { "parry" } else { "autoAttack" };
@@ -1297,10 +1379,19 @@ impl<'a> Sim<'a> {
                 }
                 if !skip {
                     let u = &self.units[i];
-                    let mut cast = u.abilities[slot].as_ref().expect("slot").cast_duration;
-                    cast /= 1.0 + u.cd.cs.cast_speed;
+                    let a = u.abilities[slot].as_ref().expect("slot");
+                    let (mut cast, charged) = (a.cast_duration, a.is_charged);
+                    // Dragon patch: a charge lasts its full castDuration; cast speed does not shorten it [U].
+                    if !charged {
+                        cast /= 1.0 + u.cd.cs.cast_speed;
+                    }
                     let r = self.uref(i);
                     self.add(now + cast, Kind::AbilityCastEnd { src: r, slot });
+                    if charged {
+                        // Dragon patch: the cooldown starts with the charge, so an interrupted breath is lost (dev, 2026-12-12).
+                        self.units[i].charge_end = Some(now + cast);
+                        self.units[i].abilities[slot].as_mut().expect("slot").last_used = now;
+                    }
                     used = true;
                 }
             }
@@ -1566,6 +1657,8 @@ impl<'a> Sim<'a> {
     // ---- abilities ----
 
     fn try_use_ability(&mut self, src0: usize, slot: usize) -> R<bool> {
+        self.units[src0].charge_end = None;
+        self.last_cast_damage = 0.0;
         if !self.can_use_ability(src0, slot, true) {
             return Ok(false);
         }
@@ -1583,7 +1676,10 @@ impl<'a> Sim<'a> {
                 }
             }
             u.cd.current_manapoints -= mana_cost;
-            u.abilities[slot].as_mut().expect("slot").last_used = now;
+            let a = u.abilities[slot].as_mut().expect("slot");
+            if !a.is_charged {
+                a.last_used = now;
+            }
         }
 
         // The cast, then Blaze and Bloom procs: at most three, so no heap Vec per cast.
@@ -1598,6 +1694,12 @@ impl<'a> Sim<'a> {
             todo[2] = Some((a.hrid, a.effects, a.is_special_ability));
         }
 
+        // Talisman Echo: "On ability cast, {value} chance to repeat the ability's damage or healing at half
+        // strength" (game text). No draw without Echo, so other runs keep their RNG stream.
+        self.echo_cast = {
+            let p = self.units[src0].cd.cs.echo;
+            p > 0.0 && self.rng.next_f64() < p
+        };
         let mut src = self.uref(src0);
         for (ahrid, effects, special) in todo.iter().flatten() {
             for e in effects.iter() {
@@ -1674,11 +1776,11 @@ impl<'a> Sim<'a> {
     }
 
     /// (uniqueHrid, ratio, flat) of each buff a cast of `a` by unit `si` would give, as ability_buff
-    /// applies them (main has no per-damage buffs).
+    /// applies them; per-damage buffs (Shield Bash) are left out, their value is not known before the cast.
     fn cast_buffs(&self, si: usize, a: &Ability) -> Vec<(S, f64, f64)> {
         let mut out = Vec::new();
         for e in a.effects.iter().filter(|e| &*e.effect_type == "/ability_effect_types/buff") {
-            for b in e.buffs.iter().flatten() {
+            for b in e.buffs.iter().flatten().filter(|b| !b.is_per_damage_dealt) {
                 let m = if &*e.target_type == "allAllies" { self.skill_multiplier(si, a.is_special_ability, b).unwrap_or(1.0) } else { 1.0 };
                 out.push((b.unique_hrid.clone(), b.ratio_boost * m, b.flat_boost * m));
             }
@@ -1711,7 +1813,25 @@ impl<'a> Sim<'a> {
         if &*e.target_type != "self" {
             return Err(format!("Unsupported target type for buff ability effect: {}", e.target_type));
         }
-        self.units[si].add_buffs(buffs, Some(now), None);
+        // Dragon patch: an isPerDamageDealt buff (Shield Bash) is flatBoost x the damage this cast dealt,
+        // and none at all when that is 0 (dev, 2026-12-12).
+        if buffs.iter().any(|b| b.is_per_damage_dealt) {
+            let dealt = self.last_cast_damage;
+            let scaled: Vec<Buff> = buffs
+                .iter()
+                .filter(|b| !(b.is_per_damage_dealt && dealt == 0.0))
+                .map(|b| {
+                    let mut b = b.clone();
+                    if b.is_per_damage_dealt {
+                        b.flat_boost *= dealt;
+                    }
+                    b
+                })
+                .collect();
+            self.units[si].add_buffs(&scaled, Some(now), None);
+        } else {
+            self.units[si].add_buffs(buffs, Some(now), None);
+        }
         let r = self.uref(si);
         for b in buffs {
             self.add(now + b.duration, Kind::CheckBuffExpiration { src: r });
@@ -1745,6 +1865,7 @@ impl<'a> Sim<'a> {
         let mut attempts = 0.0;
         let mut is_skip_parry = false;
         let single = &*e.target_type == "enemy";
+        let mut first_target = true;
 
         for &t0 in &snapshot {
             let si = self.must(src_ref, "ability caster")?;
@@ -1776,6 +1897,7 @@ impl<'a> Sim<'a> {
             if let Some(p) = parry_target {
                 let (temp_source, temp_target) = (p, si);
                 let r = self.attack(temp_source, temp_target, None)?;
+                self.parry_heal(temp_source);
                 let (sh, th) = (self.hrid(temp_source), self.hrid(temp_target));
                 self.sim_result.add_attack(&sh, &th, "parry", Self::hit_of(&r));
                 if r.life_steal_heal > 0.0 {
@@ -1801,7 +1923,11 @@ impl<'a> Sim<'a> {
                     }
                 }
 
+                // Overkill's store is spent only on the cast's first target (dev, 2026-12-12).
+                self.units[si].overkill_spend_ok = first_target;
+                first_target = false;
                 let r = self.attack(si, target, Some(e))?;
+                self.units[si].overkill_spend_ok = true;
                 let sh = self.hrid(si);
                 if r.hp_drain > 0.0 {
                     self.sim_result.add_hitpoints_gained(&sh, ahrid, r.hp_drain, Some(&sh));
@@ -1833,6 +1959,8 @@ impl<'a> Sim<'a> {
                 // Stun/blind/silence: guarded by `didHit && chance > 0 &&`, so no draw otherwise.
                 if r.did_hit && e.stun_chance > 0.0 && self.rng.next_f64() < (e.stun_chance * 100.0 / (100.0 + self.units[target].cd.cs.tenacity)) {
                     self.units[target].is_stunned = true;
+                    // Dragon patch: a stun interrupts a charge; no MP is spent and no cooldown starts [U].
+                    self.units[target].charge_end = None;
                     let exp = now + e.stun_duration;
                     self.units[target].stun_expire_time = Some(exp);
                     let uid = self.units[target].uid;
@@ -1856,6 +1984,7 @@ impl<'a> Sim<'a> {
                 }
                 if r.did_hit && e.silence_chance > 0.0 && self.rng.next_f64() < (e.silence_chance * 100.0 / (100.0 + self.units[target].cd.cs.tenacity)) {
                     self.units[target].is_silenced = true;
+                    self.units[target].charge_end = None;
                     let exp = now + e.silence_duration;
                     self.units[target].silence_expire_time = Some(exp);
                     self.clear_matching_type_and_source(Ty::SilenceExpiration, target);
@@ -1874,11 +2003,26 @@ impl<'a> Sim<'a> {
                 if self.units[target].cd.cs.weaken > 0.0 {
                     self.apply_weaken(si, target);
                 }
+                self.apply_expose(si, target);
+                self.apply_fortify(target);
+                self.last_cast_damage += r.damage_done;
                 let th = self.hrid(target);
                 self.sim_result.add_attack(&sh, &th, ahrid, Self::hit_of(&r));
                 self.record_reflects(si, target, &r);
                 if self.units[target].cd.current_hitpoints == 0.0 {
                     self.on_death(target);
+                }
+                if self.echo_cast && !e.is_proc && self.units[target].alive() && self.units[si].cd.current_hitpoints > 0.0 {
+                    // The echo spends no Overkill and feeds no per-damage buff (dev: it carries no buffs) [U].
+                    let half = e.echo_half();
+                    self.units[si].overkill_spend_ok = false;
+                    let r2 = self.attack(si, target, Some(&half))?;
+                    self.units[si].overkill_spend_ok = true;
+                    self.sim_result.add_attack(&sh, &th, ahrid, Self::hit_of(&r2));
+                    self.record_reflects(si, target, &r2);
+                    if self.units[target].cd.current_hitpoints == 0.0 {
+                        self.on_death(target);
+                    }
                 }
                 // Ability pierce: drawn on every hit, even at pierceChance 0.
                 if r.did_hit && e.pierce_chance > self.rng.next_f64() {
@@ -1896,6 +2040,18 @@ impl<'a> Sim<'a> {
         Ok(())
     }
 
+    /// Talisman Echo on a heal: the same target healed again at half strength, from its own roll [U].
+    fn echo_heal(&mut self, si: usize, t: usize, ahrid: &S, e: &AbilityEffect) -> R {
+        if !self.echo_cast || e.is_proc || !self.units[t].alive() {
+            return Ok(());
+        }
+        let heal = (heal_roll(&mut self.rng, &self.units[si], e)? * 0.5).floor();
+        let healed = self.units[t].add_hitpoints(heal);
+        let (sh, th) = (self.hrid(si), self.hrid(t));
+        self.sim_result.add_hitpoints_gained(&th, ahrid, healed, Some(&sh));
+        Ok(())
+    }
+
     fn ability_heal(&mut self, si: usize, ahrid: &S, e: &AbilityEffect) -> R {
         let own = self.side_of(si);
         let sh = self.hrid(si);
@@ -1906,27 +2062,17 @@ impl<'a> Sim<'a> {
                     let healed = self.units[t].add_hitpoints(heal);
                     let th = self.hrid(t);
                     self.sim_result.add_hitpoints_gained(&th, ahrid, healed, Some(&sh));
+                    self.echo_heal(si, t, ahrid, e)?;
                 }
                 Ok(())
             }
             "lowestHpAlly" => {
-                let mut heal_target: Option<usize> = None;
-                for t in self.alive_of(own) {
-                    let Some(h) = heal_target else {
-                        heal_target = Some(t);
-                        continue;
-                    };
-                    let tp = self.units[t].cd.current_hitpoints / self.units[t].cd.max_hitpoints;
-                    let hp = self.units[h].cd.current_hitpoints / self.units[h].cd.max_hitpoints;
-                    if tp < hp {
-                        heal_target = Some(t);
-                    }
-                }
-                if let Some(t) = heal_target {
+                if let Some(t) = self.lowest_hp_ally(own) {
                     let heal = heal_roll(&mut self.rng, &self.units[si], e)?;
                     let healed = self.units[t].add_hitpoints(heal);
                     let th = self.hrid(t);
                     self.sim_result.add_hitpoints_gained(&th, ahrid, healed, Some(&sh));
+                    self.echo_heal(si, t, ahrid, e)?;
                 }
                 Ok(())
             }
@@ -1934,6 +2080,7 @@ impl<'a> Sim<'a> {
                 let heal = heal_roll(&mut self.rng, &self.units[si], e)?;
                 let healed = self.units[si].add_hitpoints(heal);
                 self.sim_result.add_hitpoints_gained(&sh, ahrid, healed, Some(&sh));
+                self.echo_heal(si, si, ahrid, e)?;
                 Ok(())
             }
             _ => Err(format!("Unsupported target type for heal ability effect: {ahrid}")),
@@ -1983,8 +2130,7 @@ impl<'a> Sim<'a> {
         let uid = self.next_uid;
         self.next_uid += 1;
         let mut promoted = create_monster(self.data, &mut self.ability_cache, PROMOTIONS[k], tier, room, uid)?;
-        let rs = self.random_start;
-        promoted.reset(now, rs, &mut self.rng);
+        promoted.reset(now, &mut self.rng);
         if !(self.enemies_on && si >= self.n) {
             return Err("twin: promote of a unit outside this.enemies is not modelled".into());
         }

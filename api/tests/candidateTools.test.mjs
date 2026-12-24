@@ -18,7 +18,7 @@ import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import { planTool, previewTool, runPlanned, sanitiseDropCreditCosts, sanitiseFidelity } from '../lib/optimizerTool.js';
 import { createSimulationPool } from '../lib/triggerSearch/pool.js';
 
-const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload } =
+const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload, nextPartyStep, prunedAfterTurn } =
   await import('../../ui/src/utils/candidateOptimizer.js');
 const { verdictOf } = await import('../../ui/src/utils/equipmentOptimizer.js');
 const { resolvePlayer } = await import('../../ui/src/utils/characterStore.js');
@@ -42,6 +42,24 @@ test('headlineRow: "Best" needs a significant GAIN; a delta of exactly 0, or a n
   assert.equal(headlineRow([sig('zero', { delta: 0 }), sig('none', { delta: null }), sig('up', { delta: 0.5 })])?.id, 'up');
   assert.equal(headlineRow([sig('flat', { perLevel: 0 }), sig('level', { perLevel: 0.01 })])?.id, 'level');
   assert.equal(headlineRow([sig('zero', { delta: 0 }), { id: 'noise', significantFamilywise: false, delta: 3 }]), undefined);
+});
+
+test('nextPartyStep: each member in turn, then the next pass; a pass with no gain, or the last pass, ends it', () => {
+  const start = { passes: 2, pass: 1, order: [1, 3], i: 0, phase: 'run', applied: 0, changed: false };
+  const a = nextPartyStep(start, true);
+  assert.deepEqual([a.i, a.pass, a.phase, a.applied], [1, 1, 'pick', 1]);
+  const b = nextPartyStep(a, false);
+  assert.deepEqual([b.i, b.pass, b.phase, b.changed], [0, 2, 'pick', false]);
+  assert.equal(nextPartyStep(nextPartyStep(b, false), false).phase, 'done');
+  assert.equal(nextPartyStep({ ...b, i: 1, changed: true }, false).phase, 'done');
+});
+
+test('prunedAfterTurn: adds what was clearly worse, keeps what was skipped before, and starts again after a change', () => {
+  const rows = [{ id: 'bad', deltaPct: -0.1, marginPct: 0.03 }, { id: 'close', deltaPct: -0.03, marginPct: 0.02 },
+    { id: 'up', deltaPct: 0.05, marginPct: 0.01 }, { id: 'lost', unmeasured: true, deltaPct: null, marginPct: null }];
+  assert.deepEqual(prunedAfterTurn(['old'], rows, false), ['old', 'bad']);
+  assert.deepEqual(prunedAfterTurn(['bad'], rows, false), ['bad']);
+  assert.deepEqual(prunedAfterTurn(['old'], rows, true), []);
 });
 
 test('verdictOf: a gain is > 0; a zero or missing change is no clear change, never a gain or a loss', () => {
@@ -222,6 +240,8 @@ test('Abilities route end to end: one swap and one cast order, default triggers,
   assert.equal(preview.candidates, 2);
   assert.equal(preview.slots.length, 6);
   assert.equal(preview.workload.total, 6);
+  // The party loop's prune list drops candidates by id.
+  assert.equal(previewTool(abilityTool, { ...body, exclude: ['order:2-1'] }, 1).json.candidates, 1);
 
   const result = assertRunShape(await frames(abilityTool, body));
   const byId = Object.fromEntries(result.rows.map((r) => [r.id, r]));

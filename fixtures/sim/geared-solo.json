@@ -108,6 +108,17 @@
         ],
         "drinks": [
           {
+            "hrid": "/items/dragon_scale_coffee",
+            "triggers": [
+              {
+                "dependencyHrid": "/combat_trigger_dependencies/self",
+                "conditionHrid": "/combat_trigger_conditions/dragon_scale_coffee",
+                "comparatorHrid": "/combat_trigger_comparators/is_inactive",
+                "value": 0
+              }
+            ]
+          },
+          {
             "hrid": "/items/ultra_magic_coffee",
             "triggers": [
               {
@@ -124,17 +135,6 @@
               {
                 "dependencyHrid": "/combat_trigger_dependencies/self",
                 "conditionHrid": "/combat_trigger_conditions/melee_coffee",
-                "comparatorHrid": "/combat_trigger_comparators/is_inactive",
-                "value": 0
-              }
-            ]
-          },
-          {
-            "hrid": "/items/ultra_ranged_coffee",
-            "triggers": [
-              {
-                "dependencyHrid": "/combat_trigger_dependencies/self",
-                "conditionHrid": "/combat_trigger_conditions/ranged_coffee",
                 "comparatorHrid": "/combat_trigger_comparators/is_inactive",
                 "value": 0
               }
@@ -222,12 +222,12 @@
     "extra": {}
   },
   "expected": {
-    "sha256": "dc0f0acd75279c69308bc8fa2ee14e6dfd6c1842ff9217ac9c5199c1f17a96ff",
+    "sha256": "e78047d9840ee17b070e0ca8f646ce656e8afde7c4efdfacb67cded7a56be9c7",
     "headline": {
-      "encounters": 5,
+      "encounters": 4,
       "simulatedTime": 600000000000,
       "dungeonsCompleted": 0,
-      "deathCount": 0,
+      "deathCount": 1,
       "experienceKeys": 1
     },
     "result": {
@@ -235,409 +235,352 @@
         "/monsters/abyssal_imp": {
           "player1": {
             "/abilities/fireball": {
-              "8": 1,
-              "9": 1,
-              "10": 1,
-              "13": 1,
-              "15": 1,
-              "17": 1,
-              "18": 1,
-              "21": 1,
-              "24": 1,
-              "25": 1,
-              "27": 1,
+              "6": 1,
+              "20": 2,
               "30": 1,
-              "36": 1,
-              "37": 1,
+              "33": 1,
               "41": 1,
-              "43": 1,
-              "miss": 52
+              "45": 1,
+              "miss": 12
             },
             "/abilities/firestorm": {
-              "40": 1,
-              "46": 2,
-              "54": 1,
-              "miss": 7
-            },
-            "damageOverTime": {
-              "20": 2,
-              "23": 4,
-              "27": 2
+              "miss": 3
             }
           }
         },
         "/monsters/infernal_warlock": {
           "player1": {
             "/abilities/firestorm": {
-              "13": 1,
-              "42": 1,
-              "44": 1,
-              "48": 1,
-              "51": 1,
-              "54": 1,
+              "22": 1,
+              "35": 1,
+              "38": 1,
+              "45": 1,
+              "49": 1,
+              "59": 1,
+              "60": 1,
+              "61": 1,
               "63": 1,
-              "76": 1,
-              "80": 1,
-              "miss": 7
+              "74": 1,
+              "79": 1,
+              "82": 1,
+              "miss": 6
             },
             "/abilities/flame_blast": {
-              "16": 1,
-              "17": 1,
-              "55": 1,
-              "78": 1,
-              "95": 2,
-              "104": 1,
-              "miss": 9
+              "13": 1,
+              "18": 1,
+              "47": 1,
+              "52": 1,
+              "54": 1,
+              "59": 1,
+              "70": 1,
+              "miss": 10
             },
             "autoAttack": {
-              "3": 1,
-              "4": 1,
-              "6": 1,
-              "7": 1,
-              "8": 1,
-              "9": 1,
-              "10": 1,
+              "1": 1,
+              "2": 1,
+              "3": 2,
+              "9": 2,
+              "11": 1,
               "12": 1,
-              "13": 1,
               "15": 1,
-              "17": 2,
-              "21": 1,
-              "22": 1,
-              "23": 2,
-              "24": 1,
-              "25": 1,
-              "26": 2,
-              "28": 3,
-              "31": 1,
-              "33": 1,
-              "37": 1,
-              "38": 1,
-              "39": 2,
-              "40": 2,
-              "46": 3,
-              "48": 2,
-              "52": 2,
-              "54": 2,
-              "55": 2,
-              "61": 1,
-              "miss": 45
-            },
-            "damageOverTime": {
-              "6": 1,
-              "7": 1,
+              "18": 2,
+              "20": 1,
               "21": 2,
-              "22": 2,
+              "23": 2,
               "24": 2,
               "25": 1,
-              "26": 1,
-              "27": 2,
-              "31": 1,
+              "27": 1,
+              "28": 1,
+              "29": 1,
+              "32": 2,
+              "33": 1,
+              "37": 1,
+              "45": 2,
+              "49": 1,
+              "50": 1,
+              "52": 1,
+              "55": 2,
+              "58": 1,
+              "59": 2,
+              "61": 1,
+              "miss": 50
+            },
+            "damageOverTime": {
+              "11": 2,
+              "17": 1,
+              "18": 1,
+              "19": 2,
+              "22": 1,
+              "23": 1,
+              "24": 1,
+              "25": 1,
+              "29": 1,
+              "30": 4,
+              "31": 2,
               "32": 1,
-              "38": 2,
-              "40": 2
+              "37": 2,
+              "39": 1,
+              "40": 1
             }
           }
         },
         "/monsters/soul_hunter": {
           "player1": {
             "/abilities/flame_arrow": {
-              "21": 1,
-              "26": 1,
-              "29": 1,
-              "31": 2,
-              "71": 1,
-              "85": 1,
-              "90": 1,
-              "93": 1,
-              "108": 1,
-              "116": 1,
-              "miss": 20
-            },
-            "/abilities/silencing_shot": {
-              "16": 1,
               "19": 1,
               "21": 1,
-              "43": 1,
-              "53": 1,
-              "57": 1,
-              "70": 1,
-              "73": 1,
+              "51": 1,
+              "54": 1,
+              "64": 1,
+              "104": 1,
+              "113": 1,
+              "116": 2,
+              "miss": 18
+            },
+            "/abilities/silencing_shot": {
+              "15": 1,
+              "49": 1,
+              "75": 1,
+              "78": 1,
+              "86": 1,
+              "93": 2,
               "96": 2,
               "miss": 16
             },
             "autoAttack": {
-              "1": 1,
-              "2": 2,
+              "2": 1,
               "4": 2,
               "5": 1,
               "6": 1,
               "9": 1,
-              "10": 1,
-              "11": 2,
-              "13": 1,
-              "16": 2,
+              "10": 3,
+              "11": 1,
+              "12": 1,
+              "15": 3,
+              "16": 1,
               "17": 1,
-              "18": 1,
               "19": 1,
               "20": 1,
-              "21": 1,
+              "22": 1,
               "23": 1,
-              "25": 1,
-              "26": 1,
-              "28": 1,
-              "31": 1,
-              "32": 2,
-              "34": 2,
-              "36": 1,
+              "26": 3,
+              "28": 2,
+              "31": 2,
+              "32": 1,
+              "35": 1,
               "37": 2,
-              "40": 1,
+              "38": 1,
+              "39": 2,
+              "42": 1,
               "43": 1,
-              "44": 2,
-              "46": 1,
-              "48": 1,
+              "44": 4,
+              "45": 1,
+              "49": 1,
               "50": 1,
-              "51": 1,
-              "53": 1,
-              "55": 2,
-              "56": 2,
-              "57": 2,
-              "58": 2,
-              "60": 2,
-              "62": 4,
-              "67": 2,
+              "51": 2,
+              "52": 2,
+              "53": 3,
+              "56": 1,
+              "57": 1,
+              "60": 1,
+              "61": 1,
+              "63": 1,
+              "64": 2,
+              "66": 1,
+              "67": 1,
               "68": 1,
-              "71": 1,
-              "73": 3,
-              "74": 1,
-              "75": 2,
-              "76": 1,
-              "77": 1,
-              "79": 1,
+              "72": 1,
+              "73": 2,
+              "79": 2,
               "80": 2,
-              "81": 3,
-              "82": 2,
-              "85": 9,
-              "miss": 147
+              "81": 1,
+              "83": 2,
+              "85": 6,
+              "miss": 121
             }
           }
         },
         "player1": {
           "/monsters/abyssal_imp": {
             "/abilities/aqua_arrow": {
-              "62": 1,
-              "227": 1,
-              "318": 1
+              "312": 1
             },
             "/abilities/cleave": {
-              "50": 1,
-              "76": 1,
-              "105": 2,
-              "miss": 3
+              "67": 1,
+              "74": 1,
+              "78": 1
             },
             "/abilities/crippling_slash": {
-              "73": 1,
-              "79": 1,
-              "94": 1,
-              "101": 1,
-              "112": 1,
+              "53": 1,
+              "111": 1,
               "miss": 1
             },
             "autoAttack": {
-              "13": 1,
-              "24": 1,
-              "37": 1,
-              "44": 1,
-              "45": 1,
-              "64": 1,
-              "66": 1,
-              "71": 1,
-              "86": 1,
-              "100": 1,
-              "129": 1,
-              "130": 1,
-              "149": 1,
-              "284": 1,
-              "294": 1,
-              "301": 1,
-              "316": 1,
-              "329": 1,
-              "335": 1,
-              "341": 1,
-              "400": 1,
-              "406": 1,
-              "414": 1,
-              "miss": 6
+              "67": 1,
+              "97": 1,
+              "171": 1,
+              "233": 1,
+              "257": 1,
+              "359": 1
             }
           },
           "/monsters/infernal_warlock": {
             "/abilities/aqua_arrow": {
-              "34": 1,
-              "38": 1,
-              "138": 1,
-              "142": 1,
-              "152": 1,
-              "160": 1,
-              "292": 1
+              "37": 1,
+              "42": 1,
+              "286": 1,
+              "292": 2,
+              "302": 1,
+              "miss": 3
             },
             "/abilities/cleave": {
+              "28": 1,
               "31": 1,
-              "60": 1,
-              "miss": 4
+              "45": 1,
+              "miss": 7
             },
             "/abilities/crippling_slash": {
-              "22": 1,
-              "98": 1,
-              "103": 1,
-              "miss": 1
+              "22": 2,
+              "23": 1,
+              "34": 1,
+              "64": 1,
+              "83": 1,
+              "miss": 2
             },
             "autoAttack": {
+              "4": 1,
+              "5": 1,
+              "24": 1,
               "35": 1,
-              "54": 1,
-              "59": 2,
               "60": 1,
+              "69": 1,
               "72": 1,
               "75": 1,
+              "76": 1,
               "80": 1,
-              "95": 1,
-              "98": 1,
-              "104": 1,
-              "129": 1,
-              "135": 1,
-              "149": 1,
-              "158": 1,
-              "168": 1,
-              "181": 1,
-              "191": 1,
+              "91": 1,
+              "100": 1,
+              "108": 1,
+              "113": 1,
+              "114": 1,
+              "120": 1,
+              "127": 1,
+              "145": 1,
+              "189": 1,
+              "198": 2,
+              "205": 1,
+              "207": 1,
               "210": 1,
-              "213": 1,
-              "224": 1,
-              "241": 1,
-              "253": 1,
-              "264": 1,
-              "273": 2,
-              "289": 2,
-              "290": 5,
+              "215": 1,
+              "230": 1,
+              "234": 1,
+              "237": 1,
+              "246": 1,
+              "252": 1,
+              "257": 1,
+              "276": 1,
+              "279": 1,
+              "283": 2,
+              "294": 1,
+              "295": 2,
               "300": 1,
-              "309": 1,
-              "322": 1,
-              "333": 1,
-              "352": 1,
-              "miss": 14
+              "305": 3,
+              "306": 1,
+              "365": 2,
+              "miss": 24
             }
           },
           "/monsters/soul_hunter": {
             "/abilities/aqua_arrow": {
-              "30": 1,
-              "77": 1,
               "79": 1,
-              "92": 1,
-              "98": 1,
-              "132": 1,
-              "134": 1,
-              "196": 1,
-              "211": 1,
-              "237": 2,
-              "238": 1,
-              "242": 1,
-              "260": 1,
+              "209": 1,
+              "227": 1,
               "261": 1,
-              "miss": 5
+              "miss": 8
             },
             "/abilities/cleave": {
-              "22": 1,
-              "27": 1,
+              "20": 1,
+              "30": 1,
+              "37": 1,
               "42": 1,
-              "47": 1,
-              "50": 1,
-              "61": 1,
               "62": 1,
-              "72": 1,
-              "84": 1,
-              "miss": 7
+              "63": 1,
+              "77": 1,
+              "miss": 8
             },
             "/abilities/crippling_slash": {
-              "65": 1,
-              "80": 1,
-              "84": 1,
+              "53": 1,
+              "87": 1,
               "91": 1,
-              "miss": 9
+              "97": 1,
+              "miss": 6
             },
             "autoAttack": {
-              "12": 1,
-              "16": 1,
-              "17": 1,
-              "26": 1,
-              "33": 1,
-              "35": 1,
-              "44": 1,
+              "14": 1,
+              "15": 2,
+              "24": 1,
+              "32": 1,
               "49": 1,
               "60": 1,
-              "61": 2,
-              "62": 1,
+              "64": 2,
               "67": 1,
+              "68": 1,
               "69": 1,
               "70": 1,
-              "79": 1,
-              "82": 2,
-              "89": 1,
-              "100": 2,
-              "106": 2,
-              "121": 1,
+              "77": 1,
+              "78": 1,
+              "96": 1,
+              "97": 1,
+              "103": 1,
+              "110": 1,
+              "117": 1,
               "122": 1,
-              "128": 1,
-              "130": 1,
-              "131": 1,
-              "135": 1,
-              "142": 1,
+              "124": 1,
+              "141": 1,
               "147": 1,
-              "150": 1,
-              "162": 1,
-              "173": 1,
-              "174": 1,
-              "175": 1,
-              "180": 1,
-              "181": 1,
-              "186": 1,
-              "193": 2,
-              "198": 1,
-              "201": 1,
-              "208": 1,
+              "170": 1,
+              "187": 1,
+              "191": 1,
+              "192": 1,
+              "193": 1,
+              "207": 1,
+              "209": 2,
+              "211": 1,
+              "212": 1,
+              "217": 1,
               "229": 1,
-              "238": 1,
-              "248": 1,
-              "250": 1,
-              "251": 1,
-              "253": 1,
-              "270": 2,
-              "273": 1,
-              "276": 1,
-              "282": 1,
-              "284": 1,
-              "286": 1,
-              "296": 1,
-              "306": 1,
-              "307": 1,
-              "308": 1,
-              "312": 2,
-              "314": 1,
-              "318": 1,
+              "239": 1,
+              "255": 1,
+              "258": 1,
+              "262": 1,
+              "268": 1,
+              "272": 1,
+              "274": 1,
+              "278": 1,
+              "281": 1,
+              "283": 1,
+              "285": 1,
+              "291": 1,
+              "312": 1,
+              "313": 1,
+              "317": 1,
               "319": 1,
-              "321": 1,
-              "324": 2,
-              "325": 6,
+              "323": 1,
               "330": 1,
-              "333": 2,
-              "336": 2,
-              "337": 1,
-              "347": 1,
-              "360": 1,
+              "331": 3,
+              "332": 1,
+              "336": 1,
+              "359": 1,
+              "365": 1,
               "369": 1,
-              "372": 1,
-              "388": 1,
-              "395": 2,
-              "402": 3,
-              "403": 1,
-              "miss": 38
+              "375": 1,
+              "387": 1,
+              "394": 2,
+              "401": 1,
+              "402": 2,
+              "409": 4,
+              "410": 1,
+              "miss": 23
             }
           }
         }
@@ -648,15 +591,16 @@
       },
       "consumablesUsed": {
         "player1": {
-          "/items/spaceberry_cake": 10,
-          "/items/spaceberry_donut": 10,
-          "/items/ultra_magic_coffee": 2
+          "/items/dragon_scale_coffee": 2,
+          "/items/spaceberry_cake": 7,
+          "/items/spaceberry_donut": 8
         }
       },
       "deaths": {
-        "/monsters/abyssal_imp": 3,
+        "/monsters/abyssal_imp": 1,
         "/monsters/infernal_warlock": 3,
-        "/monsters/soul_hunter": 10
+        "/monsters/soul_hunter": 8,
+        "player1": 1
       },
       "debuffOnLevelGap": {
         "player1": 0
@@ -667,40 +611,40 @@
       },
       "dungeonsCompleted": 0,
       "dungeonsFailed": 0,
-      "encounters": 5,
+      "encounters": 4,
       "experienceGained": {
         "player1": {
-          "attack": 5107.35344126225,
+          "attack": 4106.053724373766,
           "defense": 0,
           "intelligence": 0,
           "magic": 0,
           "melee": 0,
-          "ranged": 1982.668261359569,
+          "ranged": 1593.9649551140396,
           "stamina": 0
         }
       },
-      "firstEncounterFinishTime": 90356376351.17061,
+      "firstEncounterFinishTime": 88084148221.59738,
       "healingDone": {
         "/monsters/abyssal_imp": {
-          "/abilities/quick_aid": 908
+          "/abilities/quick_aid": 283
         },
         "player1": {
-          "/items/spaceberry_cake": 3441,
-          "/items/spaceberry_donut": 2800,
-          "regen": 1620
+          "/items/spaceberry_cake": 2449,
+          "/items/spaceberry_donut": 2240,
+          "regen": 1225
         }
       },
       "hitpointsGained": {
         "/monsters/abyssal_imp": {
-          "/abilities/quick_aid": 380
+          "/abilities/quick_aid": 79
         },
-        "/monsters/soul_hunter": {
-          "/abilities/quick_aid": 528
+        "/monsters/infernal_warlock": {
+          "/abilities/quick_aid": 204
         },
         "player1": {
-          "/items/spaceberry_cake": 3441,
-          "/items/spaceberry_donut": 2800,
-          "regen": 1620
+          "/items/spaceberry_cake": 2449,
+          "/items/spaceberry_donut": 2240,
+          "regen": 1225
         }
       },
       "hitpointsSpent": {},
@@ -710,11 +654,11 @@
       "labyAttemptCount": 0,
       "labyrinthName": "@undefined",
       "lastDungeonFinishTime": 0,
-      "lastEncounterFinishTime": 549607936000.55536,
+      "lastEncounterFinishTime": 413256808131.4155,
       "manaUsed": {
         "player1": {
-          "/abilities/aqua_arrow": 1050,
-          "/abilities/berserk": 845,
+          "/abilities/aqua_arrow": 770,
+          "/abilities/berserk": 715,
           "/abilities/cleave": 490,
           "/abilities/crippling_slash": 550,
           "/abilities/critical_aura": 200
@@ -722,14 +666,14 @@
       },
       "manapointsGained": {
         "/monsters/soul_hunter": {
-          "manaLeech": 34
+          "manaLeech": 26
         },
         "player1": {
-          "regen": 1800
+          "regen": 1380
         }
       },
       "maxDungenonTime": 0,
-      "maxEnrageStack": 0,
+      "maxEnrageStack": 1,
       "maxWaveReached": 0,
       "minDungenonTime": 0,
       "monsterStats": [],
@@ -743,9 +687,9 @@
       },
       "playerRanOutOfManaTime": {
         "player1": {
-          "isOutOfMana": true,
-          "startTimeForOutOfMana": 590932111127.7817,
-          "totalTimeForOutOfMana": 353873325374.7183
+          "isOutOfMana": false,
+          "startTimeForOutOfMana": 452259720491.6959,
+          "totalTimeForOutOfMana": 241365252461.92456
         }
       },
       "playerStats": [],
@@ -757,24 +701,24 @@
       "timeSpentAlive": [
         {
           "alive": true,
-          "count": 10,
+          "count": 8,
           "name": "/monsters/soul_hunter",
-          "spawnedAt": 552607936000.5554,
-          "timeSpentAlive": 611500633862.384
+          "spawnedAt": 416256808131.4155,
+          "timeSpentAlive": 476080483489.4992
         },
         {
           "alive": true,
           "count": 3,
           "name": "/monsters/infernal_warlock",
-          "spawnedAt": 552607936000.5554,
-          "timeSpentAlive": 257190659572.04614
+          "spawnedAt": 416256808131.4155,
+          "timeSpentAlive": 259789785284.10077
         },
         {
           "alive": false,
-          "count": 3,
+          "count": 1,
           "name": "/monsters/abyssal_imp",
-          "spawnedAt": 552607936000.5554,
-          "timeSpentAlive": 217033284842.3175
+          "spawnedAt": 91084148221.59738,
+          "timeSpentAlive": 60936608687.647644
         }
       ],
       "trialCurrentTier": 0,

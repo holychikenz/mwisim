@@ -54,6 +54,7 @@ async function runOn(req) {
 
 /** `jsDigest`: the result's digest as the JS engine produced it under seed 1, re-pinned when audit-8 stopped
  *  a parry-killed caster dying twice (only monster deaths/timeSpentAlive moved). */
+// Re-pinned for the Dragon patch: opening cooldowns move every seeded stream, and live data v1.20261223.0.
 async function assertSame(req, jsDigest) {
   assert.equal(digest(canonical(await runOn(req))), jsDigest);
 }
@@ -66,13 +67,13 @@ test('a loose DTO (locked/unused slots without triggers, array achievements, nul
   p.abilities[1].level = null;
   p.equipment['/equipment_types/pouch'] = null; // one food slot
   p.food[2] = { hrid: p.food[0].hrid };
-  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'dd0770452457b4c61acf2aa4525a176e36032dd376f23a0bc75ef98e4eae985d');
+  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'a4108e5a3d49acd51075401752f09d252ff567240381aaa2fc49bab8d9ae14dd');
 });
 
 const dojo = (over) => ({ uniqueHrid: '/buff_uniques/guild_building_dojo', typeHrid: '/buff_types/attack_level', ratioBoost: null, ratioBoostLevelBonus: null, flatBoost: 4, flatBoostLevelBonus: 0, duration: null, ...over });
 
 test('a null buff number is 0, as in JS; a string one is refused', { skip }, async () => {
-  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'dd1570682527faccede542f3756e749ceddb8bc861b242ca314e7e5214fac665');
+  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'a99a9662b091539c189df8c8229d837e65a12a3a87325b94ce623f095faf1476');
   await assert.rejects(runOn({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo({ flatBoost: '4' })] }), /number or null/);
 });
 
@@ -106,7 +107,7 @@ test('a run far longer than the stall limit is kept alive by its heartbeats', { 
   try {
     const t0 = Date.now();
     const req = { players: [basePlayer()], zone: ZONE, simulationTimeLimit: 4000 * 3600e9 };
-    const json = JSON.stringify({ kind: 'zone', ...req, partyBuffs: [], settings: { monsterStartCooldown: 'auto' }, rngState: 1 });
+    const json = JSON.stringify({ kind: 'zone', ...req, partyBuffs: [], rngState: 1 });
     const res = JSON.parse(await b.run(json, (x) => beats.push(x)));
     assert.equal(res.ok, true);
     assert.ok(Date.now() - t0 > 3000, `the run must outlast the 1.5 s limit twice to prove anything (took ${Date.now() - t0} ms)`);
@@ -246,7 +247,7 @@ test('a chunked trial batch fires onIteration once per iteration, in order, and 
   };
   const tw = await go();
   assert.deepEqual(tw.seen, Array.from({ length: iterations }, (_, i) => i + 1));
-  assert.equal(tw.d, 'f281c4f92df342e3d637b8bcb2d50c1c96e4389c117c143004f3a46157707aee'); // the JS loop's summaries
+  assert.equal(tw.d, '03698aae1af7fd790dfce0148d031ae201372b6f8a7dc8fb55b2b47b7425d177'); // the JS loop's summaries
 });
 
 test('the native backend refuses to run when pow differs from Math.pow', { skip }, async (t) => {

@@ -63,7 +63,8 @@ export const LOADOUT_KEYS = Object.freeze([
   'food',
   'drinks',
   'abilities',
-  'triggerMemory'
+  'triggerMemory',
+  'talismans'
 ]);
 
 const LEVEL_FIELDS = Object.freeze([
@@ -102,7 +103,8 @@ export function createLoadout() {
     food: [null, null, null],
     drinks: [null, null, null],
     abilities: [null, null, null, null, null],
-    triggerMemory: {}
+    triggerMemory: {},
+    talismans: []
   };
 }
 
@@ -250,6 +252,8 @@ export function resolvePlayer(character, loadout) {
   // header's party-wide knobs", and manufacturing one from the other is the bug
   // this whole distinction exists to prevent.
   if (has(c, 'guildShrines')) player.guildShrines = c.guildShrines;
+  // Absent unless the loadout has talismans, so a talisman-free DTO is byte-identical to before.
+  if (Array.isArray(l.talismans) && l.talismans.length) player.talismans = l.talismans;
   return player;
 }
 
@@ -306,7 +310,8 @@ export function splitPlayer(flat) {
     food: Array.isArray(p.food) ? p.food : [null, null, null],
     drinks: Array.isArray(p.drinks) ? p.drinks : [null, null, null],
     abilities,
-    triggerMemory
+    triggerMemory,
+    talismans: Array.isArray(p.talismans) ? p.talismans : []
   };
   return { character, loadout };
 }

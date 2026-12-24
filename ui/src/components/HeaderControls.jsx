@@ -112,10 +112,6 @@ export function HeaderControls({
   trialConfig,
   onTrialConfigChange,
   rosterLength = 0,
-  // Experimental engine knobs (see utils/experimental.js). Kept beside Run
-  // because they change what a run MEANS, not merely what it targets.
-  experimental,
-  onExperimentalChange,
   // 'header' renders both header rows around the brand passed as children:
   // target, Costs and the cog, then the tool tabs. 'strip' renders the run
   // strip (target, duration, All Zones, Run/Stop) above the results.
@@ -262,10 +258,7 @@ export function HeaderControls({
                 </svg>
               </ActionIcon>
             </Tooltip>
-            {/* The cog. Present in every mode, including Costs — an experiment
-                left on is a fact about the whole app, so hiding it anywhere would
-                be a way to forget it. */}
-            <SettingsMenu settings={experimental} onChange={onExperimentalChange} />
+            <SettingsMenu />
             {characterChip}
           </Group>
         </Group>

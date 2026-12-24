@@ -97,3 +97,30 @@ export function applySwapChanges(player, changes) {
   }
   return next;
 }
+
+/**
+ * Swaps' party loop, after one member's turn (`gained`: its clear-gain swap was applied): the next member, the next
+ * pass, or done. A pass with no gain anywhere ends it early: another would measure the same setups.
+ */
+export function nextPartyStep(loop, gained) {
+  const applied = loop.applied + (gained ? 1 : 0);
+  const changed = loop.changed || gained;
+  if (loop.i + 1 < loop.order.length) return { ...loop, i: loop.i + 1, phase: 'pick', applied, changed };
+  if (loop.pass >= loop.passes || !changed) return { ...loop, phase: 'done', applied, changed };
+  return { ...loop, pass: loop.pass + 1, i: 0, phase: 'pick', applied, changed: false };
+}
+
+/** A candidate is pruned from a member's later turns when even the top of its interval is this far below the setup. */
+export const PRUNE_BELOW = 0.02;
+
+/**
+ * The party loop's prune list for one member after its turn: the ids it skipped before, plus the rows this turn
+ * measured as clearly worse (deltaPct + marginPct < -PRUNE_BELOW). A turn that applied a change moved the member's
+ * baseline, so its earlier measurements no longer hold: the list starts again.
+ */
+export function prunedAfterTurn(previous, rows, applied) {
+  if (applied) return [];
+  const worse = (rows || []).filter((row) => !row.unmeasured && row.deltaPct != null && row.marginPct != null
+    && row.deltaPct + row.marginPct < -PRUNE_BELOW).map((row) => row.id);
+  return [...new Set([...(previous || []), ...worse])];
+}

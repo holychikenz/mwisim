@@ -312,6 +312,21 @@ export function characterToCharacter(char, gameData, displayName) {
       out.triggerMemory[h] = triggers;
     });
 
+    // Talismans: talismanIdMap is belt slot (1..) -> characterTalismans id (0 = empty). Only each line's hrid and
+    // grade are kept; the engine values them with the worn belt's power and slot count.
+    const talismanById = indexBy(char.characterTalismans, 'id');
+    const talismans = Object.entries(raw.talismanIdMap || {})
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, id]) => talismanById.get(id))
+      // An empty slot stays in place (no modifiers), so a later talisman keeps its slot against the belt's count.
+      .map((t) => ({
+        modifiers: t && String(t.talismanTypeHrid).endsWith('/combat') && Array.isArray(t.modifiers)
+          ? t.modifiers.map(({ hrid, grade }) => ({ hrid, grade }))
+          : []
+      }));
+    while (talismans.length && !talismans[talismans.length - 1].modifiers.length) talismans.pop();
+    if (talismans.length) out.talismans = talismans;
+
     return out;
   }
 

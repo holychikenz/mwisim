@@ -80,6 +80,7 @@ function loadout(extra = {}) {
     drinks: [null, null, null],
     abilities: [{ hrid: '/abilities/smack', triggers: [TRIGGER] }, null, null, null, null],
     triggerMemory: { '/abilities/smack': [TRIGGER] },
+    talismans: [],
     ...extra
   };
 }
@@ -260,6 +261,13 @@ test('a saved or imported enhancement level reaches the engine as a whole number
     { itemLocationHrid: '/item_locations/main_hand', itemHrid: '/items/cheese_sword', enhancementLevel: 5.5 }
   ] } }, 1);
   assert.equal(imported.equipment['/equipment_types/main_hand'].enhancementLevel, 6);
+});
+
+test('imported talismans keep only well-formed lines and their belt slots', () => {
+  const { talismans } = exportFormatToPlayer({ talismans: [
+    null, { modifiers: [{ hrid: '/talisman_modifiers/smite', grade: '2' }, { hrid: '/talisman_modifiers/echo', grade: 3, x: 1 }] }, {}
+  ] }, 1);
+  assert.deepEqual(talismans, [{ modifiers: [] }, { modifiers: [{ hrid: '/talisman_modifiers/echo', grade: 3 }] }, { modifiers: [] }]);
 });
 
 test('the version gate backs up rather than mangles', () => {
@@ -670,4 +678,14 @@ test('two incompatible reads leave the first set-aside copy intact', () => {
   assert.equal(loadVersioned('csim_player_data', 2, {}).status, 'incompatible');
   assert.equal(localStorage.getItem('csim_player_data.v1'), legacy);
   localStorage.clear();
+});
+
+test('talismans survive a store write and the resolve/split round trip; none means no DTO key', () => {
+  const talismans = [{ modifiers: [] }, { modifiers: [{ hrid: '/talisman_modifiers/smite', grade: 3 }] }];
+  const lo = sanitizeLoadout({ ...createLoadout(), talismans });
+  assert.deepEqual(lo.talismans, talismans);
+  const p = resolvePlayer(createCharacter(), lo);
+  assert.deepEqual(p.talismans, talismans);
+  assert.deepEqual(splitPlayer(p).loadout.talismans, talismans);
+  assert.ok(!('talismans' in resolvePlayer(createCharacter(), createLoadout())));
 });

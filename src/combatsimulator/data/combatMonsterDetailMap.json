@@ -926,7 +926,7 @@
                 "armor": 60,
                 "waterResistance": 30,
                 "fireResistance": 30,
-                "tenacity": 50
+                "tenacity": 100
             }
         },
         "abilities": [
@@ -1264,6 +1264,13 @@
                 "maxCount": 1
             },
             {
+                "itemHrid": "/items/destruction_rune",
+                "dropRate": -0.015,
+                "dropRatePerDifficultyTier": 0.005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
                 "itemHrid": "/items/basic_magic_charm",
                 "dropRate": -0.012,
                 "dropRatePerDifficultyTier": 0.006,
@@ -1557,6 +1564,13 @@
                 "maxCount": 1
             },
             {
+                "itemHrid": "/items/creation_rune",
+                "dropRate": -0.06,
+                "dropRatePerDifficultyTier": 0.02,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
                 "itemHrid": "/items/basic_defense_charm",
                 "dropRate": -0.009,
                 "dropRatePerDifficultyTier": 0.006,
@@ -1747,7 +1761,7 @@
                 "damageType": "/damage_types/fire",
                 "attackInterval": 3000000000,
                 "autoAttackDamage": -0.5,
-                "fireAmplify": 0.2,
+                "fireAmplify": 0.1,
                 "natureResistance": 30,
                 "fireResistance": 30
             }
@@ -1833,6 +1847,13 @@
                 "itemHrid": "/items/burning_key_fragment",
                 "dropRate": -0.02,
                 "dropRatePerDifficultyTier": 0.04,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/destruction_rune",
+                "dropRate": -0.06,
+                "dropRatePerDifficultyTier": 0.02,
                 "minCount": 1,
                 "maxCount": 1
             },
@@ -2059,6 +2080,103 @@
             {
                 "itemHrid": "/items/large_treasure_chest",
                 "dropRate": 0.037406666666666664,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
+    "/monsters/draco": {
+        "hrid": "/monsters/draco",
+        "name": "Draco",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 28000,
+        "combatDetails": {
+            "currentHitpoints": 220000,
+            "maxHitpoints": 220000,
+            "currentManapoints": 220000,
+            "maxManapoints": 220000,
+            "attackInterval": 2406015037,
+            "totalCastSpeed": 0.33,
+            "stabAccuracyRating": 670,
+            "slashAccuracyRating": 670,
+            "smashAccuracyRating": 670,
+            "rangedAccuracyRating": 670,
+            "magicAccuracyRating": 670,
+            "defensiveMaxDamage": 410,
+            "stabMaxDamage": 610,
+            "slashMaxDamage": 610,
+            "smashMaxDamage": 610,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 610,
+            "stabEvasionRating": 410,
+            "slashEvasionRating": 574,
+            "smashEvasionRating": 574,
+            "rangedEvasionRating": 410,
+            "magicEvasionRating": 410,
+            "totalArmor": 120,
+            "totalWaterResistance": 110,
+            "totalNatureResistance": 140,
+            "totalFireResistance": 180,
+            "totalThreat": 100,
+            "combatLevel": 4894,
+            "staminaLevel": 21990,
+            "intelligenceLevel": 21990,
+            "attackLevel": 660,
+            "meleeLevel": 600,
+            "defenseLevel": 400,
+            "rangedLevel": 0,
+            "magicLevel": 600,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/magic"
+                ],
+                "damageType": "/damage_types/fire",
+                "attackInterval": 3200000000,
+                "autoAttackDamage": -0.5,
+                "slashEvasion": 0.4,
+                "smashEvasion": 0.4,
+                "armor": 40,
+                "waterResistance": 30,
+                "natureResistance": 60,
+                "fireResistance": 100,
+                "tenacity": 100
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/mystic_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/dragonbreath",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/maim",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/smoke_burst",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/firestorm",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 3.0227066666666667,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -2314,6 +2432,13 @@
                 "maxCount": 1
             },
             {
+                "itemHrid": "/items/change_rune",
+                "dropRate": -0.06,
+                "dropRatePerDifficultyTier": 0.02,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
                 "itemHrid": "/items/basic_attack_charm",
                 "dropRate": -0.009,
                 "dropRatePerDifficultyTier": 0.006,
@@ -2346,6 +2471,182 @@
             {
                 "itemHrid": "/items/large_treasure_chest",
                 "dropRate": 0.011940833333333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
+    "/monsters/elder_dragon": {
+        "hrid": "/monsters/elder_dragon",
+        "name": "Elder Dragon",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 20000,
+        "combatDetails": {
+            "currentHitpoints": 90000,
+            "maxHitpoints": 90000,
+            "currentManapoints": 90000,
+            "maxManapoints": 90000,
+            "attackInterval": 2711864406,
+            "totalCastSpeed": 0.18,
+            "stabAccuracyRating": 370,
+            "slashAccuracyRating": 370,
+            "smashAccuracyRating": 370,
+            "rangedAccuracyRating": 370,
+            "magicAccuracyRating": 370,
+            "defensiveMaxDamage": 270,
+            "stabMaxDamage": 390,
+            "slashMaxDamage": 390,
+            "smashMaxDamage": 390,
+            "rangedMaxDamage": 370,
+            "magicMaxDamage": 370,
+            "stabEvasionRating": 324,
+            "slashEvasionRating": 324,
+            "smashEvasionRating": 324,
+            "rangedEvasionRating": 324,
+            "magicEvasionRating": 324,
+            "totalArmor": 112,
+            "totalWaterResistance": 112,
+            "totalNatureResistance": 112,
+            "totalFireResistance": 112,
+            "totalThreat": 100,
+            "combatLevel": 488,
+            "staminaLevel": 990,
+            "intelligenceLevel": 990,
+            "attackLevel": 360,
+            "meleeLevel": 380,
+            "defenseLevel": 260,
+            "rangedLevel": 360,
+            "magicLevel": 360,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/slash"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 3200000000,
+                "maxHitpointsRatio": 8,
+                "maxManapointsRatio": 8,
+                "stabEvasion": 0.2,
+                "slashEvasion": 0.2,
+                "smashEvasion": 0.2,
+                "rangedEvasion": 0.2,
+                "magicEvasion": 0.2,
+                "armor": 60,
+                "waterResistance": 60,
+                "natureResistance": 60,
+                "fireResistance": 60,
+                "tenacity": 30
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/fierce_aura",
+                "level": 1,
+                "minDifficultyTier": 2
+            },
+            {
+                "abilityHrid": "/abilities/dragonbreath",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/berserk",
+                "level": 40,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/maim",
+                "level": 40,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/steady_shot",
+                "level": 40,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/firestorm",
+                "level": 40,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": [
+            {
+                "itemHrid": "/items/coin",
+                "dropRate": 0.8,
+                "minCount": 35000,
+                "maxCount": 175000
+            },
+            {
+                "itemHrid": "/items/dragon_hide",
+                "dropRate": 1,
+                "minCount": 3,
+                "maxCount": 5
+            },
+            {
+                "itemHrid": "/items/dragon_scale",
+                "dropRate": 1,
+                "minCount": 2,
+                "maxCount": 3
+            },
+            {
+                "itemHrid": "/items/elder_eye",
+                "dropRate": 0.025,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/berserk",
+                "dropRate": 0.05,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/maim",
+                "dropRate": 0.05,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/steady_shot",
+                "dropRate": 0.05,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/firestorm",
+                "dropRate": 0.05,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/fierce_aura",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.015,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_key_fragment",
+                "dropRate": 0.05,
+                "dropRatePerDifficultyTier": 0.1,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/chaos_rune",
+                "dropRate": -0.06,
+                "dropRatePerDifficultyTier": 0.06,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.13464944444444443,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -3073,6 +3374,153 @@
             }
         ]
     },
+    "/monsters/evergreen_dragon": {
+        "hrid": "/monsters/evergreen_dragon",
+        "name": "Evergreen Dragon",
+        "isBoss": false,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 180000000000,
+        "experience": 2800,
+        "combatDetails": {
+            "currentHitpoints": 21000,
+            "maxHitpoints": 21000,
+            "currentManapoints": 21000,
+            "maxManapoints": 21000,
+            "attackInterval": 3083700440,
+            "totalCastSpeed": 0.135,
+            "stabAccuracyRating": 280,
+            "slashAccuracyRating": 280,
+            "smashAccuracyRating": 280,
+            "rangedAccuracyRating": 280,
+            "magicAccuracyRating": 280,
+            "defensiveMaxDamage": 250,
+            "stabMaxDamage": 260,
+            "slashMaxDamage": 260,
+            "smashMaxDamage": 260,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 240,
+            "stabEvasionRating": 250,
+            "slashEvasionRating": 250,
+            "smashEvasionRating": 250,
+            "rangedEvasionRating": 300,
+            "magicEvasionRating": 250,
+            "totalArmor": 128,
+            "totalWaterResistance": 78,
+            "totalNatureResistance": 98,
+            "totalFireResistance": 48,
+            "totalThreat": 100,
+            "combatLevel": 279,
+            "staminaLevel": 340,
+            "intelligenceLevel": 340,
+            "attackLevel": 270,
+            "meleeLevel": 250,
+            "defenseLevel": 240,
+            "rangedLevel": 0,
+            "magicLevel": 230,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/smash"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 3500000000,
+                "natureAmplify": 0.2,
+                "maxHitpointsRatio": 5,
+                "maxManapointsRatio": 5,
+                "rangedEvasion": 0.2,
+                "armor": 80,
+                "waterResistance": 30,
+                "natureResistance": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/guardian_aura",
+                "level": 1,
+                "minDifficultyTier": 2
+            },
+            {
+                "abilityHrid": "/abilities/dragonbreath",
+                "level": 1,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/spike_shell",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/toxic_pollen",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/fracturing_impact",
+                "level": 20,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": [
+            {
+                "itemHrid": "/items/coin",
+                "dropRate": 0.8,
+                "minCount": 5625,
+                "maxCount": 28125
+            },
+            {
+                "itemHrid": "/items/dragon_hide",
+                "dropRate": 1,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_scale",
+                "dropRate": 0.12,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_claw",
+                "dropRate": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/spike_shell",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/toxic_pollen",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/guardian_aura",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0025,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.019283055555555557,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
     "/monsters/eye": {
         "hrid": "/monsters/eye",
         "name": "Eye",
@@ -3764,6 +4212,252 @@
             }
         ]
     },
+    "/monsters/frostfire_dragon": {
+        "hrid": "/monsters/frostfire_dragon",
+        "name": "Frostfire Dragon",
+        "isBoss": false,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 180000000000,
+        "experience": 2500,
+        "combatDetails": {
+            "currentHitpoints": 20100,
+            "maxHitpoints": 20100,
+            "currentManapoints": 20100,
+            "maxManapoints": 20100,
+            "attackInterval": 2643171806,
+            "totalCastSpeed": 0.135,
+            "stabAccuracyRating": 280,
+            "slashAccuracyRating": 280,
+            "smashAccuracyRating": 280,
+            "rangedAccuracyRating": 280,
+            "magicAccuracyRating": 280,
+            "defensiveMaxDamage": 210,
+            "stabMaxDamage": 10,
+            "slashMaxDamage": 10,
+            "smashMaxDamage": 10,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 250,
+            "stabEvasionRating": 273,
+            "slashEvasionRating": 273,
+            "smashEvasionRating": 273,
+            "rangedEvasionRating": 210,
+            "magicEvasionRating": 210,
+            "totalArmor": 90,
+            "totalWaterResistance": 100,
+            "totalNatureResistance": 80,
+            "totalFireResistance": 100,
+            "totalThreat": 100,
+            "combatLevel": 271,
+            "staminaLevel": 325,
+            "intelligenceLevel": 325,
+            "attackLevel": 270,
+            "meleeLevel": 0,
+            "defenseLevel": 200,
+            "rangedLevel": 0,
+            "magicLevel": 240,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/magic"
+                ],
+                "damageType": "/damage_types/water",
+                "attackInterval": 3000000000,
+                "autoAttackDamage": -0.5,
+                "maxHitpointsRatio": 5,
+                "maxManapointsRatio": 5,
+                "stabEvasion": 0.3,
+                "slashEvasion": 0.3,
+                "smashEvasion": 0.3,
+                "armor": 50,
+                "waterResistance": 60,
+                "natureResistance": 40,
+                "fireResistance": 60
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/mystic_aura",
+                "level": 1,
+                "minDifficultyTier": 2
+            },
+            {
+                "abilityHrid": "/abilities/dragonbreath",
+                "level": 1,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/ice_spear",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/frost_surge",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/smoke_burst",
+                "level": 20,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": [
+            {
+                "itemHrid": "/items/coin",
+                "dropRate": 0.8,
+                "minCount": 5000,
+                "maxCount": 25000
+            },
+            {
+                "itemHrid": "/items/dragon_hide",
+                "dropRate": 1,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_scale",
+                "dropRate": 0.12,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_claw",
+                "dropRate": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/ice_spear",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/frost_surge",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/mystic_aura",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0025,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.018011666666666665,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
+    "/monsters/gemini": {
+        "hrid": "/monsters/gemini",
+        "name": "Gemini",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 13000,
+        "combatDetails": {
+            "currentHitpoints": 80000,
+            "maxHitpoints": 80000,
+            "currentManapoints": 80000,
+            "maxManapoints": 80000,
+            "attackInterval": 2777777777,
+            "totalCastSpeed": 0.26,
+            "stabAccuracyRating": 530,
+            "slashAccuracyRating": 530,
+            "smashAccuracyRating": 530,
+            "rangedAccuracyRating": 530,
+            "magicAccuracyRating": 530,
+            "defensiveMaxDamage": 330,
+            "stabMaxDamage": 10,
+            "slashMaxDamage": 10,
+            "smashMaxDamage": 10,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 600,
+            "stabEvasionRating": 495,
+            "slashEvasionRating": 330,
+            "smashEvasionRating": 495,
+            "rangedEvasionRating": 330,
+            "magicEvasionRating": 330,
+            "totalArmor": 64,
+            "totalWaterResistance": 144,
+            "totalNatureResistance": 84,
+            "totalFireResistance": 114,
+            "totalThreat": 100,
+            "combatLevel": 2036,
+            "staminaLevel": 7990,
+            "intelligenceLevel": 7990,
+            "attackLevel": 520,
+            "meleeLevel": 0,
+            "defenseLevel": 320,
+            "rangedLevel": 0,
+            "magicLevel": 590,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/magic"
+                ],
+                "damageType": "/damage_types/water",
+                "attackInterval": 3500000000,
+                "autoAttackDamage": -0.5,
+                "stabEvasion": 0.5,
+                "smashEvasion": 0.5,
+                "waterResistance": 80,
+                "natureResistance": 20,
+                "fireResistance": 50,
+                "tenacity": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/mystic_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/elemental_affinity",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/ice_spear",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/frost_surge",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/mana_spring",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.46413499999999996,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
     "/monsters/giant_mantis": {
         "hrid": "/monsters/giant_mantis",
         "name": "Giant Mantis",
@@ -4413,6 +5107,13 @@
                 "itemHrid": "/items/purple_key_fragment",
                 "dropRate": -0.015,
                 "dropRatePerDifficultyTier": 0.03,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/destruction_rune",
+                "dropRate": -0.02,
+                "dropRatePerDifficultyTier": 0.005,
                 "minCount": 1,
                 "maxCount": 1
             },
@@ -6087,6 +6788,100 @@
             }
         ]
     },
+    "/monsters/leo": {
+        "hrid": "/monsters/leo",
+        "name": "Leo",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 14000,
+        "combatDetails": {
+            "currentHitpoints": 85000,
+            "maxHitpoints": 85000,
+            "currentManapoints": 85000,
+            "maxManapoints": 85000,
+            "attackInterval": 2400000000,
+            "totalCastSpeed": 0.25,
+            "stabAccuracyRating": 510,
+            "slashAccuracyRating": 510,
+            "smashAccuracyRating": 510,
+            "rangedAccuracyRating": 510,
+            "magicAccuracyRating": 510,
+            "defensiveMaxDamage": 390,
+            "stabMaxDamage": 650,
+            "slashMaxDamage": 650,
+            "smashMaxDamage": 650,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 10,
+            "stabEvasionRating": 390,
+            "slashEvasionRating": 390,
+            "smashEvasionRating": 390,
+            "rangedEvasionRating": 390,
+            "magicEvasionRating": 390,
+            "totalArmor": 136,
+            "totalWaterResistance": 126,
+            "totalNatureResistance": 156,
+            "totalFireResistance": 96,
+            "totalThreat": 100,
+            "combatLevel": 2170,
+            "staminaLevel": 8490,
+            "intelligenceLevel": 8490,
+            "attackLevel": 500,
+            "meleeLevel": 640,
+            "defenseLevel": 380,
+            "rangedLevel": 0,
+            "magicLevel": 0,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/slash"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 3000000000,
+                "armor": 60,
+                "waterResistance": 50,
+                "natureResistance": 80,
+                "fireResistance": 20,
+                "tenacity": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/fierce_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/frenzy",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/cleave",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/maim",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/crippling_slash",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.5247833333333334,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
     "/monsters/luna_empress": {
         "hrid": "/monsters/luna_empress",
         "name": "Luna Empress",
@@ -6231,6 +7026,13 @@
                 "itemHrid": "/items/green_key_fragment",
                 "dropRate": -0.0125,
                 "dropRatePerDifficultyTier": 0.025,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/creation_rune",
+                "dropRate": -0.02,
+                "dropRatePerDifficultyTier": 0.005,
                 "minCount": 1,
                 "maxCount": 1
             },
@@ -6712,6 +7514,13 @@
                 "maxCount": 1
             },
             {
+                "itemHrid": "/items/change_rune",
+                "dropRate": -0.02,
+                "dropRatePerDifficultyTier": 0.005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
                 "itemHrid": "/items/basic_defense_charm",
                 "dropRate": -0.008,
                 "dropRatePerDifficultyTier": 0.004,
@@ -6744,11 +7553,11 @@
         "enrageTime": 600000000000,
         "experience": 5000,
         "combatDetails": {
-            "currentHitpoints": 3630,
-            "maxHitpoints": 3630,
+            "currentHitpoints": 4400,
+            "maxHitpoints": 4400,
             "currentManapoints": 3630,
             "maxManapoints": 3630,
-            "attackInterval": 1142857142,
+            "attackInterval": 1428571428,
             "totalCastSpeed": 0.05,
             "stabAccuracyRating": 220,
             "slashAccuracyRating": 110,
@@ -6756,7 +7565,7 @@
             "rangedAccuracyRating": 110,
             "magicAccuracyRating": 110,
             "defensiveMaxDamage": 110,
-            "stabMaxDamage": 88,
+            "stabMaxDamage": 110,
             "slashMaxDamage": 110,
             "smashMaxDamage": 110,
             "rangedMaxDamage": 10,
@@ -6784,10 +7593,9 @@
                     "/combat_styles/stab"
                 ],
                 "damageType": "/damage_types/physical",
-                "attackInterval": 1200000000,
+                "attackInterval": 1500000000,
                 "stabAccuracy": 1,
-                "stabDamage": -0.2,
-                "maxHitpointsRatio": 2.3,
+                "maxHitpointsRatio": 3,
                 "maxManapointsRatio": 2.3,
                 "stabEvasion": 30,
                 "slashEvasion": 30,
@@ -6831,7 +7639,7 @@
         "rareDropTable": [
             {
                 "itemHrid": "/items/medium_treasure_chest",
-                "dropRate": 0.0031083333333333336,
+                "dropRate": 0.00375,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -7216,6 +8024,100 @@
             }
         ]
     },
+    "/monsters/orion": {
+        "hrid": "/monsters/orion",
+        "name": "Orion",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 36000,
+        "combatDetails": {
+            "currentHitpoints": 290000,
+            "maxHitpoints": 290000,
+            "currentManapoints": 290000,
+            "maxManapoints": 290000,
+            "attackInterval": 2621722846,
+            "totalCastSpeed": 0.335,
+            "stabAccuracyRating": 680,
+            "slashAccuracyRating": 680,
+            "smashAccuracyRating": 680,
+            "rangedAccuracyRating": 680,
+            "magicAccuracyRating": 680,
+            "defensiveMaxDamage": 435,
+            "stabMaxDamage": 745,
+            "slashMaxDamage": 745,
+            "smashMaxDamage": 745,
+            "rangedMaxDamage": 800,
+            "magicMaxDamage": 10,
+            "stabEvasionRating": 435,
+            "slashEvasionRating": 435,
+            "smashEvasionRating": 435,
+            "rangedEvasionRating": 435,
+            "magicEvasionRating": 435,
+            "totalArmor": 145,
+            "totalWaterResistance": 165,
+            "totalNatureResistance": 165,
+            "totalFireResistance": 165,
+            "totalThreat": 100,
+            "combatLevel": 6381.5,
+            "staminaLevel": 28990,
+            "intelligenceLevel": 28990,
+            "attackLevel": 670,
+            "meleeLevel": 735,
+            "defenseLevel": 425,
+            "rangedLevel": 790,
+            "magicLevel": 0,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/ranged"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 3500000000,
+                "armor": 60,
+                "waterResistance": 80,
+                "natureResistance": 80,
+                "fireResistance": 80,
+                "tenacity": 100
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/critical_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/meteor_shower",
+                "level": 1,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/frenzy",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/penetrating_shot",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/stunning_blow",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 5.182717083333333,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
     "/monsters/panda": {
         "hrid": "/monsters/panda",
         "name": "Panda",
@@ -7369,6 +8271,103 @@
             {
                 "itemHrid": "/items/medium_treasure_chest",
                 "dropRate": 0.0016307407407407408,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
+    "/monsters/pegasus": {
+        "hrid": "/monsters/pegasus",
+        "name": "Pegasus",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 12000,
+        "combatDetails": {
+            "currentHitpoints": 80000,
+            "maxHitpoints": 80000,
+            "currentManapoints": 80000,
+            "maxManapoints": 80000,
+            "attackInterval": 2187500000,
+            "totalCastSpeed": 0.28,
+            "stabAccuracyRating": 570,
+            "slashAccuracyRating": 570,
+            "smashAccuracyRating": 570,
+            "rangedAccuracyRating": 570,
+            "magicAccuracyRating": 570,
+            "defensiveMaxDamage": 370,
+            "stabMaxDamage": 10,
+            "slashMaxDamage": 10,
+            "smashMaxDamage": 10,
+            "rangedMaxDamage": 560,
+            "magicMaxDamage": 10,
+            "stabEvasionRating": 555,
+            "slashEvasionRating": 555,
+            "smashEvasionRating": 555,
+            "rangedEvasionRating": 370,
+            "magicEvasionRating": 647.5,
+            "totalArmor": 72,
+            "totalWaterResistance": 152,
+            "totalNatureResistance": 152,
+            "totalFireResistance": 152,
+            "totalThreat": 100,
+            "combatLevel": 2025,
+            "staminaLevel": 7990,
+            "intelligenceLevel": 7990,
+            "attackLevel": 560,
+            "meleeLevel": 0,
+            "defenseLevel": 360,
+            "rangedLevel": 550,
+            "magicLevel": 0,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/ranged"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 2800000000,
+                "stabEvasion": 0.5,
+                "slashEvasion": 0.5,
+                "smashEvasion": 0.5,
+                "magicEvasion": 0.75,
+                "waterResistance": 80,
+                "natureResistance": 80,
+                "fireResistance": 80,
+                "tenacity": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/speed_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/precision",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/steady_shot",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/pestilent_shot",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/rain_of_arrows",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.4616875,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -8091,6 +9090,13 @@
                 "maxCount": 1
             },
             {
+                "itemHrid": "/items/creation_rune",
+                "dropRate": -0.015,
+                "dropRatePerDifficultyTier": 0.005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
                 "itemHrid": "/items/basic_stamina_charm",
                 "dropRate": -0.006,
                 "dropRatePerDifficultyTier": 0.003,
@@ -8661,6 +9667,153 @@
             {
                 "itemHrid": "/items/small_treasure_chest",
                 "dropRate": 0.00022933333333333334,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
+    "/monsters/sky_dragon": {
+        "hrid": "/monsters/sky_dragon",
+        "name": "Sky Dragon",
+        "isBoss": false,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 180000000000,
+        "experience": 3150,
+        "combatDetails": {
+            "currentHitpoints": 24000,
+            "maxHitpoints": 24000,
+            "currentManapoints": 24000,
+            "maxManapoints": 24000,
+            "attackInterval": 2643171806,
+            "totalCastSpeed": 0.135,
+            "stabAccuracyRating": 280,
+            "slashAccuracyRating": 280,
+            "smashAccuracyRating": 280,
+            "rangedAccuracyRating": 280,
+            "magicAccuracyRating": 280,
+            "defensiveMaxDamage": 240,
+            "stabMaxDamage": 290,
+            "slashMaxDamage": 290,
+            "smashMaxDamage": 290,
+            "rangedMaxDamage": 290,
+            "magicMaxDamage": 10,
+            "stabEvasionRating": 240,
+            "slashEvasionRating": 240,
+            "smashEvasionRating": 240,
+            "rangedEvasionRating": 240,
+            "magicEvasionRating": 288,
+            "totalArmor": 86,
+            "totalWaterResistance": 96,
+            "totalNatureResistance": 96,
+            "totalFireResistance": 96,
+            "totalThreat": 100,
+            "combatLevel": 296,
+            "staminaLevel": 390,
+            "intelligenceLevel": 390,
+            "attackLevel": 270,
+            "meleeLevel": 280,
+            "defenseLevel": 230,
+            "rangedLevel": 280,
+            "magicLevel": 0,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/stab"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 3000000000,
+                "maxHitpointsRatio": 5,
+                "maxManapointsRatio": 5,
+                "magicEvasion": 0.2,
+                "armor": 40,
+                "waterResistance": 50,
+                "natureResistance": 50,
+                "fireResistance": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/critical_aura",
+                "level": 1,
+                "minDifficultyTier": 2
+            },
+            {
+                "abilityHrid": "/abilities/dragonbreath",
+                "level": 1,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/precision",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/puncture",
+                "level": 20,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/penetrating_shot",
+                "level": 20,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": [
+            {
+                "itemHrid": "/items/coin",
+                "dropRate": 0.8,
+                "minCount": 6250,
+                "maxCount": 31250
+            },
+            {
+                "itemHrid": "/items/dragon_hide",
+                "dropRate": 1,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_scale",
+                "dropRate": 0.12,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/dragon_claw",
+                "dropRate": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/precision",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/puncture",
+                "dropRate": 0.0075,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/critical_aura",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0005,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/power_rune",
+                "dropRate": 0,
+                "dropRatePerDifficultyTier": 0.0025,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ],
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.02316277777777778,
                 "minCount": 1,
                 "maxCount": 1
             }
@@ -9399,6 +10552,100 @@
             }
         ]
     },
+    "/monsters/taurus": {
+        "hrid": "/monsters/taurus",
+        "name": "Taurus",
+        "isBoss": true,
+        "isLabyrinthMonster": false,
+        "isGuildMonster": false,
+        "enrageTime": 600000000000,
+        "experience": 15000,
+        "combatDetails": {
+            "currentHitpoints": 95000,
+            "maxHitpoints": 95000,
+            "currentManapoints": 95000,
+            "maxManapoints": 95000,
+            "attackInterval": 3200000000,
+            "totalCastSpeed": 0.25,
+            "stabAccuracyRating": 510,
+            "slashAccuracyRating": 510,
+            "smashAccuracyRating": 510,
+            "rangedAccuracyRating": 510,
+            "magicAccuracyRating": 510,
+            "defensiveMaxDamage": 490,
+            "stabMaxDamage": 660,
+            "slashMaxDamage": 660,
+            "smashMaxDamage": 660,
+            "rangedMaxDamage": 10,
+            "magicMaxDamage": 10,
+            "stabEvasionRating": 686,
+            "slashEvasionRating": 686,
+            "smashEvasionRating": 490,
+            "rangedEvasionRating": 735,
+            "magicEvasionRating": 490,
+            "totalArmor": 196,
+            "totalWaterResistance": 96,
+            "totalNatureResistance": 96,
+            "totalFireResistance": 96,
+            "totalThreat": 100,
+            "combatLevel": 2386,
+            "staminaLevel": 9490,
+            "intelligenceLevel": 9490,
+            "attackLevel": 500,
+            "meleeLevel": 650,
+            "defenseLevel": 480,
+            "rangedLevel": 0,
+            "magicLevel": 0,
+            "combatStats": {
+                "combatStyleHrids": [
+                    "/combat_styles/smash"
+                ],
+                "damageType": "/damage_types/physical",
+                "attackInterval": 4000000000,
+                "stabEvasion": 0.4,
+                "slashEvasion": 0.4,
+                "rangedEvasion": 0.5,
+                "armor": 100,
+                "tenacity": 50
+            }
+        },
+        "abilities": [
+            {
+                "abilityHrid": "/abilities/guardian_aura",
+                "level": 10,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/toughness",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/berserk",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/stunning_blow",
+                "level": 50,
+                "minDifficultyTier": 0
+            },
+            {
+                "abilityHrid": "/abilities/fracturing_impact",
+                "level": 50,
+                "minDifficultyTier": 0
+            }
+        ],
+        "dropTable": null,
+        "rareDropTable": [
+            {
+                "itemHrid": "/items/large_treasure_chest",
+                "dropRate": 0.64351,
+                "minCount": 1,
+                "maxCount": 1
+            }
+        ]
+    },
     "/monsters/the_kraken": {
         "hrid": "/monsters/the_kraken",
         "name": "The Kraken",
@@ -9454,7 +10701,7 @@
                 "waterResistance": 50,
                 "natureResistance": 20,
                 "fireResistance": 50,
-                "tenacity": 50,
+                "tenacity": 100,
                 "ripple": 0.18
             }
         },
@@ -9630,6 +10877,13 @@
                 "itemHrid": "/items/white_key_fragment",
                 "dropRate": -0.015,
                 "dropRatePerDifficultyTier": 0.03,
+                "minCount": 1,
+                "maxCount": 1
+            },
+            {
+                "itemHrid": "/items/change_rune",
+                "dropRate": -0.015,
+                "dropRatePerDifficultyTier": 0.005,
                 "minCount": 1,
                 "maxCount": 1
             },

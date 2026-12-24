@@ -11,8 +11,6 @@
 // Unseeded, the twin is seeded from one Math.random() draw.
 // =============================================================================
 
-import { applySimSettings } from './simSettings.js';
-
 let backend = null; // set by the caller (api/lib/twin/index.mjs, src/worker.js)
 export const setTwinBackend = (b) => { backend = b; };
 export const getTwinBackend = () => backend;
@@ -32,6 +30,7 @@ export const TWIN_DATA_NAMES = [
   'houseRoomDetailMap',
   'itemDetailMap',
   'labyrinthCrateDetailMap',
+  'talismanModifierDetailMap',
 ];
 
 /** The twin's request shapes, written once; every seam builds its request here. */
@@ -84,8 +83,7 @@ export function runTwin(b, request, onProgress) {
   const job = chain.then(async () => {
     const seeded = typeof Math.random.state === 'function';
     const rngState = seeded ? Math.random.state() : (Math.random() * 4294967296) >>> 0;
-    const settings = { monsterStartCooldown: applySimSettings().monsterStartCooldown };
-    const res = JSON.parse(await b.run(JSON.stringify({ ...request, settings, rngState }), onProgress));
+    const res = JSON.parse(await b.run(JSON.stringify({ ...request, rngState }), onProgress));
     if (seeded) {
       if (res.rngState !== undefined) Math.random.state(res.rngState);
       else poisonSeededStream(res.error);

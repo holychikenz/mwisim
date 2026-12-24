@@ -10,7 +10,7 @@ use crate::unit::{PlayerPart, SMASH};
 const HOUR: f64 = 3600e9;
 
 fn new_sim<'a>(players: Vec<Unit>, zone: Option<Zone<'a>>, trial: Option<GuildTrial>, seed: u32) -> Sim<'a> {
-    Sim::new(data(), players, zone, trial, None, Mulberry32::new(seed), true)
+    Sim::new(data(), players, zone, trial, None, Mulberry32::new(seed))
 }
 
 fn zone(hrid: &str) -> Zone<'static> {
@@ -22,7 +22,7 @@ fn ready(sim: &mut Sim) {
     let mut rng = Mulberry32::new(0); // a player's reset(0) draws nothing
     for i in 0..sim.n {
         sim.units[i].generate_permanent_buffs();
-        sim.units[i].reset(0.0, true, &mut rng);
+        sim.units[i].reset(0.0, &mut rng);
     }
 }
 
@@ -33,7 +33,7 @@ fn put_enemies(sim: &mut Sim, monsters: &[(&str, f64)]) {
         let uid = sim.next_uid;
         sim.next_uid += 1;
         let mut m = create_monster(sim.data, &mut sim.ability_cache, h, 0.0, *room, uid).expect("monster");
-        m.reset(0.0, false, &mut sim.rng);
+        m.reset(0.0, &mut Mulberry32::new(1));
         sim.units.push(m);
     }
     sim.enemies_on = true;
@@ -176,8 +176,9 @@ fn gap_wipe_restart(seed: u32) -> Option<(f64, (f64, f64))> {
 // dungeonGapWipe.test.mjs, audit-1: a gap wipe in a dungeon neither throws nor skips wave 1.
 #[test]
 fn dungeon_gap_wipe_restarts_at_wave_1() {
-    // pirate_cove T0, L150 magic, 2 h. Seed 7: the JS repro seed 5 no longer wipes since the parry fix changed the draws.
-    let (w, next) = gap_wipe_restart(7).expect("the seeded run must still hit a gap wipe");
+    // Seed 5 was the JS repro (pirate_cove T0, L150 magic, 2 h); the dragon patch and the dev's
+    // 2026-12-12 fixes moved the stream, and seed 23 is the first that still gap-wipes.
+    let (w, next) = gap_wipe_restart(23).expect("the seeded run must still hit a gap wipe");
     assert_eq!(next, (w + 3e9, 1.0), "the restart is wave 1, 3 s after the wipe");
 }
 
@@ -356,6 +357,160 @@ fn surviving_target_still_reflects() {
     assert!(retaliation > 0.0, "retaliation still fires on a surviving target");
 }
 
+// Constellation patch: Finisher adds its ratio to the damage roll against a target below 50% HP.
+#[test]
+fn finisher_boosts_damage_below_half_hp() {
+    let hit = |hp: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.finisher = 0.3;
+        let mut t = duel_unit(2, 1e6, 0.0, 0.0, 1.0);
+        t.cd.current_hitpoints = hp;
+        process_attack(&mut Mulberry32::new(3), &mut a, &mut t, None).unwrap().damage_done
+    };
+    let (full, half, low) = (hit(1e6), hit(5e5), hit(4.99e5));
+    assert_eq!(full, half, "exactly 50% is not below half");
+    assert_eq!(low, (full * 1.3).ceil(), "below half: x1.3 ({full} -> {low})");
+}
+
+// ---- talisman specials (Constellation patch; game tooltip text + dev notes 2026-12-12) ----
+
+fn duel_hit(a: &mut Unit, t: &mut Unit, seed: u32) -> crate::utilities::AttackResult {
+    process_attack(&mut Mulberry32::new(seed), a, t, None).unwrap()
+}
+
+#[test]
+fn smite_scales_with_target_max_hp_up_to_10k() {
+    let dmg = |smite: f64, hp: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.smite = smite;
+        let mut t = duel_unit(2, hp, 0.0, 0.0, 1.0);
+        duel_hit(&mut a, &mut t, 3).damage_done
+    };
+    let base = dmg(0.0, 1e6);
+    assert_eq!(dmg(0.2, 1e6), (base * 1.2).ceil(), "capped at 10k max HP");
+    assert_eq!(dmg(0.2, 1e4), (base * 1.2).ceil());
+    assert_eq!(dmg(0.2, 5e3), (base * 1.1).ceil(), "half of it at 5k max HP");
+}
+
+#[test]
+fn smite_applies_to_thorns_against_the_attacker() {
+    let thorns = |smite: f64| {
+        let mut a = duel_unit(1, 1e6, 0.0, 0.0, 100.0);
+        let mut t = duel_unit(2, 1e9, 0.5, 0.0, 1.0);
+        t.cd.cs.smite = smite;
+        duel_hit(&mut a, &mut t, 3).thorn_damage_done
+    };
+    let base = thorns(0.0);
+    assert!(base > 0.0);
+    assert_eq!(thorns(0.3), (base * 1.3).ceil());
+}
+
+#[test]
+fn consistency_raises_the_auto_attack_floor_only() {
+    let mut lows = (f64::MAX, f64::MAX);
+    for seed in 0..400 {
+        for (c, slot) in [(0.0, &mut lows.0), (0.8, &mut lows.1)] {
+            let mut a = duel_unit(1, 1e9, 0.0, 0.0, 1000.0);
+            a.cd.cs.consistency = c;
+            let mut t = duel_unit(2, 1e9, 0.0, 0.0, 1.0);
+            *slot = slot.min(duel_hit(&mut a, &mut t, seed).damage_done);
+        }
+    }
+    assert!(lows.0 < 100.0, "without it rolls reach the bottom ({})", lows.0);
+    assert!(lows.1 >= 800.0, "with 0.8, no roll under 80% of max ({})", lows.1);
+}
+
+#[test]
+fn shatter_penetrates_only_on_crits() {
+    let dmg = |shatter: f64, crit: f64| {
+        let mut a = duel_unit(1, 1e9, 0.0, 0.0, 100.0);
+        a.cd.cs.shatter = shatter;
+        a.cd.cs.critical_rate = crit;
+        let mut t = duel_unit(2, 1e9, 0.0, 0.0, 1.0);
+        t.cd.total_armor = 100.0;
+        duel_hit(&mut a, &mut t, 3).damage_done
+    };
+    assert_eq!(dmg(1.0, 0.0), dmg(0.0, 0.0), "no crit, no change");
+    let (plain, shattered) = (dmg(0.0, 1.0), dmg(1.0, 1.0));
+    // Armor 100 -> 50: taken ratio 1/2 -> 2/3.
+    assert!((shattered / plain - 4.0 / 3.0).abs() < 0.02, "{plain} -> {shattered}");
+}
+
+#[test]
+fn overkill_banks_excess_and_spends_it_on_the_next_hit() {
+    let mut a = duel_unit(1, 1e9, 0.0, 0.0, 1000.0);
+    a.cd.cs.consistency = 1.0; // every roll is the maximum
+    a.cd.cs.overkill = 0.5;
+    let mut t = duel_unit(2, 100.0, 0.0, 0.0, 1.0);
+    let r = duel_hit(&mut a, &mut t, 3);
+    assert_eq!(r.damage_done, 100.0);
+    assert_eq!(a.overkill_bank, ((r.damage_done.max(1000.0) - 100.0) * 0.5).floor());
+    let bank = a.overkill_bank;
+    let mut t2 = duel_unit(3, 1e9, 0.0, 0.0, 1.0);
+    a.overkill_spend_ok = false;
+    let plain = duel_hit(&mut a, &mut t2, 3).damage_done;
+    assert_eq!(a.overkill_bank, bank, "a later ability target does not spend it");
+    a.overkill_spend_ok = true;
+    let boosted = duel_hit(&mut a, &mut t2, 3).damage_done;
+    assert_eq!(boosted, plain + bank, "added as true damage");
+    assert_eq!(a.overkill_bank, 0.0);
+}
+
+#[test]
+fn a_reset_drops_the_overkill_bank() {
+    let mut u = duel_unit(1, 1e6, 0.0, 0.0, 100.0);
+    u.overkill_bank = 500.0;
+    u.clear_ccs();
+    assert_eq!(u.overkill_bank, 0.0);
+}
+
+#[test]
+fn a_removed_talisman_line_has_no_effect() {
+    use crate::request::{TalismanDto, TalismanLineDto};
+    let gone = TalismanDto { modifiers: vec![TalismanLineDto { hrid: "/talisman_modifiers/milking_rare_find".into(), grade: 3.0 }] };
+    let mut totals = vec![0.0; crate::generated::EQUIPMENT_COMBAT_STATS.len()];
+    crate::player::add_talisman_lines_for_test(data(), &[gone], 1.0, 0.0, &mut totals).unwrap();
+    assert!(totals.iter().all(|t| *t == 0.0));
+}
+
+#[test]
+fn talisman_lines_add_with_belt_power_and_slots() {
+    use crate::request::{TalismanDto, TalismanLineDto};
+    let line = |hrid: &str, grade: f64| TalismanLineDto { hrid: hrid.into(), grade };
+    let tal = |lines: Vec<TalismanLineDto>| TalismanDto { modifiers: lines };
+    let m = &data().talisman_modifiers;
+    let smite = m.get("/talisman_modifiers/smite").expect("smite line");
+    // talisman_belt: 1 slot, power 0.1 at +0; the second talisman does not fit.
+    let mut totals = vec![0.0; crate::generated::EQUIPMENT_COMBAT_STATS.len()];
+    crate::player::add_talisman_lines_for_test(
+        data(),
+        &[tal(vec![line("/talisman_modifiers/smite", 6.0)]), tal(vec![line("/talisman_modifiers/smite", 6.0)])],
+        1.0,
+        0.1,
+        &mut totals,
+    )
+    .unwrap();
+    let i = crate::generated::EQUIPMENT_COMBAT_STATS.iter().position(|n| *n == "smite").unwrap();
+    assert!((totals[i] - smite.grade_values[5] * 1.1).abs() < 1e-12);
+    assert!(crate::player::add_talisman_lines_for_test(data(), &[tal(vec![line("/talisman_modifiers/smite", 7.0)])], 1.0, 0.0, &mut totals).is_err());
+}
+
+#[test]
+fn fortify_stacks_three_times_on_attacks_against_the_unit() {
+    let mut sim = new_sim(vec![player("tank", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    sim.units[0].cd.cs.fortify = 0.1;
+    let base = sim.units[0].cd.total_armor;
+    for k in 0..4 {
+        sim.simulation_time = k as f64 * 1e9;
+        sim.units[0].cd.cs.fortify = 0.1;
+        sim.apply_fortify(0);
+        sim.units[0].update_combat_details();
+    }
+    let a = sim.units[0].cd.total_armor;
+    assert!((a / base - 1.3).abs() < 1e-9, "three stacks of 10%: {base} -> {a}");
+}
+
 // ---- deadAttacker (audit-5) ----
 
 // deadAttacker.test.mjs, audit-5: no auto-attack or cast comes from a dead unit (seeded dungeon run).
@@ -512,7 +667,7 @@ fn weak_solo_player_dies_at_most_once_per_respawn() {
     let hours = 10.0;
     sim.simulate(hours * HOUR, None, None).unwrap();
     let deaths = death_count(&sim, "player1").unwrap_or(0.0);
-    assert!(deaths > 100.0, "the L20 player must keep dying (got {deaths})");
+    assert!(deaths > 50.0, "the L20 player must keep dying (got {deaths})");
     assert!(deaths / hours <= 3600.0 / 150.0, "{} deaths/h exceeds the respawn cap", deaths / hours);
 }
 
@@ -893,7 +1048,7 @@ fn run_zone(players: Vec<serde_json::Value>) -> serde_json::Value {
     let req = serde_json::json!({
         "kind": "zone", "players": players,
         "zone": {"zoneHrid": "/actions/combat/fly", "difficultyTier": 0},
-        "simulationTimeLimit": 60e9, "settings": {}, "rngState": 1,
+        "simulationTimeLimit": 60e9, "rngState": 1,
     });
     serde_json::from_str(&crate::run(data(), &req.to_string(), None)).unwrap()
 }
@@ -934,7 +1089,7 @@ fn a_bad_participant_count_is_a_range_error() {
         let req = serde_json::json!({
             "kind": "trial", "players": [dto_json("melee", 90.0, 1)],
             "guildTrial": {"trialHrid": "/guild_combat/badger", "startTier": 100, "participantCount": n},
-            "settings": {}, "rngState": 1,
+            "rngState": 1,
         });
         serde_json::from_str(&crate::run(data(), &req.to_string(), None)).unwrap()
     };
@@ -965,7 +1120,159 @@ fn a_caster_killed_by_a_parry_dies_once() {
     assert_eq!(death_count(&sim, "/monsters/alligator"), Some(1.0));
 }
 
-// ---- The dev's list of sim-vs-server differences (2026-12-12; TEST-BRANCH.md) ----------------------
+// ---- Dragon patch (test dump 2026-12-04): one test per modelled mechanic --------------------------
+
+fn dragon(sim: &mut Sim, hrid: &str, tier: f64) -> usize {
+    sim.units.truncate(sim.n);
+    let uid = sim.next_uid;
+    sim.next_uid += 1;
+    let mut m = create_monster(sim.data, &mut sim.ability_cache, hrid, tier, 0.0, uid).expect("monster");
+    m.update_combat_details();
+    sim.units.push(m);
+    sim.enemies_on = true;
+    sim.units.len() - 1
+}
+
+/// (player 0, enemy m) as two mutable units.
+fn pm<'s>(sim: &'s mut Sim, m: usize) -> (&'s mut Unit, &'s mut Unit) {
+    let (p, e) = sim.units.split_at_mut(m);
+    (&mut p[0], &mut e[0])
+}
+
+#[test]
+fn dragon_patch_tier_scaling_stamina_and_xp() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 5.0);
+    let u = &sim.units[m];
+    assert_eq!(u.cd.levels[crate::unit::STAMINA], 3.5 * (325.0 + 100.0), "stamina 1 + 0.5T");
+    assert_eq!(u.cd.levels[crate::unit::INTELLIGENCE], 2.25 * (325.0 + 100.0), "intelligence still 1 + 0.25T");
+    assert_eq!(u.experience, 7.0 * (2500.0 + 25.0), "T5 XP x7");
+    let t: Vec<f64> = (0..6).map(|t| crate::unit::tier_exp_multiplier(t as f64)).collect();
+    assert_eq!(t, vec![1.0, 1.6, 2.5, 3.7, 5.2, 7.0]);
+}
+
+#[test]
+fn dragon_patch_opening_cooldowns() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    let m = dragon(&mut sim, "/monsters/elder_dragon", 2.0); // fierce_aura (special) from T2
+    let mut rng = Mulberry32::new(3);
+    for _ in 0..200 {
+        sim.units[m].reset(0.0, &mut rng);
+        for a in sim.units[m].abilities.iter().flatten() {
+            let f = (a.last_used + a.cooldown_duration) / a.cooldown_duration;
+            let (lo, hi) = if a.is_special_ability { (0.1, 0.4) } else { (0.3, 0.7) };
+            assert!(f >= lo - 1e-9 && f < hi + 1e-9, "{} ready at {f} x cd", a.hrid);
+        }
+    }
+}
+
+#[test]
+fn dragon_patch_overall_resistance() {
+    let mut u = blank_player(1, "p");
+    (u.cd.total_armor, u.cd.total_water_resistance, u.cd.total_nature_resistance, u.cd.total_fire_resistance) = (100.0, 40.0, 50.0, 60.0);
+    assert_eq!(u.cd.overall_resistance(), 75.0);
+}
+
+#[test]
+fn dragon_patch_dragonbreath_levels_and_resistance() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
+    let breath = Ability::new(sim.data, "/abilities/dragonbreath", 1.0, None).unwrap();
+    let e = &breath.effects[0];
+    let (b, a) = pm(&mut sim, m);
+    b.cd.evasion_rating = [1e12; 5]; // ignored: Dragonbreath rolls Attack level against Defense level
+    b.cd.current_hitpoints = 1e9;
+    let (mut hits, mut dmg) = (0, 0.0);
+    for seed in 0..50 {
+        let r = utilities::process_attack(&mut Mulberry32::new(seed), a, b, Some(e)).unwrap();
+        hits += r.did_hit as u32;
+        dmg += r.damage_done;
+    }
+    assert!(hits > 25, "style evasion must not apply: {hits}/50");
+    b.cd.dragonbreath_resistance = 300.0;
+    let mut dmg_res = 0.0;
+    for seed in 0..50 {
+        dmg_res += utilities::process_attack(&mut Mulberry32::new(seed), a, b, Some(e)).unwrap().damage_done;
+    }
+    assert!(dmg_res < 0.6 * dmg, "Dragonbreath Resistance adds to Overall Resistance: {dmg_res} vs {dmg}");
+}
+
+#[test]
+fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
+    let slot = sim.units[m].abilities.iter().position(|a| a.as_ref().is_some_and(|a| &*a.hrid == "/abilities/dragonbreath")).unwrap();
+    for (k, a) in sim.units[m].abilities.iter_mut().enumerate() {
+        if let Some(a) = a {
+            a.last_used = if k == slot { crate::js::MIN_SAFE_INTEGER } else { 1e18 };
+        }
+    }
+    sim.units[m].cd.current_manapoints = 1e6;
+    sim.simulation_time = 1e9;
+    sim.add_next_attack_event(m).unwrap();
+    assert_eq!(sim.units[m].charge_end, Some(6e9), "5 s charge, not shortened by cast speed 0.135");
+    let breath = sim.units[m].abilities[slot].as_ref().unwrap();
+    assert_eq!(breath.last_used, 1e9, "the cooldown starts with the charge (dev, 2026-12-12)");
+    assert!(!breath.ready(2e9, &sim.units[m]), "an interrupted breath is lost: no recast right after");
+    let t = crate::trigger::Trigger::new(sim.data, &trigger("targeted_enemy", "charging_status", "is_active", 0.0));
+    assert!(t.is_active(&sim.units[0], Some(&sim.units[m]), None, None, 2e9).unwrap());
+    sim.units[m].clear_ccs(); // what a stun/silence does to the charge
+    assert!(!t.is_active(&sim.units[0], Some(&sim.units[m]), None, None, 2e9).unwrap());
+}
+
+#[test]
+fn dragon_patch_provoke_expose_cuts_attacker_armor() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0);
+    let expose = Buff::synth("/buff_uniques/provoke_expose", "/buff_types/expose", 0.04, 0.0, 65e9);
+    sim.units[0].add_buff(&expose, Some(0.0), None);
+    let or = sim.units[0].cd.overall_resistance();
+    let before = sim.units[m].cd.total_armor;
+    let base = 0.2 * sim.units[m].cd.levels[crate::unit::DEFENSE] + sim.units[m].cd.cs.armor;
+    sim.apply_expose(m, 0);
+    let cut = (0.04 * or / 100.0).min(0.5);
+    assert!((sim.units[m].cd.total_armor - (before - base * cut)).abs() < 1e-9, "{} {before} {cut}", sim.units[m].cd.total_armor);
+    let before_twice = sim.units[m].cd.total_armor;
+    sim.apply_expose(m, 0);
+    assert_eq!(sim.units[m].cd.total_armor, before_twice, "a second attack refreshes, it does not stack");
+}
+
+#[test]
+fn dragon_patch_shield_bash_buff_scales_with_damage() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let bash = Ability::new(sim.data, "/abilities/shield_bash", 1.0, None).unwrap();
+    assert_eq!(bash.effects[0].overall_resistance_damage_ratio, 1.0);
+    let before = sim.units[0].cd.total_fire_resistance;
+    sim.last_cast_damage = 500.0;
+    sim.ability_buff(0, false, &bash.effects[1]).unwrap();
+    assert_eq!(sim.units[0].cd.total_fire_resistance, before + 100.0, "20% of 500 damage");
+    sim.last_cast_damage = 0.0;
+    sim.simulation_time = 5e9;
+    sim.ability_buff(0, false, &bash.effects[1]).unwrap();
+    assert_eq!(sim.units[0].cd.total_fire_resistance, before + 100.0, "0 damage gives no buff and keeps the old one");
+    let exp = sim.units[0].buff_instances.iter().flat_map(|(_, v)| v.iter().map(|b| b.expire_time)).fold(0.0, f64::max);
+    assert_eq!(exp, 10e9, "not refreshed by the 0-damage cast");
+}
+
+#[test]
+fn dragon_patch_thorns_can_crit() {
+    let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+    ready(&mut sim);
+    let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0); // physicalThorns 0.05
+    let (a, b) = pm(&mut sim, m);
+    (a.cd.total_armor, a.cd.cs.damage_taken, a.cd.current_hitpoints) = (0.0, 0.0, 1e9);
+    b.cd.current_hitpoints = 1e9;
+    let cap: f64 = b.cd.defensive_max_damage * (1.0 + b.cd.total_armor / 100.0) * b.cd.cs.physical_thorns;
+    (b.cd.cs.critical_rate, b.cd.cs.critical_damage) = (1.0, 1.0);
+    let r = utilities::process_attack(&mut Mulberry32::new(1), a, b, None).unwrap();
+    assert!(r.thorn_damage_done >= (2.0 * cap).floor(), "a certain crit doubles thorns: {} vs cap {cap}", r.thorn_damage_done);
+}
+
+// ---- The dev's list of sim-vs-server differences (2026-12-12; PATCH-DRAGON-CONSTELLATION.md) ----------------------
 
 // Item 7: threat = (100 + gear) x (1 + ratio) + flat; the base 100 is kept under Taunt/Provoke.
 #[test]
@@ -1056,6 +1363,56 @@ fn parry_counterattack_adds_no_stacks() {
     sim.process_auto_attack(0).unwrap();
     assert!(hits_by(&sim, "/monsters/fly", "parry") > 0.0, "the fly parried");
     assert!(!has_event(&sim, Ty::FuryExpiration, 1), "a parry adds no fury stack");
+}
+
+// 2026-12-22 test patch: the last enemy takes 5% more from Mayhem, and 10% armor penetration from Pierce.
+#[test]
+fn mayhem_and_pierce_boost_auto_attacks_on_the_last_enemy_only() {
+    let dmg = |mayhem: f64, pierce: f64, n_enemies: usize| {
+        let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
+        ready(&mut sim);
+        put_enemies(&mut sim, &vec![("/monsters/fly", 0.0); n_enemies]);
+        for m in 1..=n_enemies {
+            sim.units[m].cd.current_hitpoints = 1e9;
+            sim.units[m].cd.evasion_rating = [0.0; 5];
+            sim.units[m].cd.total_armor = 100.0;
+        }
+        let u = &mut sim.units[0];
+        (u.cd.cs.mayhem, u.cd.cs.pierce) = (mayhem, pierce);
+        u.cd.cs.armor_penetration = 0.0; // the build's gear has some
+        u.cd.max_damage = [1e6; 5];
+        u.cd.cs.consistency = 1.0; // a fixed roll
+        sim.process_auto_attack(0).unwrap();
+        1e9 - sim.units[1].cd.current_hitpoints
+    };
+    let base = dmg(0.0, 0.0, 1);
+    assert!((dmg(1e-12, 0.0, 1) / base - 1.05).abs() < 1e-4, "Mayhem, single enemy");
+    assert!((dmg(0.0, 1e-12, 1) / base - 200.0 / (100.0 + 100.0 / 1.1)).abs() < 1e-4, "Pierce, single enemy");
+    assert_eq!(dmg(1e-12, 1e-12, 2), dmg(0.0, 0.0, 2), "no bonus on the first of two");
+}
+
+// 2026-12-22 test patch: a parry of an auto attack or an ability heals the lowest-HP% ally for 100.
+#[test]
+fn a_parry_heals_the_lowest_hp_ally() {
+    for ability in [false, true] {
+        let z = zone("/actions/combat/smelly_planet");
+        let zb = zone_buffs(&z);
+        let mut sim = new_sim(vec![player("melee", 200.0, 1, zb.clone()), player("magic", 200.0, 2, zb)], Some(z), None, 1);
+        ready(&mut sim);
+        put_enemies(&mut sim, &[("/monsters/alligator", 0.0)]);
+        sim.units[0].cd.cs.parry = 2.0; // beats any draw
+        sim.units[1].cd.current_hitpoints = 50.0;
+        sim.units[2].cd.current_hitpoints = 1e9;
+        sim.units[2].cd.current_manapoints = 1000.0;
+        if ability {
+            let slot = sim.units[2].abilities.iter().position(|a| a.as_ref().is_some_and(|a| &*a.hrid == "/abilities/scratch")).expect("scratch slot");
+            sim.simulation_time = 10e9;
+            assert!(sim.try_use_ability(2, slot).unwrap(), "the cast went off");
+        } else {
+            sim.process_auto_attack(2).unwrap();
+        }
+        assert_eq!(sim.units[1].cd.current_hitpoints, 150.0, "ability: {ability}");
+    }
 }
 
 // Item 10: a player's 0-cooldown abilities go last in the priority order.

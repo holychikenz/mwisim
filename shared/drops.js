@@ -51,11 +51,11 @@ export function calculateExpectedDrops(simResult, monsters, items, playerHrid = 
         // calcDropMaps — the order matters because of the 1.0 clamp.
         //
         // The COMMON table carries a difficulty-tier bonus of +10% of base per
-        // tier ON TOP of dropRatePerDifficultyTier. Both are needed: a dark key
+        // tier ON TOP of dropRatePerDifficultyTier (+20% since the dragon patch, was +10%). Both are needed: a dark key
         // fragment is dropRate -0.02 + 0.04/tier, which at T5 gives 0.18, and
         // only the x1.5 tier factor brings it to the 0.27 the game reports. The
         // rare table below takes no such factor.
-        const tierMultiplier = 1.0 + 0.1 * difficultyTier;
+        const tierMultiplier = 1.0 + 0.2 * difficultyTier;
         let baseDropRate = Math.min(
           1.0,
           tierMultiplier * (drop.dropRate + (drop.dropRatePerDifficultyTier || 0) * difficultyTier)

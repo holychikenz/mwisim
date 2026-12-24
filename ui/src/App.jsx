@@ -18,7 +18,9 @@ import {
   UnstyledButton,
   Burger,
   Loader,
-  Modal
+  Modal,
+  Button,
+  NumberInput
 } from '@mantine/core';
 import { Select } from './components/SearchSelect';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -59,7 +61,6 @@ import { ROBOBURBLE_ENABLED } from './assistant/enabled';
 import { TextInput } from '@mantine/core';
 import { toPlayerDTO } from './utils/playerDTO';
 import { withLevelGapDebuff } from './utils/combatLevel';
-import { loadExperimental, saveExperimental } from './utils/experimental';
 import { resolvePlayerExtraBuffs, sealsApply } from './utils/playerBuffs';
 import { resolveGuildBuildingBuffs, GUILD_COMBAT_BUFFS } from './utils/guildBuffs';
 import { shrineLevelsFrom } from './utils/characterToStore';
@@ -107,7 +108,10 @@ import {
   loadoutCandidates,
   pickSubjectSlot,
   progressColumns,
-  samePayload
+  samePayload,
+  nextPartyStep,
+  prunedAfterTurn,
+  headlineRow
 } from './utils/candidateOptimizer';
 // The ONE atomic repair: party AND roster (AND the trial selection) rewritten
 // together, so neither holder can be mended at the other's expense.
@@ -444,15 +448,6 @@ function App() {
     comDrop: 0,
     mooPass: false
   });
-  // Experimental engine knobs. Their own localStorage key, deliberately NOT
-  // part of the session blob or an exported build — a bench setting must not
-  // travel with a loadout (see utils/experimental.js). Every run path folds
-  // them into `extra.experimental`, which worker.js applies to the engine.
-  const [experimental, setExperimental] = useState(loadExperimental);
-  const handleExperimentalChange = useCallback((next) => {
-    setExperimental(next);
-    saveExperimental(next);
-  }, []);
   // Set when an MWIX bridge payload carries labyrinth context (maze on) —
   // zone sims then still apply the lab-shop upgrades, like the old UI.
   const [mazeContext, setMazeContext] = useState(false);
@@ -1310,10 +1305,7 @@ function App() {
       extra: {
         comExp: 0,
         comDrop: 0,
-        mooPass: false,
-        // Experimental knobs are not buffs — they are which engine you are
-        // running, so they travel even on the otherwise-neutral trial extra.
-        experimental
+        mooPass: false
       },
       iterations: trialIterations(trialConfig),
       aggregateOptions: {
@@ -1333,7 +1325,7 @@ function App() {
         hridToLoadout
       }
     });
-  }, [roster, characters, trialConfig, gameData, runGuildTrial, experimental]);
+  }, [roster, characters, trialConfig, gameData, runGuildTrial]);
 
   // -- Optimiser tools (TOOLS, utils/optimizerTarget.js) ---------------------
   // What every tool sends, built once: the selected party as engine DTOs, the
@@ -1394,9 +1386,7 @@ function App() {
       extra: {
         comExp: extraOptions.comExp,
         comDrop: extraOptions.comDrop,
-        mooPass: extraOptions.mooPass,
-        // The experimental knobs, as the Simulate tab's worker reads them (workers/optimizerHost.js).
-        experimental
+        mooPass: extraOptions.mooPass
       },
       // Empty, and deliberately still sent: this field is the PARTY-WIDE buff
       // list, and shrines are no longer party-wide. The server composes
@@ -1415,7 +1405,6 @@ function App() {
     zone,
     difficultyTier,
     extraOptions,
-    experimental,
     // usePrices returns a fresh object literal each render, so depend on the stable
     // values inside it rather than the wrapper — otherwise the preview refetches on
     // every keystroke anywhere in the app.
@@ -1567,7 +1556,6 @@ function App() {
       workers: allZonesWorkers,
       extra: {
         ...extraOptions,
-        experimental,
         mwixLabUpgrades: labConfig.upgrades,
         mwixMaze: { enabled: mazeContext }
       },
@@ -1575,7 +1563,7 @@ function App() {
       // Run below for the full account.
       guildBuffs: []
     };
-  }, [resolvedParty, selectedParty, mazeContext, extraOptions, experimental, labConfig, allZonesWorkers]);
+  }, [resolvedParty, selectedParty, mazeContext, extraOptions, labConfig, allZonesWorkers]);
 
   const handleRunAllZones = useCallback(() => {
     // Game order (sortIndex), then tier — the pool consumes the list in order,
@@ -1756,6 +1744,81 @@ function App() {
     if (player) applyPlayerEdit(subject, applySwapChanges(player, row.changes));
   }, [characters, applyPlayerEdit]);
 
+  // Party loop (Swaps, Abilities): each selected member in turn gets that tool's best single change (a clear gain only)
+  // applied, for `passes` rounds of the party. A state machine over renders: each step waits for the payload and preview.
+  const [partyLoop, setPartyLoop] = useState(null); // { kind, passes, pass, order, i, phase: pick|run|wait|done, applied, changed, stopped, pruned: {slot: [candidate id]} }
+  const [partyLoopPasses, setPartyLoopPasses] = useState(5);
+  const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
+  const loopTools = useMemo(() => ({
+    swap: { engine: swapOpt, payload: swapOptPayload, run: runSwapOptimizer, apply: applySwapRow },
+    ability: { engine: abilityOpt, payload: abilityOptPayload, run: runAbilityOptimizer, apply: applyAbilityRow }
+  }), [swapOpt, swapOptPayload, runSwapOptimizer, applySwapRow, abilityOpt, abilityOptPayload, runAbilityOptimizer, applyAbilityRow]);
+  const loopTool = partyLoop ? loopTools[partyLoop.kind] : null;
+  // Abilities' later passes skip what this member's earlier turns measured as clearly worse (prunedAfterTurn).
+  const loopSlot = partyLoop?.order[partyLoop.i];
+  const loopPruned = partyLoop?.pruned?.[loopSlot];
+  const loopPayload = useMemo(() => (loopTool?.payload && partyLoop?.kind === 'ability'
+    ? { ...loopTool.payload, exclude: loopPruned || [] } : loopTool?.payload), [loopTool, partyLoop?.kind, loopPruned]);
+  const loopReady = useMemo(() => !!loopTool && samePayload(loopTool.engine.previewFor, loopPayload), [loopTool, loopPayload]);
+  useEffect(() => {
+    if (!partyLoop || partyLoop.phase === 'done' || !loopTool) return;
+    const { engine } = loopTool;
+    const payload = loopPayload;
+    const stopLoop = () => setPartyLoop(l => ({ ...l, phase: 'done', stopped: true }));
+    const slot = partyLoop.order[partyLoop.i];
+    if (partyLoop.phase === 'pick') {
+      if (!selectedParty.includes(slot)) setPartyLoop(l => nextPartyStep(l, false));
+      else { setSubjectPick(slot); setPartyLoop(l => ({ ...l, phase: 'run' })); }
+      return;
+    }
+    if (partyLoop.phase === 'run') {
+      if (subjectSlot !== slot || engine.previewing) return;
+      if (engine.error) { stopLoop(); return; }
+      // Its own preview, so the loop goes on with another tool open (the panel previews only the open one).
+      if (!loopReady) { engine.fetchPreview(payload); return; }
+      if (!engine.preview?.candidates) { setPartyLoop(l => nextPartyStep(l, false)); return; }
+      // One change at a time whatever the panel's search mode: a turn applies a single change.
+      startSubjectRun(loopTool.run, { ...payload, search: 'swaps' });
+      setPartyLoop(l => ({ ...l, phase: 'wait' }));
+      return;
+    }
+    if (engine.loading) return;
+    const r = engine.results;
+    // Cancelled or failed: the results are an earlier run's, or none.
+    if (engine.error || engine.stale || r?.meta?.subject?.slot !== slot) { stopLoop(); return; }
+    const row = headlineRow(r.rows);
+    if (row) loopTool.apply(row, r.meta.subject);
+    setPartyLoop(l => ({ ...nextPartyStep(l, !!row),
+      // An applied change moves every member's baseline (party fights), so every prune list starts again.
+      pruned: l.kind !== 'ability' ? l.pruned : row ? {} : { ...l.pruned, [slot]: prunedAfterTurn(l.pruned?.[slot], r.rows, false) } }));
+  }, [partyLoop, loopTool, loopPayload, loopReady, selectedParty, subjectSlot, startSubjectRun]);
+  const partyLoopRunning = !!partyLoop && partyLoop.phase !== 'done';
+  const togglePartyLoop = useCallback((kind) => {
+    if (partyLoopRunning) { loopTool?.engine.cancel(); setPartyLoop(l => ({ ...l, phase: 'done', stopped: true })); return; }
+    if (selectedParty.length) setPartyLoop({ kind, passes: partyLoopPasses, pass: 1, order: [...selectedParty], i: 0, phase: 'pick', applied: 0, changed: false, pruned: {} });
+  }, [partyLoopRunning, loopTool, selectedParty, partyLoopPasses]);
+  const partyLoopControls = (kind, engine, noun) => {
+    const mine = partyLoop?.kind === kind;
+    return (
+      <>
+        <Group gap="xs" align="flex-end">
+          <NumberInput size="xs" w={90} label="Party loops" min={1} max={20} value={partyLoopPasses}
+            onChange={(v) => setPartyLoopPasses(Math.max(1, Math.min(20, Math.floor(Number(v)) || 1)))} disabled={partyLoopRunning} />
+          <Button size="xs" variant={partyLoopRunning ? 'light' : 'filled'} color={partyLoopRunning ? 'red' : undefined}
+            onClick={() => togglePartyLoop(kind)} disabled={partyLoopRunning ? !mine : (!selectedParty.length || engine.loading)}>
+            {partyLoopRunning ? 'Stop party loop' : 'Optimise party'}
+          </Button>
+        </Group>
+        <Text size="xs" c="dimmed">{mine
+          ? partyLoop.phase === 'done'
+            ? `${partyLoop.stopped ? 'Stopped' : 'Done'}: ${partyLoop.applied} ${noun}${partyLoop.applied === 1 ? '' : 's'} applied.`
+            : `Loop ${partyLoop.pass}/${partyLoop.passes} · P${partyLoop.order[partyLoop.i]} · ${partyLoop.applied} applied so far`
+              + (loopPruned?.length ? ` · ${loopPruned.length} clearly worse skipped.` : '.')
+          : `Each member in turn takes its best clear-gain ${noun}, round the party; stops early when a loop changes nothing.`}</Text>
+      </>
+    );
+  };
+
   const subjectPanelProps = (engine, config, setConfig, costRows) => ({
     preview: engine.preview, previewing: engine.previewing, loading: engine.loading,
     config, onConfigChange: setConfig, subjectOptions, subject: subjectSlot == null ? null : String(subjectSlot),
@@ -1765,7 +1828,6 @@ function App() {
   // Read from a preview of THIS payload; until one arrives, the payload's own list (and Run waits for it).
   const loadoutFresh = useMemo(() => samePayload(loadoutOpt.previewFor, loadoutOptPayload), [loadoutOpt.previewFor, loadoutOptPayload]);
   const loadoutCount = (loadoutFresh ? loadoutOpt.preview?.candidates : loadoutOptPayload?.candidates.length) || 0;
-  const swapReady = useMemo(() => samePayload(swapOpt.previewFor, swapOptPayload), [swapOpt.previewFor, swapOptPayload]);
   const abilityCount = abilityOpt.preview?.candidates ?? 0;
   const progressCount = progressOpt.preview?.candidates ?? 0;
   const swapCount = swapOpt.preview?.candidates ?? 0;
@@ -1873,6 +1935,7 @@ function App() {
         <CandidateOptimizerPanel {...subjectPanelProps(abilityOpt, abilityOptConfig, setAbilityOptConfig, costRows)}
           title="Abilities" blurb="Tries each ability this character has a level for in each unlocked slot (the aura slot takes specials only) and each cast order of abilities 1–4, against the current setup on shared seeds.">
           <AbilitySearchOptions preview={abilityOpt.preview} config={abilityOptConfig} onConfigChange={setAbilityOptConfig} loading={abilityOpt.loading} />
+          {partyLoopControls('ability', abilityOpt, 'ability change')}
         </CandidateOptimizerPanel>
       ),
       results: (r, onClear) => (
@@ -1921,6 +1984,7 @@ function App() {
           <SwapOptions preview={swapOpt.preview} config={swapOptConfig} onConfigChange={setSwapOptConfig} loading={swapOpt.loading}
             allowed={swapAllowed} onAllowedChange={(allowed) => setSwapPick({ key: swapKey, allowed })} hasInventory={!!swapInventory}
             ready={swapReady} />
+          {partyLoopControls('swap', swapOpt, 'swap')}
         </CandidateOptimizerPanel>
       ),
       results: (r, onClear) => (
@@ -1976,7 +2040,6 @@ function App() {
     }));
     const extra = {
       ...extraOptions,
-      experimental,
       // Lab-shop upgrades apply only when the maze context is on; the
       // worker gates them on extra.mwixMaze.enabled (see csim/src/worker.js).
       mwixLabUpgrades: labConfig.upgrades,
@@ -2023,7 +2086,7 @@ function App() {
       // Labels as of this run, so re-binding a slot later does not relabel it.
       meta: { playerNames }
     });
-  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, experimental, runSimulation, handleStartTrial, startTool, playerNames]);
+  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, runSimulation, handleStartTrial, startTool, playerNames]);
 
   // Pickers for the slot binder, and the label the party checkboxes wear.
   const characterOptions = useMemo(
@@ -2134,8 +2197,6 @@ function App() {
           optTarget={optTarget}
           onOptTargetChange={setOptTarget}
           labConfig={labConfig}
-          experimental={experimental}
-          onExperimentalChange={handleExperimentalChange}
           characterChip={
             <MainCharacterChip
               characters={characters}

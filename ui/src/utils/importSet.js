@@ -94,7 +94,8 @@ export function playerToExportFormat(player, zone, difficultyTier, duration) {
     guildShrines: player.guildShrines || {},
     personalBuffs: player.personalBuffs || [],
     abilityMemory: player.abilityMemory || {},
-    abilityMemoryVersion: ABILITY_MEMORY_VERSION
+    abilityMemoryVersion: ABILITY_MEMORY_VERSION,
+    talismans: player.talismans || []
   };
 }
 
@@ -135,6 +136,16 @@ export function exportFormatToPlayer(data, playerId) {
   // one mean the same thing and a default costs nothing.
   if (data.guildShrines && typeof data.guildShrines === 'object') {
     player.guildShrines = data.guildShrines;
+  }
+  // Combat talismans in belt-slot order; absent when none, so a talisman-free player is unchanged.
+  // A trust boundary: the engine's strict parse rejects the whole run on one bad line, so keep only well-formed
+  // lines; a malformed talisman becomes an empty one, keeping its belt slot.
+  if (Array.isArray(data.talismans) && data.talismans.length) {
+    player.talismans = data.talismans.map((t) => ({
+      modifiers: (Array.isArray(t?.modifiers) ? t.modifiers : [])
+        .filter((m) => typeof m?.hrid === 'string' && Number.isFinite(m?.grade))
+        .map((m) => ({ hrid: m.hrid, grade: m.grade }))
+    }));
   }
 
   // Parse equipment

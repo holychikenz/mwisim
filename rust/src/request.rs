@@ -69,6 +69,22 @@ pub struct PlayerDto {
     pub debuff_on_level_gap: Option<Value>,
     #[serde(default)]
     pub extra_buffs: Option<Vec<RawBuff>>,
+    /// Equipped talismans, in slot order; only as many as the belt has slots count.
+    #[serde(default)]
+    pub talismans: Option<Vec<TalismanDto>>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TalismanDto {
+    pub modifiers: Vec<TalismanLineDto>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TalismanLineDto {
+    pub hrid: String,
+    pub grade: f64,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -141,13 +157,6 @@ pub struct RunLimits {
 }
 
 #[derive(Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Settings {
-    #[serde(default)]
-    pub monster_start_cooldown: String,
-}
-
-#[derive(Deserialize, Clone, Debug)]
 pub struct TraceReq {
     #[serde(default)]
     pub from: u64,
@@ -178,7 +187,6 @@ pub struct Request {
     pub simulation_time_limit: Option<f64>,
     #[serde(default)]
     pub run_limits: Option<RunLimits>,
-    pub settings: Settings,
     pub rng_state: u32,
     /// Trial requests only: run this many iterations on one stream and answer `simResults`.
     #[serde(default)]

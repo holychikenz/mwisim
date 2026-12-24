@@ -35,4 +35,6 @@ point: read it, decide whether it is the game or a bug, and only then
 Pass a path to refresh from a dump elsewhere. Nothing is auto-discovered, which
 is what keeps test-server data out of the bundle.
 
+The Dragon/Constellation patch mechanics and their open `[U]` assumptions are in `PATCH-DRAGON-CONSTELLATION.md`.
+
 See `ui/README.md` and `MWIX-RELATIONSHIP.md` for more.
