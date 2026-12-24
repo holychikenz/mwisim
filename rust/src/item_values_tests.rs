@@ -20,6 +20,11 @@ fn client() -> String {
 
 fn check(golden: &str, overrides: &str) {
     let out: Value = serde_json::from_str(&crate::item_values(&client(), &read("fixtures/econ/character.json"), overrides)).unwrap();
+    // After a data refresh: RECORD_ECON=1 cargo test --release market_golden, then review the diff.
+    if std::env::var_os("RECORD_ECON").is_some() {
+        let kept: serde_json::Map<String, Value> = ["character", "unit", "values"].iter().map(|k| (k.to_string(), out[*k].clone())).collect();
+        std::fs::write(format!("{ROOT}/fixtures/econ/{golden}"), Value::Object(kept).to_string()).unwrap();
+    }
     let want: Value = serde_json::from_str(&read(&format!("fixtures/econ/{golden}"))).unwrap();
     assert_eq!(out["character"], want["character"]);
     assert_eq!(out["unit"], want["unit"]);

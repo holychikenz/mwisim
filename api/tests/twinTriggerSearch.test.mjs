@@ -45,10 +45,9 @@ test('a seeded trigger search ranks exactly as recorded on the twin', { skip, ti
   const native = await search('native');
   assert.equal(native.rows.length, 2);
   // 31 search simulations + verification: the baseline and one finalist on 6 paired seeds (was 2 on one seed).
-  assert.equal(native.simulationsRun, 55);
+  assert.equal(native.simulationsRun, 54);
   // Re-pinned for audit-9 (paired, replicated verification): stages 1-3 are unchanged; the verify rows are
   // now replicate means with paired statistics, and the finalist's -0.9% is no longer called significant.
-  // Re-pinned for the Dragon patch constants (opening cooldowns, stamina, XP); to be re-recorded on patch day
-  // after a live data refresh (PATCH-DRAGON-CONSTELLATION.md).
-  assert.equal(digest(canonical(native)), '3f040f020bda3fa19bd8a9f374412617d7522194a69496e98456485c3991f776');
+  // Re-pinned for the Dragon patch constants (opening cooldowns, stamina, XP) and live data v1.20261223.0.
+  assert.equal(digest(canonical(native)), '32f11bb26fc89e2cb01b737ae8b117dd652f3e1cba7b90ffcf3b175cc3f54956');
 });

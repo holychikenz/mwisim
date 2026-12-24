@@ -54,8 +54,7 @@ async function runOn(req) {
 
 /** `jsDigest`: the result's digest as the JS engine produced it under seed 1, re-pinned when audit-8 stopped
  *  a parry-killed caster dying twice (only monster deaths/timeSpentAlive moved). */
-// Re-pinned for the Dragon patch constants (opening cooldowns move every seeded stream); to be re-recorded on
-// patch day after a live data refresh (PATCH-DRAGON-CONSTELLATION.md).
+// Re-pinned for the Dragon patch: opening cooldowns move every seeded stream, and live data v1.20261223.0.
 async function assertSame(req, jsDigest) {
   assert.equal(digest(canonical(await runOn(req))), jsDigest);
 }
@@ -68,13 +67,13 @@ test('a loose DTO (locked/unused slots without triggers, array achievements, nul
   p.abilities[1].level = null;
   p.equipment['/equipment_types/pouch'] = null; // one food slot
   p.food[2] = { hrid: p.food[0].hrid };
-  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'bba25d627d8bd0fa42af9a9440f06b973180f7b96019e399772954cc819789d4');
+  await assertSame({ players: [p], zone: ZONE, simulationTimeLimit: 3600e9 }, 'a4108e5a3d49acd51075401752f09d252ff567240381aaa2fc49bab8d9ae14dd');
 });
 
 const dojo = (over) => ({ uniqueHrid: '/buff_uniques/guild_building_dojo', typeHrid: '/buff_types/attack_level', ratioBoost: null, ratioBoostLevelBonus: null, flatBoost: 4, flatBoostLevelBonus: 0, duration: null, ...over });
 
 test('a null buff number is 0, as in JS; a string one is refused', { skip }, async () => {
-  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, '9e04be19dd3c059deefff497b7cd8baf06d9d6b7a1fdd3a9320b47c40be9c223');
+  await assertSame({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo()] }, 'a99a9662b091539c189df8c8229d837e65a12a3a87325b94ce623f095faf1476');
   await assert.rejects(runOn({ players: [basePlayer()], zone: ZONE, simulationTimeLimit: 3600e9, guildBuffs: [dojo({ flatBoost: '4' })] }), /number or null/);
 });
 
@@ -248,7 +247,7 @@ test('a chunked trial batch fires onIteration once per iteration, in order, and 
   };
   const tw = await go();
   assert.deepEqual(tw.seen, Array.from({ length: iterations }, (_, i) => i + 1));
-  assert.equal(tw.d, '51a29aadbc3dbfadba46799530b5910e711a8522bc7eb49c27302b882d62e97a'); // the JS loop's summaries
+  assert.equal(tw.d, '03698aae1af7fd790dfce0148d031ae201372b6f8a7dc8fb55b2b47b7425d177'); // the JS loop's summaries
 });
 
 test('the native backend refuses to run when pow differs from Math.pow', { skip }, async (t) => {
