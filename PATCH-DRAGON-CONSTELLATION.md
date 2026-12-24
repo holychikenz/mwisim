@@ -1,39 +1,8 @@
 # Dragon + Constellation patch
 
-The game's Dragon (2026-12-04/06) and Constellation (2026-12-13) patches, modelled on the `test` branch against
-the test server's dump and ported here as code only. **The bundled data stays live** until the patch is live.
+The game's Dragon and Constellation patches, live since v1.20261223.0. The mechanics were modelled against the test
+server's dumps (2026-12-04 to 2026-12-22).
 Every `[U]` is a guess still to put to the dev; anything marked *dev* or *confirmed* is settled.
-
-## What is inert on pre-patch (live) data
-
-The engine keys every new mechanic on what the data contains, so on today's live dump these do nothing:
-
-- **Talismans**: `src/combatsimulator/data/talismanModifierDetailMap.json` is an empty placeholder `{}`, and no live
-  belt has `talismanSlots`, so `PlayerDto.talismans` is ignored. A refresh from the patch dump fills the file
-  (`tools/refreshData.mjs` refuses a dump without the key, so a pre-patch dump cannot refresh this branch).
-- **Dragonbreath, charged casts, Charging Status, Dragon Scale Coffee, Provoke expose, Shield Bash's OR damage and
-  per-damage buffs, Finisher, the six talisman specials**: no live ability, item, buff or trigger condition carries
-  them. `rust/src/generated.rs` lists the two new trigger conditions (from `tools/engineTables.json`) and the
-  `expose`/`dragonbreath_resistance` buff types (scanned from the engine's literals); an unused table entry is harmless.
-- The Rust tests that need patch monsters or talisman lines print `SKIP: needs the Dragon/Constellation patch data`
-  and return (`without_patch_data()` in `rust/src/simulator_tests.rs`).
-
-**Not inert** (unconditional constants, so this PR must not merge before the patch is live): monster stamina
-`1 + 0.5T`, the tier XP table, the common-drop tier factor `1 + 0.2T`, monster opening cooldowns, and the
-Mayhem/Pierce last-enemy bonuses and parry heal. They move every
-seeded stream, which is why the goldens were re-recorded on live data.
-
-## Patch-day checklist
-
-1. Refresh live data from the post-patch dump: `node tools/refreshData.mjs` (it must report
-   `talismanModifierDetailMap.json` updated), commit the data alone.
-2. `./build.sh gen`; commit `rust/src/generated.rs` alone if it changed.
-3. `./build.sh rust check ui`. Confirm no `SKIP: needs the Dragon/Constellation patch data` line in
-   `cd rust && cargo test --release -- --nocapture`. Read every red case; a twin-quick mismatch is a bug, never a re-record.
-4. Re-record what the data moved (`cd api && npm run eval:record`, `sim:record`, `twin:freeze`; re-pin seeded digests
-   in `api/tests/twin*.test.mjs` and the counts in `api/tests/swapSearch.test.mjs`, e.g. Dragon Scale Coffee adds a
-   drink), in its own commit.
-5. Mark the PR ready.
 
 ## Tiers (`unit.rs` `monster_pre_update`, `tier_exp_multiplier`; `shared/drops.js`)
 

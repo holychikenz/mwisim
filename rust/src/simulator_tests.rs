@@ -475,9 +475,6 @@ fn a_removed_talisman_line_has_no_effect() {
 
 #[test]
 fn talisman_lines_add_with_belt_power_and_slots() {
-    if without_patch_data() {
-        return;
-    }
     use crate::request::{TalismanDto, TalismanLineDto};
     let line = |hrid: &str, grade: f64| TalismanLineDto { hrid: hrid.into(), grade };
     let tal = |lines: Vec<TalismanLineDto>| TalismanDto { modifiers: lines };
@@ -1125,16 +1122,6 @@ fn a_caster_killed_by_a_parry_dies_once() {
 
 // ---- Dragon patch (test dump 2026-12-04): one test per modelled mechanic --------------------------
 
-/// The patch's monsters, abilities and talisman lines are not in the live dump until patch day
-/// (PATCH-DRAGON-CONSTELLATION.md). Tests that need them skip, loudly, on pre-patch data.
-fn without_patch_data() -> bool {
-    let missing = !data().monsters.contains_key("/monsters/frostfire_dragon");
-    if missing {
-        eprintln!("SKIP: needs the Dragon/Constellation patch data (absent from the live dump)");
-    }
-    missing
-}
-
 fn dragon(sim: &mut Sim, hrid: &str, tier: f64) -> usize {
     sim.units.truncate(sim.n);
     let uid = sim.next_uid;
@@ -1154,9 +1141,6 @@ fn pm<'s>(sim: &'s mut Sim, m: usize) -> (&'s mut Unit, &'s mut Unit) {
 
 #[test]
 fn dragon_patch_tier_scaling_stamina_and_xp() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     let m = dragon(&mut sim, "/monsters/frostfire_dragon", 5.0);
     let u = &sim.units[m];
@@ -1169,9 +1153,6 @@ fn dragon_patch_tier_scaling_stamina_and_xp() {
 
 #[test]
 fn dragon_patch_opening_cooldowns() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     let m = dragon(&mut sim, "/monsters/elder_dragon", 2.0); // fierce_aura (special) from T2
     let mut rng = Mulberry32::new(3);
@@ -1194,9 +1175,6 @@ fn dragon_patch_overall_resistance() {
 
 #[test]
 fn dragon_patch_dragonbreath_levels_and_resistance() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
     let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
@@ -1222,9 +1200,6 @@ fn dragon_patch_dragonbreath_levels_and_resistance() {
 
 #[test]
 fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
     let m = dragon(&mut sim, "/monsters/frostfire_dragon", 0.0);
@@ -1249,9 +1224,6 @@ fn dragon_patch_charge_is_full_length_and_sets_charging_status() {
 
 #[test]
 fn dragon_patch_provoke_expose_cuts_attacker_armor() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
     let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0);
@@ -1270,9 +1242,6 @@ fn dragon_patch_provoke_expose_cuts_attacker_armor() {
 
 #[test]
 fn dragon_patch_shield_bash_buff_scales_with_damage() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
     let bash = Ability::new(sim.data, "/abilities/shield_bash", 1.0, None).unwrap();
@@ -1291,9 +1260,6 @@ fn dragon_patch_shield_bash_buff_scales_with_damage() {
 
 #[test]
 fn dragon_patch_thorns_can_crit() {
-    if without_patch_data() {
-        return;
-    }
     let mut sim = new_sim(vec![player("melee", 100.0, 1, vec![])], None, None, 1);
     ready(&mut sim);
     let m = dragon(&mut sim, "/monsters/evergreen_dragon", 0.0); // physicalThorns 0.05

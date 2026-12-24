@@ -42,5 +42,5 @@ export const houseRoomDetailMap = { ..._houseRoomDetailMap };
 export const itemDetailMap = { ..._itemDetailMap };
 export const labyrinthCrateDetailMap = { ..._labyrinthCrateDetailMap };
 export const guildTrialDetailMap = { ..._guildTrialDetailMap };
-// Empty until the Constellation patch is live (talismans inert); the wasm twin reads it (TWIN_DATA_NAMES).
+// The wasm twin reads it (TWIN_DATA_NAMES).
 export const talismanModifierDetailMap = { ..._talismanModifierDetailMap };
