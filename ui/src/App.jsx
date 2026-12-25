@@ -138,7 +138,7 @@ import {
 } from './utils/equipmentOptimizer';
 import { isTool, toTargetPayload } from './utils/optimizerTarget';
 import {
-  DEFAULT_LAB_PLAN, buildLoadout, buildName, isLabPicks, isLabPlan, labPayload, monsterKits
+  DEFAULT_LAB_PLAN, buildLoadout, buildName, gameLabConfig, isLabPicks, isLabPlan, labPayload, monsterKits
 } from './utils/labPlan';
 import { LAB_MONSTERS } from '../../shared/labyrinth.js';
 import { loadSession, SESSION_KEY } from './utils/session';
@@ -1701,6 +1701,13 @@ function App() {
   // -- The labyrinth tools: every room of one character's run, not one fight ---------
   const labCharacter = characters.characters?.[subjectRef?.characterId];
   const labSnapshot = snapshots[labCharacter?.game?.id];
+  // Fill the lab-shop levels from the game. Keyed by value, so a level edited by hand
+  // stays until the character, or its levels in the game, change.
+  const gameUpgrades = JSON.stringify(gameLabConfig(labSnapshot)?.upgrades ?? null);
+  useEffect(() => {
+    const upgrades = JSON.parse(gameUpgrades);
+    if (upgrades) setLabConfig(prev => ({ ...prev, upgrades }));
+  }, [labCharacter?.id, gameUpgrades]);
   const labRoomPicks = labPicks[labCharacter?.id];
   const labRooms = useMemo(() => monsterKits(labCharacter, labSnapshot, labRoomPicks), [labCharacter, labSnapshot, labRoomPicks]);
   const labRunPayload = useMemo(() => (toolBase && optTarget === 'labyrinth' && labCharacter ? labPayload({
