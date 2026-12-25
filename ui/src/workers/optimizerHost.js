@@ -16,7 +16,7 @@ const loaded = Promise.all([
     import("../../../api/lib/optimizerTool.js"),
     import("../../../api/lib/triggerSearch/poolCore.js"),
     import("./browserPool.js"),
-    ...["abilities", "equipment", "loadout", "progress", "swaps", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
+    ...["abilities", "equipment", "labBuild", "labRun", "loadout", "progress", "swaps", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
 ]).then(([optimizerTool, poolCore, browserPool, ...tools]) => ({
     ...optimizerTool,
     ...poolCore,

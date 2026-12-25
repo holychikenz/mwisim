@@ -91,8 +91,11 @@ export const SNAPSHOT_KEYS = [
   'mooPassActionTypeBuffsMap', 'personalActionTypeBuffsMap',
   'characterAbilities', 'abilityCombatTriggersMap', 'consumableCombatTriggersMap',
   'characterAchievements', 'characterGuildBuffMap',
-  'characterActions'
+  'characterActions',
+  'characterSetting', 'characterInfo' // their labyrinth* fields only
 ];
+const LABYRINTH_ONLY = ['characterSetting', 'characterInfo'];
+const labyrinthFields = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith('labyrinth')));
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -110,7 +113,9 @@ export function snapshotsFromMessage(data) {
     if (!isObject(snap) || !isObject(c) || !/^\d+$/.test(id) || String(c.id) !== id || typeof c.name !== 'string') continue;
     const clean = { character: { id: c.id, name: c.name } };
     for (const key of SNAPSHOT_KEYS) {
-      if (key !== 'character' && (isObject(snap[key]) || Array.isArray(snap[key]))) clean[key] = snap[key];
+      if (key !== 'character' && (isObject(snap[key]) || Array.isArray(snap[key]))) {
+        clean[key] = LABYRINTH_ONLY.includes(key) ? labyrinthFields(snap[key]) : snap[key];
+      }
     }
     out[id] = clean;
   }

@@ -103,6 +103,7 @@ export function HeaderControls({
   onStart,
   onStop,
   onOpenAllZones,
+  onOpenFullRun,
   loading,
   // The one Run in every mode. The optimisers name what will run ("Optimise
   // 3 thresholds") and disable it until there is something to run.
@@ -181,6 +182,7 @@ export function HeaderControls({
   // Modes vs targets. Zone and Lab are both; the tools (TOOLS) are modes that
   // must be pointed at a target, and Trial and Costs have none at all.
   const isOptimiser = isTool(simMode);
+  const everyRoom = !!TOOLS.find(t => t.value === simMode)?.everyRoom;
   const targetKind =
     simMode === 'labyrinth' ? 'labyrinth' : isOptimiser ? optTarget : 'zone';
 
@@ -450,7 +452,7 @@ export function HeaderControls({
             </>
           ) : (
             <>
-              <Select
+              {!everyRoom && <><Select
                 data={labMonsterOptions}
                 value={labConfig.monsterHrid}
                 onChange={(v) => v && onLabConfigChange({ ...labConfig, monsterHrid: v })}
@@ -473,7 +475,7 @@ export function HeaderControls({
                 size="sm"
                 prefix="Lv "
                 aria-label="Room level"
-              />
+              /></>}
               <Popover width={280} position="bottom-end" shadow="md">
                 <Popover.Target>
                   <Indicator
@@ -623,6 +625,12 @@ export function HeaderControls({
       {simMode === 'zone' && (
         <Button variant="default" size="sm" onClick={onOpenAllZones}>
           All Zones
+        </Button>
+      )}
+
+      {simMode === 'labyrinth' && (
+        <Button variant="default" size="sm" onClick={onOpenFullRun}>
+          Full Run
         </Button>
       )}
 

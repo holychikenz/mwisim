@@ -44,9 +44,10 @@ export function descentWorkload(perPass, passes, { hours, replicates }) {
  * against the current best, and moves only on a family-wise significant gain;
  * a descent that followed noise would wander. Stops after a pass that moves
  * nothing, or after `passes`. `rank(state, candidates, label)` is
- * rankCandidates against `state`; `stateOf(row)` reads a row's state.
+ * rankCandidates against `state`; `stateOf(row)` reads a row's state;
+ * `accept(row)` replaces the family-wise bar for a `rank` that confirms its own finalists.
  */
-export async function descend({ start, coordinates, passes, rank, candidatesAt, labelOf, stateOf }) {
+export async function descend({ start, coordinates, passes, rank, candidatesAt, labelOf, stateOf, accept = (row) => row.significantFamilywise }) {
   let state = start;
   const steps = [];
   for (let pass = 1; pass <= passes; pass += 1) {
@@ -56,7 +57,7 @@ export async function descend({ start, coordinates, passes, rank, candidatesAt, 
       if (!candidates.length) continue;
       const label = labelOf(coordinate);
       const [best] = (await rank(state, candidates, `pass ${pass} · ${label}`)).rows;
-      const taken = best.significantFamilywise && best.delta > 0;
+      const taken = accept(best) && best.delta > 0;
       steps.push({ pass, coordinate, label, tried: candidates.length, best: best.label, deltaPct: best.deltaPct, taken });
       if (taken) { state = stateOf(best); moved = true; }
     }

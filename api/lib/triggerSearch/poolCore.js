@@ -224,7 +224,8 @@ export function makePoolEvaluator({
       id: job.id,
       playersData: job.playerDTOs,
       zoneConfig,
-      labyrinthConfig,
+      // The lab tools (labSearch.js) fight a different room in each job.
+      labyrinthConfig: job.labyrinthConfig ?? labyrinthConfig,
       extraBuffs,
       consumableCosts,
       dropCreditCosts,

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         csim import — game character → csim
 // @namespace    local.holychikenz.csim
-// @version      0.4.0
+// @version      0.5.0
 // @description  Captures your character from Milky Way Idle (allowlisted fields only) and hands it to csim. Reload the game to refresh it.
 // @author       holychikenz
 // @updateURL    https://raw.githubusercontent.com/holychikenz/mwisim/main/userscript/csim-import.user.js
@@ -45,8 +45,11 @@ const SNAPSHOT_KEYS = [
     'mooPassActionTypeBuffsMap', 'personalActionTypeBuffsMap',
     'characterAbilities', 'abilityCombatTriggersMap', 'consumableCombatTriggersMap',
     'characterAchievements', 'characterGuildBuffMap',
-    'characterActions' // the action queue: picks the default loadout on import
+    'characterActions', // the action queue: picks the default loadout on import
+    'characterSetting', 'characterInfo' // reduced to their labyrinth* fields: room loadouts, crates, lab-shop levels
 ];
+const LABYRINTH_ONLY = ['characterSetting', 'characterInfo'];
+const labyrinthFields = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k.startsWith('labyrinth')));
 const MESSAGE_TYPE = 'csim-import:snapshots';
 const READY_TYPE = 'csim-import:ready';
 // One store per server. A test-server character goes only to csim's /test/ build
@@ -67,7 +70,7 @@ function filterCharacterData(frame) {
     if (id == null) return null;
     const out = { character: { id, name: frame.character.name } };
     for (const key of SNAPSHOT_KEYS) {
-        if (key !== 'character' && Object.prototype.hasOwnProperty.call(frame, key)) out[key] = frame[key];
+        if (key !== 'character' && Object.prototype.hasOwnProperty.call(frame, key)) out[key] = LABYRINTH_ONLY.includes(key) ? labyrinthFields(frame[key]) : frame[key];
     }
     return out;
 }

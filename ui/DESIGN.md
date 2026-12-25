@@ -122,7 +122,8 @@ The settings cog switches between **Images** (the default) and **Text**.
   `csim_ui_mode_settings_open`, `csim_ui_global_buffs_open`,
   `csim_ui_drops_credit_mode`, `csim_ui_trial_monsters_collapsed`,
   `csim_ui_trigopt_stages_open`, `csim_ui_equipopt_fidelity_open`,
-  `csim_ui_allzones_sort`, `csim_ui_images`, `csim_ui_main_character`, `csim_ui_assistant`.
+  `csim_ui_allzones_sort`, `csim_ui_images`, `csim_ui_main_character`, `csim_ui_assistant`,
+  `csim_ui_lab_plan`, `csim_ui_lab_rooms` (per character: the loadout picked for each labyrinth room).
   API keys are data, not choices: `csim_assistant_key_anthropic` /
   `csim_assistant_key_openai`, written only by the assistant's settings and
   removed by Forget key.

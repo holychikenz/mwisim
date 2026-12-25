@@ -56,7 +56,8 @@ test('fromRoute: garbage never throws and lands on Zone · Simulate', () => {
 test('every reachable state survives the round trip through the header', () => {
   const modes = [...TARGETS.map(t => t.value), ...TOOLS.map(t => t.value)];
   for (const simMode of modes) {
-    for (const optTarget of OPT_TARGETS) {
+    // A lab-only tool is only ever entered from Lab, which sets optTarget with it.
+    for (const optTarget of TOOLS.find(t => t.value === simMode)?.targets ?? OPT_TARGETS) {
       const r = toRoute(simMode, optTarget);
       assert.deepEqual(fromRoute(r.target, r.tool, optTarget), { simMode, optTarget }, `${simMode} ${optTarget}`);
     }
@@ -65,9 +66,9 @@ test('every reachable state survives the round trip through the header', () => {
 
 test('tabs: Trial offers Simulate only; Costs offers nothing; tools aim only where optTarget can', () => {
   assert.equal(supports('simulate', 'guildTrial'), true);
-  for (const { value } of TOOLS) {
+  for (const { value, everyRoom } of TOOLS) {
     assert.equal(supports(value, 'guildTrial'), false, value);
-    assert.equal(supports(value, 'zone'), true, value);
+    assert.equal(supports(value, 'zone'), !everyRoom, value);
     assert.equal(supports(value, 'labyrinth'), true, value);
   }
   for (const tool of ['simulate', ...TOOLS.map(t => t.value)]) {

@@ -12,6 +12,18 @@ engine was deleted, docs/engine-retirement/PLAN.md). Game data in
 cd ui && npm run dev  # http://localhost:5173
 ```
 
+## Labyrinth tools
+
+Under the Lab target, on top of the single-room tools:
+
+- **Full Run** (`api/lib/tools/labRun.js`): the highest level every room, skilling included, still meets a target at
+  (average clear time or clear chance), and how deep that carries a run.
+- **Lab Builds** (`api/lib/tools/labBuild.js`): the best build per monster from owned gear and abilities, one or two per
+  monster with a swap floor.
+
+Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later.
+The maze and skilling odds are `shared/labyrinth.js`; the searches are `api/lib/labSearch.js`.
+
 ## Refreshing game data
 
 `src/combatsimulator/data/*.json` is the game's own catalogue, one file per

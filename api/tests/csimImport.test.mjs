@@ -32,6 +32,14 @@ test('userscript filter: only allowlisted keys; character is id + name', () => {
   assert.equal(userscript.filterCharacterData({ character: {} }), null);
 });
 
+test('of the settings and account info only the labyrinth fields leave the game, on either side', () => {
+  const frame = { ...FRAME, characterSetting: { labyrinthLoadoutMimic: 5, privateNote: 'x' }, characterInfo: { labyrinthCombatDamageLevel: 3, secret: 1 } };
+  const snapshot = snaps.snapshotsFromMessage({ type: snaps.SNAPSHOT_MESSAGE, snapshots: { 42: frame } })[42];
+  for (const out of [userscript.filterCharacterData(frame), snapshot]) {
+    assert.deepEqual([out.characterSetting, out.characterInfo], [{ labyrinthLoadoutMimic: 5 }, { labyrinthCombatDamageLevel: 3 }]);
+  }
+});
+
 test('the userscript and csim agree on the allowlist and message type', () => {
   assert.deepEqual(userscript.SNAPSHOT_KEYS, snaps.SNAPSHOT_KEYS);
   assert.equal(userscript.MESSAGE_TYPE, snaps.SNAPSHOT_MESSAGE);

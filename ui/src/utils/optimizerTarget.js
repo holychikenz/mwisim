@@ -38,6 +38,9 @@ export const TOOLS = [
   { value: 'abilityOpt', label: 'Abilities', targets: OPT_TARGETS },
   { value: 'progressOpt', label: 'Progress', targets: OPT_TARGETS },
   { value: 'swapOpt', label: 'Swaps', targets: OPT_TARGETS },
+  // `everyRoom`: these pick their own rooms and levels, so the strip shows only the labyrinth's supplies.
+  { value: 'labRun', label: 'Full Run', targets: ['labyrinth'], everyRoom: true },
+  { value: 'labBuild', label: 'Lab Builds', targets: ['labyrinth'], everyRoom: true },
 ];
 
 /** Is this simMode one of the TOOLS? Mode-generic code asks this rather than naming tools. */

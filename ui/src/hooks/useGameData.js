@@ -16,6 +16,8 @@ import combatTriggerDependencyDetailMap from '../../../src/combatsimulator/data/
 import houseRoomDetailMap from '../../../src/combatsimulator/data/houseRoomDetailMap.json';
 import achievementTierDetailMap from '../../../src/combatsimulator/data/achievementTierDetailMap.json';
 import achievementDetailMap from '../../../src/combatsimulator/data/achievementDetailMap.json';
+import labyrinthCrateDetailMap from '../../../src/combatsimulator/data/labyrinthCrateDetailMap.json';
+import enhancementMultipliers from '../../../src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json';
 import guildTrialDetailMap from '../../../src/combatsimulator/data/guildTrialDetailMap.json';
 
 // Derive the combat-zone list from actionDetailMap (mirrors the Express
@@ -83,6 +85,8 @@ export function buildGameData() {
     houseRooms: houseRoomDetailMap,
     achievementTiers: achievementTierDetailMap,
     achievements: achievementDetailMap,
+    labCrates: labyrinthCrateDetailMap,
+    enhancementMultipliers,
     guildTrials: buildGuildTrials()
   };
 }

@@ -36,6 +36,8 @@ import { useLoadoutOptimizer } from './hooks/useLoadoutOptimizer';
 import { useAbilityOptimizer } from './hooks/useAbilityOptimizer';
 import { useProgressOptimizer } from './hooks/useProgressOptimizer';
 import { useSwapOptimizer } from './hooks/useSwapOptimizer';
+import { useLabBuild, useLabRun } from './hooks/useLabTools';
+import { useSnapshots } from './hooks/useSnapshots';
 import { usePrices } from './hooks/usePrices';
 import { usePersistentState, isBool } from './hooks/usePersistentState';
 import { exportFormatToPlayer } from './utils/importSet';
@@ -135,6 +137,10 @@ import {
   toScan
 } from './utils/equipmentOptimizer';
 import { isTool, toTargetPayload } from './utils/optimizerTarget';
+import {
+  DEFAULT_LAB_PLAN, buildLoadout, buildName, isLabPicks, isLabPlan, labPayload, monsterKits
+} from './utils/labPlan';
+import { LAB_MONSTERS } from '../../shared/labyrinth.js';
 import { loadSession, SESSION_KEY } from './utils/session';
 import {
   DEFAULT_ZONE_HRID,
@@ -172,6 +178,9 @@ const EquipmentOptimizerResults = lazyNamed(() => import('./components/Equipment
 const CandidateOptimizerPanel = lazyNamed(() => import('./components/CandidateOptimizerPanel'), 'CandidateOptimizerPanel');
 const AbilitySearchOptions = lazyNamed(() => import('./components/CandidateOptimizerPanel'), 'AbilitySearchOptions');
 const ProgressOptions = lazyNamed(() => import('./components/CandidateOptimizerPanel'), 'ProgressOptions');
+const LabPanel = lazyNamed(() => import('./components/LabPanel'), 'LabPanel');
+const LabRunResults = lazyNamed(() => import('./components/LabResults'), 'LabRunResults');
+const LabBuildResults = lazyNamed(() => import('./components/LabResults'), 'LabBuildResults');
 const SwapOptions = lazyNamed(() => import('./components/CandidateOptimizerPanel'), 'SwapOptions');
 const CandidateResults = lazyNamed(() => import('./components/CandidateResults'), 'CandidateResults');
 const ZoneFinderResults = lazyNamed(() => import('./components/ZoneFinderResults'), 'ZoneFinderResults');
@@ -284,6 +293,13 @@ function App() {
   // The ticked items belong to one loadout; any other starts from the server's defaults. Derived, so no reset effect.
   const [swapPick, setSwapPick] = useState(null); // { key, allowed }
   const [subjectPick, setSubjectPick] = useState(null);
+  // The labyrinth tools share one plan and one set of room loadouts, kept per character.
+  const labRun = useLabRun();
+  const labBuild = useLabBuild();
+  const [labPlan, setLabPlan] = usePersistentState('csim_ui_lab_plan', DEFAULT_LAB_PLAN, isLabPlan);
+  const [labPicks, setLabPicks] = usePersistentState('csim_ui_lab_rooms', {}, isLabPicks);
+  const [labTicked, setLabTicked] = useState(LAB_MONSTERS);
+  const snapshots = useSnapshots();
 
   // Zone or labyrinth for BOTH optimisers, set from the header's target whenever
   // an optimiser tab is picked — see utils/optimizerTarget.js. Not persisted.
@@ -1682,6 +1698,39 @@ function App() {
   }, [toolBase, subjectIndex, swapInventory, gameData, swapAllowed, swapOptConfig, planetTarget,
     pricing.prices, pricing.fetchedPrices, pricing.unit, pricing.expenseMode, pricing.itemCostOverrides]);
 
+  // -- The labyrinth tools: every room of one character's run, not one fight ---------
+  const labCharacter = characters.characters?.[subjectRef?.characterId];
+  const labSnapshot = snapshots[labCharacter?.game?.id];
+  const labRoomPicks = labPicks[labCharacter?.id];
+  const labRooms = useMemo(() => monsterKits(labCharacter, labSnapshot, labRoomPicks), [labCharacter, labSnapshot, labRoomPicks]);
+  const labRunPayload = useMemo(() => (toolBase && optTarget === 'labyrinth' && labCharacter ? labPayload({
+    character: labCharacter, snapshot: labSnapshot, picks: labRoomPicks, plan: labPlan, labConfig, extra: toolBase.extra, gameData,
+    buffsOf: (player) => resolvePlayerExtraBuffs(player, { includeSeals: false })
+  }) : null), [toolBase, optTarget, labCharacter, labSnapshot, labRoomPicks, labPlan, labConfig, gameData]);
+  const labBuildPayload = useMemo(() => labRunPayload && { ...labRunPayload, skills: undefined, monsters: labTicked, starts: labPlan.starts,
+    owned: labCharacter?.inventory || [], ownedAbilities: labCharacter?.abilityLevels || {} }, [labRunPayload, labTicked, labPlan.starts, labCharacter]);
+  const { runOptimizer: runLabRun } = labRun;
+  const { runOptimizer: runLabBuild } = labBuild;
+  const handleStartLabRun = useCallback(() => { if (labRunPayload) runLabRun(labRunPayload); }, [runLabRun, labRunPayload]);
+  const handleStartLabBuild = useCallback(() => {
+    if (labBuildPayload) runLabBuild({ ...labBuildPayload, meta: { characterId: labCharacter?.id } });
+  }, [runLabBuild, labBuildPayload, labCharacter]);
+  const pickLabRooms = useCallback((characterId, picked) => setLabPicks(all => {
+    const rooms = { ...all[characterId] };
+    for (const [room, depth, name] of picked) {
+      rooms[room] = [rooms[room]?.[0] ?? null, rooms[room]?.[1] ?? null];
+      rooms[room][depth] = name;
+    }
+    return { ...all, [characterId]: rooms };
+  }), [setLabPicks]);
+  /** Lab Builds' Save: each build becomes a stored loadout, and that room's pick. One build for every depth fills both. */
+  const saveLabBuilds = useCallback((rows, result) => {
+    const { characterId } = result.meta;
+    const named = rows.map(row => ({ row, name: buildName(row, gameData?.monsters?.[row.monster]?.name ?? row.monster, result.swapFloor) }));
+    setCharacters(store => named.reduce((next, { row, name }) => setLoadout(next, characterId, name, buildLoadout(row.kit)), store));
+    pickLabRooms(characterId, named.flatMap(({ row, name }) => (result.swapFloor == null ? [0, 1] : [row.depth]).map(depth => [row.monster, depth, name])));
+  }, [gameData, pickLabRooms]);
+
   // A run remembers whose loadout it measured, so Apply writes there — and the abilities it measured, so Abilities'
   // Apply writes only the slots a row changed.
   const startSubjectRun = useCallback((run, payload) => {
@@ -1991,6 +2040,32 @@ function App() {
         <CandidateResults results={r} title="Swaps" currentLabel="Current setup" onApply={(row) => applySwapRow(row, r.meta?.subject)} onClear={onClear} />
       )
     }
+  };
+  const labPanelProps = (engine) => ({ plan: labPlan, onPlanChange: setLabPlan, loading: engine.loading, character: labCharacter, snapshot: labSnapshot,
+    rooms: labRooms, picks: labRoomPicks, onPick: (room, depth, name) => pickLabRooms(labCharacter.id, [[room, depth, name]]),
+    subjectOptions, subject: subjectSlot == null ? null : String(subjectSlot), onSubjectChange: (value) => setSubjectPick(Number(value)),
+    monsters: gameData?.monsters, labConfig, onLabConfigChange: setLabConfig });
+  tools.labRun = {
+    engine: labRun,
+    payload: labRunPayload,
+    start: handleStartLabRun,
+    runLabel: 'Full Run',
+    runDisabled: !labRun.preview?.rooms || labRun.previewing,
+    empty: 'Give each room its loadout above, then press Full Run.',
+    panel: () => <LabPanel {...labPanelProps(labRun)} />,
+    results: (r, onClear) => <LabRunResults results={r} monsters={gameData?.monsters} onClear={onClear} />
+  };
+  tools.labBuild = {
+    engine: labBuild,
+    payload: labBuildPayload,
+    start: handleStartLabBuild,
+    runLabel: `Find ${labBuild.preview?.builds ?? 0} build${labBuild.preview?.builds === 1 ? '' : 's'}`,
+    runDisabled: !labBuild.preview?.builds || labBuild.previewing,
+    empty: 'Tick the monsters to build for above, then press Find. It can take a while: leave the tab open.',
+    panel: () => <LabPanel builds ticked={labTicked} onTickedChange={setLabTicked} {...labPanelProps(labBuild)}
+      error={labCharacter && !labCharacter.inventory ? 'Import this character from the game (again) to list what it owns; until then only worn gear is known.' : null} />,
+    results: (r, onClear) => <LabBuildResults results={r} monsters={gameData?.monsters} items={gameData?.items} abilities={gameData?.abilities} onClear={onClear}
+      onSave={characters.characters?.[r.meta?.characterId] ? (rows) => saveLabBuilds(rows, r) : undefined} />
   };
   // The header, progress bar and results pane read from whichever engine the
   // current mode uses: a tool's API hook, or the browser worker.
@@ -2482,6 +2557,7 @@ function App() {
                 onStart={handleStartSimulation}
                 onStop={handleStop}
                 onOpenAllZones={() => setAllZonesOpen(true)}
+                onOpenFullRun={() => { setOptTarget('labyrinth'); setSimMode('labRun'); }}
                 loading={activeLoading}
                 {...runButtonProps}
                 guildTrials={gameData?.guildTrials}
