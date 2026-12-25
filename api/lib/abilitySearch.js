@@ -10,7 +10,8 @@
 //     abilitySlotsLevelRequirementList[i + 1] (player.js createFromDTO). A
 //     locked slot is never filled or changed.
 //   * slot 0 takes special abilities only, slots 1-4 the rest (PlayerConfig).
-//   * an ability is never slotted twice, and only owned ones are tried.
+//   * an ability is never slotted twice, and only owned ones are tried
+//     (never a monster-only one, whatever an old store says it owns).
 //   * the engine casts an ability with NO triggers always (ability.js
 //     shouldTrigger) and reads defaultCombatTriggers only when a DTO has none at
 //     all, so a swapped-in ability carries explicit triggers: the ones its
@@ -18,6 +19,7 @@
 //     abilities keep theirs; a re-order moves them with the ability.
 // =============================================================================
 import { descentWorkload } from './descent.js';
+import { isPlayerAbility } from '../../shared/monsterAbilities.js';
 
 const { abilityDetailMap, abilitySlotsLevelRequirementList } =
   await import('../../shared/dataProvider.js');
@@ -41,10 +43,10 @@ export function abilityContext(subject, ownedAbilities, triggerMemory) {
   const owned = {};
   for (const [hrid, value] of Object.entries(ownedAbilities && typeof ownedAbilities === 'object' ? ownedAbilities : {})) {
     const level = Math.floor(Number(value));
-    if (Object.hasOwn(abilityDetailMap, hrid) && level >= 1) owned[hrid] = level;
+    if (Object.hasOwn(abilityDetailMap, hrid) && isPlayerAbility(hrid) && level >= 1) owned[hrid] = level;
   }
   for (const slot of abilities) {
-    if (slot?.hrid && Object.hasOwn(abilityDetailMap, slot.hrid)) owned[slot.hrid] ??= Math.max(1, Math.floor(Number(slot.level)) || 1);
+    if (slot?.hrid && Object.hasOwn(abilityDetailMap, slot.hrid) && isPlayerAbility(slot.hrid)) owned[slot.hrid] ??= Math.max(1, Math.floor(Number(slot.level)) || 1);
   }
   const list = abilitySlotsLevelRequirementList;
   const intelligence = Number(subject?.intelligenceLevel);

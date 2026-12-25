@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
 
 // =============================================================================
 // useGameData — game data is imported straight from the engine's bundled
@@ -115,7 +116,7 @@ export function getDrinks(items) {
 export function getCombatAbilities(abilities) {
   if (!abilities) return [];
   return Object.values(abilities)
-    .filter(ability => !ability.isSpecialAbility)
+    .filter(ability => !ability.isSpecialAbility && isPlayerAbility(ability.hrid))
     .sort((a, b) => (a.sortIndex || 0) - (b.sortIndex || 0));
 }
 
@@ -123,7 +124,7 @@ export function getCombatAbilities(abilities) {
 export function getAuras(abilities) {
   if (!abilities) return [];
   return Object.values(abilities)
-    .filter(ability => ability.isSpecialAbility)
+    .filter(ability => ability.isSpecialAbility && isPlayerAbility(ability.hrid))
     .sort((a, b) => (a.sortIndex || 0) - (b.sortIndex || 0));
 }
 

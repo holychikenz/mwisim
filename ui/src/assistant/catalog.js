@@ -8,6 +8,7 @@
 // Pure: no React, no browser globals.
 // =============================================================================
 import { simulableZones } from '../utils/zones.js';
+import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
 
 /** The 14 slots PlayerConfig's paper doll offers, in its order. */
 export const SLOTS = [
@@ -27,7 +28,7 @@ const cache = new WeakMap();
 export function catalog(gameData) {
   if (cache.has(gameData)) return cache.get(gameData);
   const items = Object.values(gameData?.items || {});
-  const abilities = Object.values(gameData?.abilities || {}).sort(bySort);
+  const abilities = Object.values(gameData?.abilities || {}).filter(a => isPlayerAbility(a.hrid)).sort(bySort);
   const equipment = items
     .filter(i => i.equipmentDetail?.type)
     .map(i => entry(i, { slot: i.equipmentDetail.type.split('/').pop() }));
