@@ -28,12 +28,37 @@ test('a skilling room matches the binomial, and enhancing is worse for losing a 
   assert.ok(at({ success: 0.2 }) > at({}));
 });
 
-test('runDepth: open floors are always crossed, closed ones end the run', () => {
-  const floors = lab.runDepth((_room, level) => (level < 60 ? 30 : Infinity), { grids: 50 });
-  assert.deepEqual(floors.slice(0, 2).map((f) => [f.floor, f.open, f.cross, f.reach]), [[1, 1, 1, 1], [2, 1, 1, 1]]);
-  assert.ok((floors[2]?.reach ?? 0) < 0.2, 'only treasure rooms are left on floor 3');
+const openTo = (limit) => (_room, level) => (level <= limit ? 30 : Infinity);
+const total = (floors, key) => floors.reduce((sum, f) => sum + f.arrive * f[key], 0);
+
+test('runDepth: rushing spends one torch a room on the shortest way; without shrouds a closed floor ends the run', () => {
+  const floors = lab.runDepth(openTo(59), { runs: 50, rushFloor: 24, torch: '/items/basic_torch', shrouds: 0 });
+  assert.deepEqual(floors.slice(0, 2).map((f) => [f.open, f.arrive, f.cross, f.torches, f.shrouds]), [[1, 1, 1, 6, 0], [1, 1, 1, 8, 0]]);
+  assert.equal(floors[2].arrive, 1);
+  assert.ok(floors[2].cross < 0.2, 'only treasure rooms are left on floor 3');
   // Corner to corner on the 4x4 grid is five rooms between; at most one is a free treasure room.
   assert.ok(floors[0].minutes <= 2.5 && floors[0].minutes >= 2);
+});
+
+test('runDepth: shrouds cross closed floors, cost no torch and are never overspent', () => {
+  const run = (shrouds) => lab.runDepth(openTo(59), { runs: 100, rushFloor: 24, torch: '/items/basic_torch', shrouds });
+  assert.ok(run(24).length > run(0).length);
+  const floors = run(24);
+  assert.ok(total(floors, 'shrouds') <= 24);
+  // Floor 3 is 6x6: ten rooms entered, shrouded or by torch.
+  assert.ok(Math.abs(floors[2].torches + floors[2].shrouds - 10) < 1e-9);
+});
+
+test('runDepth: past the rush floor whole floors are cleared, but not at the cost of depth', () => {
+  const [rush, clear] = [24, 1].map((rushFloor) => lab.runDepth(openTo(219), { runs: 100, rushFloor }));
+  const last = (floors) => floors.findLast((f) => f.arrive >= 0.5).floor;
+  assert.equal(last(clear), last(rush));
+  // Floor 2 is 5x5: 24 rooms, two of them treasure, at 80% of a torch each.
+  assert.ok(Math.abs(clear[1].torches - 24 * 0.8) < 1);
+  assert.equal(clear[1].treasure, 2);
+  assert.equal(clear[8].chests, 2.5);
+  assert.ok(total(clear, 'boxes') > total(rush, 'boxes'));
+  assert.ok(total(clear, 'torches') <= 400 && total(clear, 'torches') > 350);
 });
 
 // -- the search for a limit --------------------------------------------------------
@@ -94,7 +119,9 @@ test('Full Run: one range per loadout, split only where the two differ, and unkn
   assert.equal(cyclops[0].limit, 199);
   assert.ok(cyclops[1].limit >= 229 && cyclops[1].limit <= 230);
   assert.equal(result.everyRoom, 10);
-  assert.ok(result.deepest >= 10);
+  assert.ok(result.deepest >= 12, 'every room to 230 and twelve shrouds: past floor 11');
+  assert.deepEqual(result.supplies, lab.DEFAULT_SUPPLIES);
+  assert.equal(prepareLabRun({ ...body, supplies: { rushFloor: 6, torch: 'x' } }).echo.supplies.rushFloor, 6);
   assert.throws(() => prepareLabRun({ kits: {} }), /no combat loadout/);
 });
 
@@ -177,6 +204,12 @@ test('skilling stats: the best held copy unless the loadout is exact, plus crate
   assert.ok(Math.abs(plan.skillStats(exact, '/skills/milking', '9', data).speed - (1.05 + 0.021 * multipliers[2])) < 1e-9);
   assert.equal(plan.skillStats(snapshot, '/skills/foraging', null, data), null);
   assert.equal(plan.gameLabConfig(snapshot).upgrades.combatDamage, 12);
+});
+
+test('supplies: set here, else the game\'s, else the defaults', () => {
+  const game = { characterSetting: { labyrinthRushForExitFloor: 0, labyrinthTorchHrid: '/items/basic_torch' }, characterInfo: { labyrinthTorchCap: 300 } };
+  assert.deepEqual(plan.labSupplies(game, { supplies: { shrouds: 3 } }), { rushFloor: 0, torches: 300, torch: '/items/basic_torch', shrouds: 3 });
+  assert.deepEqual(plan.labSupplies(undefined, {}), lab.DEFAULT_SUPPLIES);
 });
 
 test('a build is stored in the loadout format, under one name per monster and depth', () => {

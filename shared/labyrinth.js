@@ -1,9 +1,10 @@
 // =============================================================================
 // labyrinth — the maze around the fights: its twenty rooms, a floor's grid and
 // level band, the exact odds of a skilling room, and how deep a set of per-room
-// level limits carries a run. Pure and dependency-free (UI, tools and tests).
-// The model is cowstuff's webapp-rs/server/src/labyrinth.rs, whose sources are
-// the live websocket captures; the depth walk is the one part that is ours.
+// level limits, torches and shrouds carries a run, and what it finds there.
+// Pure and dependency-free (UI, tools and tests). The room model is cowstuff's
+// webapp-rs/server/src/labyrinth.rs; the walk and the loot are ours, read off
+// the live websocket captures of 2026-12-17..23 (labyrinth_updated frames).
 // =============================================================================
 
 export const LAB_SKILLS = ['milking', 'foraging', 'woodcutting', 'cheesesmithing', 'crafting', 'tailoring', 'cooking', 'brewing',
@@ -76,7 +77,7 @@ export function highestLevel(low, high, ok) {
   return pass;
 }
 
-/** Mulberry32: the walk is the same every time for the same limits. */
+/** Mulberry32: the runs are the same every time for the same limits. */
 function seeded(seed) {
   let a = seed >>> 0;
   return () => {
@@ -87,61 +88,135 @@ function seeded(seed) {
   };
 }
 
-/** The quickest way through one drawn floor, corner to corner, in seconds: Infinity when the closed rooms cut it off. */
-function quickestPath(n, cost) {
+/** Chance that entering a room keeps the torch. */
+export const TORCH_PRESERVE = { '/items/basic_torch': 0, '/items/advanced_torch': 0.1, '/items/expert_torch': 0.2 };
+/** A run's supplies and plan when the game does not say: full bags, and the exit first on the easy floors. */
+export const DEFAULT_SUPPLIES = { rushFloor: 4, torches: 400, torch: '/items/expert_torch', shrouds: 12 };
+
+/** Rooms entered from corner to corner by the shortest way, the exit included. */
+const crossing = (floor) => 2 * (gridSize(floor) - 1);
+
+/**
+ * Average openables. Captured over 14 runs: the exit gives (floor - 4) / 2 refinement chests and (floor - 3) / 2 of each
+ * of the two Purdora's boxes, a treasure room each box at 5% a floor up to 50%, a cleared room its own kind's box at
+ * about 1% a floor up to 10%. A shrouded room gives nothing (98 of 98).
+ */
+const EXIT_CHESTS = (floor) => (floor > 5 ? (floor - 4) / 2 : 0); // floor 5: none in four exits
+const EXIT_BOXES = (floor) => Math.max(0, floor - 3);
+const TREASURE_BOXES = (floor) => 2 * Math.min(0.5, 0.05 * floor);
+const ROOM_BOXES = (floor) => Math.min(0.1, 0.01 * floor);
+
+const neighbours = (at, n) => [at >= n && at - n, at < n * (n - 1) && at + n, at % n > 0 && at - 1, at % n < n - 1 && at + 1].filter((x) => x !== false);
+
+// A way is judged by its shrouds, then its torches, then its seconds.
+const SHROUD_WEIGHT = 1e9;
+const TORCH_WEIGHT = 1e6;
+/** The way from corner to corner that spends the fewest shrouds, then torches, then seconds: the cells after the entrance. */
+function bestWay(n, seconds) {
   const best = new Float64Array(n * n).fill(Infinity);
+  const from = new Int32Array(n * n);
   const settled = new Uint8Array(n * n);
   best[0] = 0;
   for (;;) {
     let at = -1;
     for (let i = 0; i < best.length; i += 1) if (!settled[i] && best[i] < Infinity && (at < 0 || best[i] < best[at])) at = i;
-    if (at < 0 || at === best.length - 1) return best[n * n - 1];
+    if (at === n * n - 1) break;
     settled[at] = 1;
-    const [row, col] = [Math.floor(at / n), at % n];
-    for (const [r, c] of [[row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]]) {
-      if (r < 0 || c < 0 || r >= n || c >= n) continue;
-      const to = r * n + c;
-      best[to] = Math.min(best[to], best[at] + cost[to]);
+    for (const to of neighbours(at, n)) {
+      const cost = best[at] + (seconds[to] < Infinity ? TORCH_WEIGHT + seconds[to] : SHROUD_WEIGHT);
+      if (cost < best[to]) { best[to] = cost; from[to] = at; }
     }
   }
+  const way = [];
+  for (let at = n * n - 1; at !== 0; at = from[at]) way.push(at);
+  return way.reverse();
 }
 
 /**
- * How deep a run gets when every room over its limit is walked round. `secondsAt(roomHrid, level)` is the average clear
- * time of a room that meets the target, or Infinity for one to avoid. Each floor is drawn `grids` times (any of
- * `rooms`, any level of the band, min(floor, 6) free treasure rooms) and crossed from corner to corner.
- * Returns per floor, until no drawn floor can be crossed: { floor, levels, open: share of rooms meeting the target,
- * cross: chance of a way through, reach: chance the run gets past it, minutes: quickest way through on average }.
- * shortcut: the quickest way is taken as if the whole floor were visible and no torch or shroud ran out, so minutes is
- * a lower bound and shrouds only help; model the fog if the times are ever planned against.
+ * One run, until a floor it cannot cross: what it did on each floor. Every floor it finds the way of bestWay and shrouds
+ * the closed rooms on it. Past `rushFloor` it also clears every open room it can reach, treasure first, for as long as
+ * the torches left still cross every floor before `planFloor`. On the floor that ends the run it clears what it can.
  */
-export function runDepth(secondsAt, { rooms = LAB_ROOMS, grids = 500, maxFloor = MAX_FLOOR, seed = 1 } = {}) {
-  const random = seeded(seed);
-  const floors = [];
-  let reach = 1;
+function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, preserve, shrouds, random }) {
+  const visited = [];
   for (let floor = 1; floor <= maxFloor; floor += 1) {
     const n = gridSize(floor);
-    const [low, high] = floorLevels(floor);
-    let open = 0;
-    for (const room of rooms) for (let level = low; level <= high; level += 1) if (secondsAt(room, level) < Infinity) open += 1;
-    let crossed = 0;
-    let seconds = 0;
-    for (let g = 0; g < grids; g += 1) {
-      const cost = Array.from({ length: n * n }, () =>
-        secondsAt(rooms[Math.floor(random() * rooms.length)], low + Math.floor(random() * LEVELS_PER_FLOOR)));
-      cost[0] = 0;
-      cost[n * n - 1] = 0; // the entrance and the exit are not rooms to clear
-      for (let t = Math.min(floor, 6); t > 0;) {
-        const at = 1 + Math.floor(random() * (n * n - 2));
-        if (cost[at] !== 0) { cost[at] = 0; t -= 1; }
-      }
-      const path = quickestPath(n, cost);
-      if (path < Infinity) { crossed += 1; seconds += path; }
+    const exit = n * n - 1;
+    const low = floorLevels(floor)[0];
+    const seconds = Array.from({ length: n * n }, () =>
+      secondsAt(rooms[Math.floor(random() * rooms.length)], low + Math.floor(random() * LEVELS_PER_FLOOR)));
+    seconds[0] = 0;
+    seconds[exit] = 0; // the entrance and the exit are not rooms to clear
+    const treasure = new Set();
+    while (treasure.size < Math.min(floor, 6)) treasure.add(1 + Math.floor(random() * (exit - 1)));
+    for (const at of treasure) seconds[at] = 0;
+
+    const tally = { crossed: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, seconds: 0 };
+    visited.push(tally);
+    const cleared = new Set([0]);
+    const enter = (at) => {
+      cleared.add(at);
+      if (torches > 0 && random() >= preserve) { torches -= 1; tally.torches += 1; }
+      if (at === exit) { tally.chests += EXIT_CHESTS(floor); tally.boxes += EXIT_BOXES(floor); return; }
+      tally.seconds += seconds[at];
+      tally.boxes += (treasure.has(at) ? TREASURE_BOXES : ROOM_BOXES)(floor);
+      if (treasure.has(at)) tally.treasure += 1;
+    };
+    const entriesLeft = () => torches / (1 - preserve);
+
+    const way = bestWay(n, seconds);
+    const closed = way.filter((at) => seconds[at] === Infinity).length;
+    tally.crossed = closed <= shrouds && way.length - closed <= entriesLeft();
+    if (tally.crossed) {
+      for (const at of way) if (seconds[at] < Infinity) enter(at); else cleared.add(at); // a shroud costs no torch
+      shrouds -= closed;
+      tally.shrouds = closed;
     }
-    if (!crossed) break;
-    const cross = crossed / grids;
-    reach *= cross;
-    floors.push({ floor, levels: [low, high], open: open / (rooms.length * LEVELS_PER_FLOOR), cross, reach, minutes: seconds / crossed / 60 });
+    if (floor > rushFloor) {
+      let reserve = 0;
+      if (tally.crossed) for (let f = floor + 1; f < planFloor; f += 1) reserve += crossing(f);
+      while (entriesLeft() >= reserve + 1) {
+        let next = -1;
+        for (const from of cleared) for (const at of neighbours(from, n)) {
+          if (at !== exit && !cleared.has(at) && seconds[at] < Infinity && (next < 0 || seconds[at] < seconds[next])) next = at;
+        }
+        if (next < 0) break;
+        enter(next);
+      }
+    }
+    if (!tally.crossed) break;
   }
-  return floors;
+  return visited;
+}
+
+/**
+ * How deep a run gets, and what it spends and finds. `secondsAt(roomHrid, level)` is the average clear time of a room
+ * that meets the target, or Infinity for one to walk round or shroud. `runs` whole runs are played over random floors
+ * (any of `rooms`, any level of the band, min(floor, 6) treasure rooms). The torches to keep back are settled first, by
+ * playing the same maze straight to the exits: enough for the deepest floor a tenth of those runs get to.
+ * Returns per floor, to the last one any run gets to: { floor, levels, open: share of rooms meeting the target, arrive:
+ * share of runs that get to it, cross: share of those that find its exit, and the averages of those that get to it:
+ * torches, shrouds, treasure, chests, boxes, minutes }.
+ * shortcut: every floor is seen whole, as if beacons never ran out (15 of 9 rooms cover the way on three or four
+ * floors), and shrouds never fail (expert only); model the fog and the lower tiers if runs are planned without them.
+ */
+export function runDepth(secondsAt, { rooms = LAB_ROOMS, runs = 500, maxFloor = MAX_FLOOR, seed = 1, rushFloor = DEFAULT_SUPPLIES.rushFloor,
+  torches = DEFAULT_SUPPLIES.torches, torch = DEFAULT_SUPPLIES.torch, shrouds = DEFAULT_SUPPLIES.shrouds } = {}) {
+  const play = (plan) => {
+    const random = seeded(seed);
+    return Array.from({ length: runs }, () => playRun(secondsAt, { rooms, maxFloor, torches, preserve: TORCH_PRESERVE[torch], shrouds, random, ...plan }));
+  };
+  const depths = play({ rushFloor: maxFloor, planFloor: maxFloor }).map((run) => run.length).sort((a, b) => b - a);
+  const played = play({ rushFloor, planFloor: depths[Math.floor(runs / 10)] });
+
+  return Array.from({ length: Math.max(...played.map((run) => run.length)) }, (_, i) => {
+    const floor = i + 1;
+    const levels = floorLevels(floor);
+    const there = played.flatMap((run) => run[i] ?? []);
+    const mean = (key) => there.reduce((sum, tally) => sum + Number(tally[key]), 0) / there.length;
+    let open = 0;
+    for (const room of rooms) for (let level = levels[0]; level <= levels[1]; level += 1) if (secondsAt(room, level) < Infinity) open += 1;
+    return { floor, levels, open: open / (rooms.length * LEVELS_PER_FLOOR), arrive: there.length / runs, cross: mean('crossed'), torches: mean('torches'),
+      shrouds: mean('shrouds'), treasure: mean('treasure'), chests: mean('chests'), boxes: mean('boxes'), minutes: mean('seconds') / 60 };
+  });
 }

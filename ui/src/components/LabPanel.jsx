@@ -1,8 +1,8 @@
 import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Table, Text } from '@mantine/core';
 import { Select } from './SearchSelect';
 import { EntityIcon } from './EntityIcon';
-import { gameKits, gameLabConfig, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
-import { LAB_MONSTERS, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import { gameKits, gameLabConfig, labSupplies, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
+import { LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
 
 // =============================================================================
 // LabPanel — the settings of the labyrinth tools: whose run, what counts as
@@ -19,10 +19,13 @@ const RoomName = ({ hrid, name }) => (
 export function LabPanel({ builds = false, plan, onPlanChange, loading, character, snapshot, rooms, picks, onPick, subjectOptions, subject, onSubjectChange,
   monsters, labConfig, onLabConfigChange, ticked, onTickedChange, error }) {
   const set = (patch) => onPlanChange({ ...plan, ...patch });
-  const number = (key, props) => (
-    <NumberInput size="xs" allowDecimal={false} value={plan[key]} disabled={loading} {...props}
-      onChange={(v) => { const n = Math.floor(Number(v)); if (v !== '' && n >= props.min && n <= props.max) set({ [key]: n }); }} />
+  const number = (key, props, value = plan[key], save = (n) => set({ [key]: n })) => (
+    <NumberInput size="xs" allowDecimal={false} value={value} disabled={loading} {...props}
+      onChange={(v) => { const n = Math.floor(Number(v)); if (v !== '' && n >= props.min && n <= props.max) save(n); }} />
   );
+  const supplies = labSupplies(snapshot, plan);
+  // Set back to the game's own value, it follows the game again.
+  const supply = (key, value) => set({ supplies: { ...plan.supplies, [key]: value === labSupplies(snapshot, {})[key] ? undefined : value } });
   const loadoutNames = Object.keys(character?.loadouts || {});
   const game = gameLabConfig(snapshot);
   const differs = game && (Object.entries(game.crates).some(([k, v]) => (labConfig.crates[k] || null) !== v)
@@ -32,7 +35,7 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
     <Stack gap="md">
       <Text size="xs" c="dimmed">{builds
           ? 'Builds the best loadout for each ticked monster from the gear and abilities this character owns: every saved loadout is tried, then gear and abilities are improved in turn until neither helps.'
-          : 'Finds the highest level each room still meets the target at, with the loadout it is given, then how deep a run gets walking round the rooms that do not.'}</Text>
+          : 'Finds the highest level each room still meets the target at, with the loadout it is given, then plays whole runs: how deep the torches and shrouds carry, and the chests found.'}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
       <Stack gap="xs">
         {subjectOptions.length ? (
@@ -54,6 +57,18 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
           {number('attempts', { label: 'Attempts per try', description: 'More is slower and surer.', min: 50, max: 5000, step: 50 })}
           {builds && number('starts', { label: 'Weapon styles', description: 'Most to develop per monster.', min: 1, max: 4 })}
         </Group>
+        {!builds && (
+          <>
+            {number('rushFloor', { label: 'Rush for exit up to floor', description: 'After it, every room that meets the target is cleared while the torches last.', min: 0, max: MAX_FLOOR },
+              supplies.rushFloor, (n) => supply('rushFloor', n))}
+            <Group grow align="flex-end">
+              {number('torches', { label: 'Torches', min: 1, max: 5000, step: 10 }, supplies.torches, (n) => supply('torches', n))}
+              <Select size="xs" label="Torch" value={supplies.torch} onChange={(v) => v && supply('torch', v)} allowDeselect={false} disabled={loading}
+                data={Object.keys(TORCH_PRESERVE).map((hrid) => ({ value: hrid, label: titled(hrid) }))} />
+              {number('shrouds', { label: 'Expert shrouds', min: 0, max: 1000 }, supplies.shrouds, (n) => supply('shrouds', n))}
+            </Group>
+          </>
+        )}
       </Stack>
       </SimpleGrid>
 

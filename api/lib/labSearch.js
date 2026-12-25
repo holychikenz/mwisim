@@ -16,7 +16,7 @@ import * as skills from './abilitySearch.js';
 
 const { itemDetailMap } = await import('../../shared/dataProvider.js');
 
-const clamp = (value, fallback, min, max) => {
+export const clamp = (value, fallback, min, max) => {
   const n = Number(value);
   return value != null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };

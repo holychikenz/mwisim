@@ -17,7 +17,8 @@ cd ui && npm run dev  # http://localhost:5173
 Under the Lab target, on top of the single-room tools:
 
 - **Full Run** (`api/lib/tools/labRun.js`): the highest level every room, skilling included, still meets a target at
-  (average clear time or clear chance), and how deep that carries a run.
+  (average clear time or clear chance), and how deep that carries a run on its torches and shrouds, rushing for the exit up
+  to a set floor, with the chests it finds.
 - **Lab Builds** (`api/lib/tools/labBuild.js`): the best build per monster from owned gear and abilities, one or two per
   monster with a swap floor.
 

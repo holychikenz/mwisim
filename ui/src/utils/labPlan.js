@@ -4,7 +4,7 @@
 // what a skilling loadout is worth inside the maze, the request the tools take
 // and the loadouts a build search writes back. Framework-free (api/tests).
 // =============================================================================
-import { LAB_MONSTERS, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../../../shared/labyrinth.js';
 import { resolvePlayer } from './characterStore';
 import { toPlayerDTO } from './playerDTO';
 
@@ -135,6 +135,13 @@ export function gameLabConfig(snapshot) {
   };
 }
 
+/** Full Run's rush floor, torches and shrouds: as set here (`plan.supplies`), else the game's own setting and caps. */
+export function labSupplies(snapshot, plan) {
+  const [setting, info] = [snapshot?.characterSetting, snapshot?.characterInfo];
+  const game = { rushFloor: setting?.labyrinthRushForExitFloor, torches: info?.labyrinthTorchCap, torch: setting?.labyrinthTorchHrid || undefined, shrouds: info?.labyrinthShroudCap };
+  return Object.fromEntries(Object.keys(DEFAULT_SUPPLIES).map((key) => [key, plan?.supplies?.[key] ?? game[key] ?? DEFAULT_SUPPLIES[key]]));
+}
+
 /** What both tools are sent. `buffsOf(player)` gives the shrine buffs a labyrinth fight keeps. */
 export function labPayload({ character, snapshot, picks, plan, labConfig, extra, buffsOf, gameData }) {
   if (!character) return null;
@@ -146,7 +153,7 @@ export function labPayload({ character, snapshot, picks, plan, labConfig, extra,
   return {
     kits, rooms: monsterKits(character, snapshot, picks), swapFloor: plan.twoKits ? plan.swapFloor : null,
     target: { mode: plan.mode, value: plan.mode === 'clear' ? plan.percent : plan.seconds },
-    crates, upgrades: labConfig.upgrades, extra, attempts: plan.attempts,
+    crates, upgrades: labConfig.upgrades, extra, attempts: plan.attempts, supplies: labSupplies(snapshot, plan),
     skills: Object.fromEntries(LAB_SKILLS.map((skill) => [skill, snapshot
       ? skillStats(snapshot, skill, skillLoadoutId(snapshot, skill, picks), { crates, items: gameData.items, crateBuffs: gameData.labCrates, multipliers: gameData.enhancementMultipliers })
       : null]))

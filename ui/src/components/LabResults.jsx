@@ -22,7 +22,8 @@ export function LabRunResults({ results: r, monsters, onClear }) {
   for (const row of r.rows) if (!(row.hrid in ends) || ends[row.hrid] >= row.low - 1) ends[row.hrid] = row.limit;
   const rows = r.rows.toSorted((a, b) => ends[a.hrid] - ends[b.hrid] || a.hrid.localeCompare(b.hrid) || a.depth - b.depth);
   const deepest = r.floors.find((f) => f.floor === r.deepest);
-  const minutesThere = r.floors.reduce((sum, f) => (f.floor <= r.deepest ? sum + f.minutes : sum), 0);
+  // Averages over every run: a floor counts for the share of runs that get to it.
+  const perRun = (key) => r.floors.reduce((sum, f) => sum + f.arrive * f[key], 0);
   return (
     <Stack gap="md">
       <Group justify="space-between">
@@ -32,24 +33,26 @@ export function LabRunResults({ results: r, monsters, onClear }) {
       {r.missing.length > 0 && (
         <Alert color="yellow" variant="light" p="xs"><Text size="xs">Left out, no loadout known: {r.missing.map(name).join(', ')}. The floors below are drawn without them.</Text></Alert>
       )}
-      <SimpleGrid cols={{ base: 1, sm: 3 }}>
-        <StatCard label="Deepest floor" value={r.deepest ? `Floor ${r.deepest}` : 'None'} hint={deepest ? `${pct(deepest.reach)} of runs find a way through it` : 'Under half the runs cross floor 1'} />
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
+        <StatCard label="Deepest floor" value={`Floor ${r.deepest}`} hint={`${pct(deepest.arrive)} of runs get to it`} />
         <StatCard label="Every room clears to" value={r.everyRoom ? `Floor ${r.everyRoom}` : 'None'} hint="No room has to be walked round" />
-        <StatCard label="Time to get there" value={deepest ? `${(minutesThere / 60).toFixed(1)} h` : '—'} hint="Quickest way each floor, at least" />
+        <StatCard label="Chests a run" value={perRun('chests').toFixed(1)} hint={`Refinement chests · and ${perRun('boxes').toFixed(0)} Purdora's boxes, ${perRun('treasure').toFixed(0)} treasure rooms`} />
+        <StatCard label="Time a run" value={`${(perRun('minutes') / 60).toFixed(1)} h`} hint={`${perRun('torches').toFixed(0)} of ${r.supplies.torches} torches, ${perRun('shrouds').toFixed(1)} of ${r.supplies.shrouds} shrouds used`} />
       </SimpleGrid>
       {/* By the pane's own width: the character panel beside it takes a third of the window. */}
       <SimpleGrid type="container" cols={{ base: 1, '1000px': 2 }}>
-        <Table.ScrollContainer minWidth={420}>
+        <Table.ScrollContainer minWidth={640}>
           <Table striped highlightOnHover fz="xs">
             <Table.Thead><Table.Tr>
-              <Table.Th>Floor</Table.Th><Table.Th>Levels</Table.Th><Table.Th ta="right">Rooms in reach</Table.Th><Table.Th ta="right">Way through</Table.Th>
-              <Table.Th ta="right">Runs past it</Table.Th><Table.Th ta="right">Minutes</Table.Th>
+              <Table.Th>Floor</Table.Th><Table.Th>Levels</Table.Th><Table.Th ta="right">Rooms in reach</Table.Th><Table.Th ta="right">Runs there</Table.Th>
+              <Table.Th ta="right">Find the exit</Table.Th><Table.Th ta="right">Torches</Table.Th><Table.Th ta="right">Shrouds</Table.Th><Table.Th ta="right">Treasure</Table.Th>
+              <Table.Th ta="right">Chests</Table.Th><Table.Th ta="right">Boxes</Table.Th><Table.Th ta="right">Minutes</Table.Th>
             </Table.Tr></Table.Thead>
             <Table.Tbody>
               {r.floors.map((f) => (
                 <Table.Tr key={f.floor} fw={f.floor === r.deepest ? 700 : undefined}>
-                  <Table.Td>{f.floor}</Table.Td><Table.Td>{f.levels.join('–')}</Table.Td><NumTd>{pct(f.open)}</NumTd><NumTd>{pct(f.cross)}</NumTd>
-                  <NumTd faded={f.reach < 0.01}>{pct(f.reach)}</NumTd><NumTd>{f.minutes.toFixed(1)}</NumTd>
+                  <Table.Td>{f.floor}</Table.Td><Table.Td>{f.levels.join('–')}</Table.Td><NumTd>{pct(f.open)}</NumTd><NumTd faded={f.arrive < 0.01}>{pct(f.arrive)}</NumTd>
+                  <NumTd>{pct(f.cross)}</NumTd>{['torches', 'shrouds', 'treasure', 'chests', 'boxes', 'minutes'].map((key) => <NumTd key={key}>{f[key].toFixed(1)}</NumTd>)}
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -80,8 +83,10 @@ export function LabRunResults({ results: r, monsters, onClear }) {
         </Table.ScrollContainer>
       </SimpleGrid>
       <Text size="xs" c="dimmed">
-        Floors are drawn at random and crossed from corner to corner through rooms that meet the target. The way through is the best one, as if the whole
-        floor were visible, so a real run takes longer. Shrouds are not counted: each one passes a room that is over its limit, and so may carry a run deeper.
+        Whole runs over random floors. Up to floor {r.supplies.rushFloor} a run goes straight to the exit; after it, it clears every room that meets the target and
+        that it can reach, keeping back the torches it needs to go deeper. Shrouds go only on rooms over their limit that no way avoids, as few a floor as
+        possible. A floor&apos;s numbers are the average of the runs that get to it. Floors are planned as if fully seen, so beacons are taken to last. Chests are
+        Labyrinth Refinement Chests, paid at the exit from floor 6 on; box odds are fitted to captured runs.
       </Text>
     </Stack>
   );

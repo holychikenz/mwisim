@@ -1,19 +1,26 @@
 // =============================================================================
 // lab-run — "Full Run" of the labyrinth (optimizerTool.js): for every room, the
 // highest level its loadout still meets the target at (average clear time, or
-// share of attempts cleared), and how deep those limits carry a run. Monsters
-// are simulated (labSearch.js findLimits); skilling rooms are exact
+// share of attempts cleared), and how deep those limits carry a run on its
+// torches and shrouds, and the chests it finds. Monsters are simulated (labSearch.js findLimits); skilling rooms are exact
 // (shared/labyrinth.js), from the stats the page resolved for each skill.
 // =============================================================================
-import { depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
+import { clamp, depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
 import { Refusal } from '../optimizerTool.js';
 import { MAX_ROOM_LEVEL } from '../target.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { floorCleared, floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, meetsTarget, runDepth, skillingRoom } from '../../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, floorCleared, floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, meetsTarget, runDepth, skillingRoom, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
 
 const CANCELLED = 'Full run cancelled';
 const LOWEST = floorLevels(1)[0];
 const STATS = ['level', 'efficiency', 'speed', 'success', 'double'];
+
+/** The request's supplies, checked; anything missing is DEFAULT_SUPPLIES. */
+function readSupplies(raw) {
+  const whole = (key, max) => Math.floor(clamp(raw?.[key], DEFAULT_SUPPLIES[key], 0, max));
+  return { rushFloor: whole('rushFloor', MAX_FLOOR), torches: whole('torches', 5000), shrouds: whole('shrouds', 1000),
+    torch: Object.hasOwn(TORCH_PRESERVE, raw?.torch) ? raw.torch : DEFAULT_SUPPLIES.torch };
+}
 
 function prepare(body) {
   const setup = labSetup(body);
@@ -27,7 +34,7 @@ function prepare(body) {
   const skills = LAB_SKILLS.filter((s) => STATS.every((key) => Number.isFinite(body.skills?.[s]?.[key])) && body.skills[s].speed > -1)
     .map((hrid) => ({ hrid, name: body.skills[hrid].name, stats: body.skills[hrid] }));
   const missing = [...LAB_SKILLS.filter((s) => !skills.some((k) => k.hrid === s)), ...LAB_MONSTERS.filter((m) => !setup.rooms[m][0])];
-  return { setup, ranges, skills, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, rooms: ranges.length + skills.length,
+  return { setup, ranges, skills, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, supplies: readSupplies(body.supplies), rooms: ranges.length + skills.length,
     workload: { total: ranges.length * 9 } } }; // about nine levels a range
 }
 
@@ -46,19 +53,20 @@ async function run({ setup, ranges, skills, echo }, { evaluate, seedBase, onProg
     ...found.map((range) => ({ hrid: range.monster, kind: 'combat', depth: range.depth, low: range.low, high: range.high, kit: range.kit, limit: range.limit,
       at: range.samples.findLast((s) => s.level <= Math.max(range.low, range.limit)), samples: range.samples, secondsAt: (level) => secondsAtLevel(range, level) })),
   ];
-  // Every room at every level once: the depth walk asks tens of thousands of times.
+  // Every room at every level once: the runs ask for millions.
   const table = {};
   for (const row of rows) {
     const cells = (table[row.hrid] ??= new Float64Array(MAX_ROOM_LEVEL + 1).fill(Infinity));
     for (let level = row.low; level <= row.high; level += 1) cells[level] = row.secondsAt(level);
   }
   // Rooms with nothing assigned are left out of the draw (and named in `missing`), not counted as closed.
-  const floors = runDepth((room, level) => table[room][level], { rooms: Object.keys(table) });
+  const floors = runDepth((room, level) => table[room][level], { rooms: Object.keys(table), ...echo.supplies });
   // The floor up to which nothing has to be walked round: the first gap in any room's levels ends it.
   const firstGap = (cells) => { let level = LOWEST; while (level <= MAX_ROOM_LEVEL && cells[level] < Infinity) level += 1; return level - 1; };
   return { rows: rows.map(({ secondsAt: _SECONDS_AT, ...row }) => row), floors,
     everyRoom: Math.min(...Object.values(table).map((cells) => floorCleared(firstGap(cells)))),
-    deepest: floors.findLast((f) => f.reach >= 0.5)?.floor ?? 0, ...echo };
+    // The floor half the runs get to, as the game counts its highest floor: arriving is enough.
+    deepest: floors.findLast((f) => f.arrive >= 0.5).floor, ...echo };
 }
 
 export { prepare as prepareLabRun, run as runLab };
