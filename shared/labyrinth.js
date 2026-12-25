@@ -3,8 +3,8 @@
 // level band, the exact odds of a skilling room, and how deep a set of per-room
 // level limits, torches and shrouds carries a run, and what it finds there.
 // Pure and dependency-free (UI, tools and tests). The room model is cowstuff's
-// webapp-rs/server/src/labyrinth.rs; the walk and the loot are ours, read off
-// the live websocket captures of 2026-12-17..23 (labyrinth_updated frames).
+// webapp-rs/server/src/labyrinth.rs; the walk is ours, read off the
+// live websocket captures of 2026-12-17..23 (labyrinth_updated frames); the loot is the game guide's.
 // =============================================================================
 
 export const LAB_SKILLS = ['milking', 'foraging', 'woodcutting', 'cheesesmithing', 'crafting', 'tailoring', 'cooking', 'brewing',
@@ -97,11 +97,12 @@ export const DEFAULT_SUPPLIES = { rushFloor: 4, torches: 400, torch: '/items/exp
 const crossing = (floor) => 2 * (gridSize(floor) - 1);
 
 /**
- * Average openables. Captured over 14 runs: the exit gives (floor - 4) / 2 refinement chests and (floor - 3) / 2 of each
- * of the two Purdora's boxes, a treasure room each box at 5% a floor up to 50%, a cleared room its own kind's box at
- * about 1% a floor up to 10%. A shrouded room gives nothing (98 of 98).
+ * Average openables, from the game's own Labyrinth guide (2026-12-25): the exit gives 1 + (floor - 6) / 5 refinement chests from
+ * floor 6 and (floor - 3) / 2 of each of the two Purdora's boxes, a treasure room each box at 5% a floor up to 50%, a cleared room
+ * its own kind's box at 1% a floor up to 10%. A shrouded room gives nothing. Captures up to 2026-12-23 show the exits before
+ * the loot changed ((floor - 4) / 2 chests, 5 tokens a floor): do not refit to them.
  */
-const EXIT_CHESTS = (floor) => (floor > 5 ? (floor - 4) / 2 : 0); // floor 5: none in four exits
+const EXIT_CHESTS = (floor) => (floor >= 6 ? 1 + (floor - 6) / 5 : 0);
 const EXIT_BOXES = (floor) => Math.max(0, floor - 3);
 const TREASURE_BOXES = (floor) => 2 * Math.min(0.5, 0.05 * floor);
 const ROOM_BOXES = (floor) => Math.min(0.1, 0.01 * floor);

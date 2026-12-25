@@ -56,7 +56,7 @@ test('runDepth: past the rush floor whole floors are cleared, but not at the cos
   // Floor 2 is 5x5: 24 rooms, two of them treasure, at 80% of a torch each.
   assert.ok(Math.abs(clear[1].torches - 24 * 0.8) < 1);
   assert.equal(clear[1].treasure, 2);
-  assert.equal(clear[8].chests, 2.5);
+  assert.deepEqual([4, 5, 8].map((i) => clear[i].chests.toFixed(6)), ['0.000000', '1.000000', '1.600000']); // floors 5, 6 and 9
   assert.ok(total(clear, 'boxes') > total(rush, 'boxes'));
   assert.ok(total(clear, 'torches') <= 400 && total(clear, 'torches') > 350);
 });
