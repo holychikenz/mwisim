@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const lab = await import('../../shared/labyrinth.js');
 const { depthRanges, findLimits, secondsAtLevel, bestBuild } = await import('../lib/labSearch.js');
-const { prepareLabRun, runLab } = await import('../lib/tools/labRun.js');
+const { combatXp, prepareLabRun, runLab } = await import('../lib/tools/labRun.js');
 const { default: labBuild } = await import('../lib/tools/labBuild.js');
 const plan = await import('../../ui/src/utils/labPlan.js');
 const { default: items } = await import('../../src/combatsimulator/data/itemDetailMap.json', { with: { type: 'json' } });
@@ -59,6 +59,26 @@ test('runDepth: past the rush floor whole floors are cleared, but not at the cos
   assert.deepEqual([4, 5, 8].map((i) => clear[i].chests.toFixed(6)), ['0.000000', '1.000000', '1.600000']); // floors 5, 6 and 9
   assert.ok(total(clear, 'boxes') > total(rush, 'boxes'));
   assert.ok(total(clear, 'torches') <= 400 && total(clear, 'torches') > 350);
+});
+
+test('rewards: exit and room tokens, boxes by kind, and what the boxes hold', async () => {
+  const { default: loot } = await import('../../src/combatsimulator/data/openableLootDropMap.json', { with: { type: 'json' } });
+  const run = (rooms) => lab.runDepth(openTo(139), { rooms, runs: 20, rushFloor: 0, torches: 5000, shrouds: 0 });
+  const [skills, monsters] = [run(lab.LAB_SKILLS), run(lab.LAB_MONSTERS)];
+  // Floor 6, 8x8: 56 rooms at 30% of a token, 6 treasure rooms of 6, the exit's 30 + 5; boxes 56 * 6% + 6 * 60% + 3.
+  assert.ok(Math.abs(skills[5].tokens - (56 * 0.3 + 36 + 35)) < 1e-6);
+  assert.ok(Math.abs(skills[5].boxes - 9.96) < 1e-6);
+  assert.ok(Math.abs(skills[5].combatBoxes - 3.3) < 1e-6);
+  assert.ok(Math.abs(monsters[5].combatBoxes - 6.66) < 1e-6);
+  assert.ok(Math.abs(skills[5].cleared['/skills/milking'] / 129.5 - 5.6) < 2.5, 'about a tenth of 56 rooms, at level 120-139');
+  const got = plan.runDrops({ tokens: 1000, runes: 0.1, chests: 10, boxes: 100, combatBoxes: 40 }, loot);
+  const want = { '/items/labyrinth_token': 1175, '/items/pathbreaker_lodestone': 0.4, '/items/explorers_compass': 1.2, '/items/seal_of_efficiency': 9, '/items/seal_of_damage': 6,
+    '/items/seal_of_wisdom': 7.5, '/items/labyrinth_refinement_shard': 18.75, '/items/purity_rune': 0.1 };
+  for (const key of Object.keys(want)) assert.ok(Math.abs(got[key] - want[key]) < 1e-9, `${key}: ${got[key]}`);
+  // The same number for every kind, as the page says.
+  const rate = (box, hrid) => loot[box].filter((d) => d.itemHrid.includes(hrid) && !/wisdom|rare_find/.test(d.itemHrid)).map((d) => d.dropRate);
+  assert.deepEqual(rate('/items/purdoras_box_combat', 'lodestone'), [0.01, 0.01, 0.01]);
+  for (const box of ['skilling', 'combat']) assert.deepEqual(rate(`/items/purdoras_box_${box}`, 'seal_of'), Array(5).fill(0.1));
 });
 
 // -- the search for a limit --------------------------------------------------------
@@ -118,7 +138,12 @@ test('Full Run: one range per loadout, split only where the two differ, and unkn
   assert.deepEqual(cyclops.map((r) => [r.kit, r.low, r.high]), [['A', 20, 199], ['B', 200, 500]]);
   assert.equal(cyclops[0].limit, 199);
   assert.ok(cyclops[1].limit >= 229 && cyclops[1].limit <= 230);
-  assert.equal(result.everyRoom, 10);
+  // No snapshot, no experience; with one, milking to its limit and the sword's style, bonuses applied to every room.
+  assert.equal(result.xp, null);
+  const xpAt = async (combatXpBonus) => (await runLab(prepareLabRun({ ...body, combatXpBonus }), { evaluate: fakePool(() => 60), seedBase: 1, onProgress() {} })).xp;
+  const [plain, half] = [await xpAt(0), await xpAt(0.5)];
+  assert.ok(Math.abs(half['/skills/melee'] / plain['/skills/melee'] - 1.5) < 1e-9);
+  assert.equal(half['/skills/milking'], plain['/skills/milking']);
   assert.ok(result.deepest >= 12, 'every room to 230 and twelve shrouds: past floor 11');
   assert.deepEqual(result.supplies, lab.DEFAULT_SUPPLIES);
   assert.equal(prepareLabRun({ ...body, supplies: { rushFloor: 6, torch: 'x' } }).echo.supplies.rushFloor, 6);
@@ -204,6 +229,23 @@ test('skilling stats: the best held copy unless the loadout is exact, plus crate
   assert.ok(Math.abs(plan.skillStats(exact, '/skills/milking', '9', data).speed - (1.05 + 0.021 * multipliers[2])) < 1e-9);
   assert.equal(plan.skillStats(snapshot, '/skills/foraging', null, data), null);
   assert.equal(plan.gameLabConfig(snapshot).upgrades.combatDamage, 12);
+});
+
+test('experience: standing buffs, the right crate for each kind of room, and the 30/70 split', () => {
+  // 0.38 standing, 0.12 lab shop, 0.15 crate.
+  const wisdom = [{ typeHrid: '/buff_types/wisdom', flatBoost: 0.38 }];
+  const worn = { ...snapshot, characterInfo: { labyrinthExperienceLevel: 12 }, communityActionTypeBuffsMap: { '/action_types/milking': wisdom, '/action_types/combat': wisdom } };
+  const data = { crates: ['/items/expert_tea_crate', '/items/expert_coffee_crate'], items, crateBuffs, multipliers };
+  assert.ok(Math.abs(plan.skillStats(worn, '/skills/milking', null, data).xp - 1.65) < 1e-9, 'the coffee crate is not for skilling');
+  // A gear bonus adds to wisdom in a skilling room (captured: 1.7025 and 0.0980 gave 1.8005), but multiplies it in combat.
+  const charmed = (slot, hrid) => ({ ...worn, characterItems: [{ itemHrid: hrid, enhancementLevel: 0, itemLocationHrid: slot }] });
+  assert.ok(Math.abs(plan.skillStats(charmed('/item_locations/charm', '/items/advanced_milking_charm'), '/skills/milking', null, data).xp - 1.685) < 1e-9);
+  const ranged = combatXp({ ...playerDTO(SWORD), equipment: { '/equipment_types/two_hand': { hrid: '/items/cursed_bow', enhancementLevel: 0 }, '/equipment_types/charm': { hrid: '/items/expert_ranged_charm', enhancementLevel: 0 } } }, 0.65);
+  assert.deepEqual(Object.keys(ranged), ['/skills/ranged']);
+  assert.ok(Math.abs(ranged['/skills/ranged'] - 1.65 * 1.05) < 1e-9);
+  const xp = combatXp(playerDTO(SWORD), 0.65);
+  assert.ok(Math.abs(Object.values(xp).reduce((a, b) => a + b) - 1.65) < 1e-9);
+  assert.ok(Math.abs(xp['/skills/melee'] / 1.65 - (0.3 + 0.14)) < 1e-9 || Math.abs(xp['/skills/attack'] / 1.65 - (0.3 + 0.14)) < 1e-9, 'no charm: the rest is spread over five skills');
 });
 
 test('supplies: set here, else the game\'s, else the defaults', () => {

@@ -1,8 +1,11 @@
-import { Alert, Button, Collapse, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Button, Collapse, Group, Modal, Paper, SimpleGrid, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { EntityIcon } from './EntityIcon';
 import { ClearResultsButton, NumTd, StatCard } from './ResultParts';
-import { floorCleared } from '../../../shared/labyrinth.js';
+import { runDrops } from '../utils/labPlan';
+import { compact } from '../utils/candidateOptimizer';
+import { floorCleared, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import openableLootDropMap from '../../../src/combatsimulator/data/openableLootDropMap.json';
 
 // =============================================================================
 // LabResults — what the labyrinth tools found (api/lib/tools/labRun.js,
@@ -15,7 +18,47 @@ const pct = (x) => `${(x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0)}%`;
 const seconds = (s) => (Number.isFinite(s) ? `${s.toFixed(0)} s` : 'never');
 const targetText = (t) => (t.mode === 'clear' ? `at least ${t.value}% of attempts cleared` : `at most ${t.value} s per clear on average`);
 
-export function LabRunResults({ results: r, monsters, onClear }) {
+const LODESTONES = ['pathbreaker', 'pathfinder', 'pathseeker'].map((n) => `/items/${n}_lodestone`);
+const SKILLING_SCROLLS = ['gathering', 'gourmet', 'processing', 'efficiency', 'action_speed'].map((n) => `/items/seal_of_${n}`);
+const COMBAT_SCROLLS = ['combat_drop', 'attack_speed', 'cast_speed', 'damage', 'critical_rate'].map((n) => `/items/seal_of_${n}`);
+
+function Reward({ icons, label, value, hint }) {
+  return (
+    <div>
+      <Group gap={0} wrap="nowrap">{icons.map((hrid) => <EntityIcon key={hrid} hrid={hrid} size={16} />)}</Group>
+      <Text size="sm" fw={700}>{value} <Text span size="xs" fw={400}>{label}</Text></Text>
+      {hint && <Text size="xs" c="dimmed">{hint}</Text>}
+    </div>
+  );
+}
+
+/** Rare drops need the decimals, common ones do not. */
+const count = (n) => n.toLocaleString('en', { maximumFractionDigits: n < 1 ? 3 : n < 100 ? 1 : 0 });
+
+/** A table of [{ hrid, name, cells }], in the order given, behind a results card. */
+function BreakdownModal({ opened, onClose, title, note, columns, rows }) {
+  return (
+    <Modal opened={opened} onClose={onClose} title={title} size="md">
+      <Stack gap="sm">
+        <Text size="xs" c="dimmed">{note}</Text>
+        <Table striped fz="sm" verticalSpacing={4}>
+          <Table.Thead><Table.Tr>{columns.map((c, i) => <Table.Th key={c} ta={i ? 'right' : undefined}>{c}</Table.Th>)}</Table.Tr></Table.Thead>
+          <Table.Tbody>
+            {rows.map((row) => (
+              <Table.Tr key={row.hrid}>
+                <Table.Td><Group gap={6} wrap="nowrap"><EntityIcon hrid={row.hrid} />{row.name}</Group></Table.Td>
+                {row.cells.map((cell, i) => <NumTd key={i}>{cell}</NumTd>)}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Stack>
+    </Modal>
+  );
+}
+
+export function LabRunResults({ results: r, monsters, items, onClear }) {
+  const [open, setOpen] = useState(null); // 'xp' | 'drops'
   const name = (hrid) => monsters?.[hrid]?.name ?? titled(hrid);
   // The rooms that end the run first, first. A room worn in two loadouts stays together, in depth order.
   const ends = {};
@@ -24,6 +67,12 @@ export function LabRunResults({ results: r, monsters, onClear }) {
   const deepest = r.floors.find((f) => f.floor === r.deepest);
   // Averages over every run: a floor counts for the share of runs that get to it.
   const perRun = (key) => r.floors.reduce((sum, f) => sum + f.arrive * f[key], 0);
+  const drops = runDrops(Object.fromEntries(['tokens', 'runes', 'chests', 'boxes', 'combatBoxes'].map((key) => [key, perRun(key)])), openableLootDropMap);
+  const scrolls = (kinds) => ({ value: drops[kinds[0]].toFixed(1), hint: `${(drops[kinds[0]] * kinds.length).toFixed(0)} in all` });
+  const xp = Object.entries(r.xp ?? {}).sort((a, b) => b[1] - a[1]);
+  const xpOf = (rows) => rows.reduce((sum, [, amount]) => sum + amount, 0);
+  const totalXp = xpOf(xp);
+  const skillingXp = xpOf(xp.filter(([skill]) => LAB_SKILLS.includes(skill)));
   return (
     <Stack gap="md">
       <Group justify="space-between">
@@ -35,10 +84,32 @@ export function LabRunResults({ results: r, monsters, onClear }) {
       )}
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
         <StatCard label="Deepest floor" value={`Floor ${r.deepest}`} hint={`${pct(deepest.arrive)} of runs get to it`} />
-        <StatCard label="Every room clears to" value={r.everyRoom ? `Floor ${r.everyRoom}` : 'None'} hint="No room has to be walked round" />
+        {r.xp ? (
+          <UnstyledButton className="card-button" onClick={() => setOpen('xp')}>
+            <StatCard label="Experience a run" value={compact(totalXp)} hint={`${compact(skillingXp)} skilling, ${compact(totalXp - skillingXp)} combat · click for each skill`} />
+          </UnstyledButton>
+        ) : <StatCard label="Experience a run" value="—" hint="Needs a game snapshot of this character" />}
         <StatCard label="Chests a run" value={perRun('chests').toFixed(1)} hint={`Refinement chests · and ${perRun('boxes').toFixed(0)} Purdora's boxes, ${perRun('treasure').toFixed(0)} treasure rooms`} />
         <StatCard label="Time a run" value={`${(perRun('minutes') / 60).toFixed(1)} h`} hint={`${perRun('torches').toFixed(0)} of ${r.supplies.torches} torches, ${perRun('shrouds').toFixed(1)} of ${r.supplies.shrouds} shrouds used`} />
       </SimpleGrid>
+      <UnstyledButton className="card-button" onClick={() => setOpen('drops')}>
+      <Paper p="sm" radius="md" withBorder>
+        <Text size="xs" c="dimmed" mb={6}><Text span inherit tt="uppercase" style={{ letterSpacing: '0.06em' }}>Rewards a run, boxes opened</Text> · click for every drop</Text>
+        <Group gap="md" align="flex-start">
+          <Reward icons={['/items/labyrinth_token']} label="tokens" value={drops['/items/labyrinth_token'].toFixed(0)} />
+          <Reward icons={LODESTONES} label="of each lodestone" value={drops[LODESTONES[0]].toFixed(2)} />
+          <Reward icons={['/items/explorers_compass']} label="compasses" value={drops['/items/explorers_compass'].toFixed(2)} />
+          <Reward icons={SKILLING_SCROLLS} label="of each skilling scroll" {...scrolls(SKILLING_SCROLLS)} />
+          <Reward icons={COMBAT_SCROLLS} label="of each combat scroll" {...scrolls(COMBAT_SCROLLS)} />
+        </Group>
+      </Paper>
+      </UnstyledButton>
+      <BreakdownModal opened={open === 'xp'} onClose={() => setOpen(null)} title="Experience a run" columns={['Skill', 'Experience', 'Share']}
+        note="The average of whole runs, with this character's experience bonuses. Combat rooms train the weapon's skill (30%) and the charm's (70%)."
+        rows={xp.map(([hrid, amount]) => ({ hrid, name: titled(hrid), cells: [Math.round(amount).toLocaleString('en'), pct(amount / totalXp)] }))} />
+      <BreakdownModal opened={open === 'drops'} onClose={() => setOpen(null)} title="Drops a run" columns={['Item', 'Average']}
+        note={`Opened: ${perRun('chests').toFixed(1)} refinement chests, ${(perRun('boxes') - perRun('combatBoxes')).toFixed(1)} skilling and ${perRun('combatBoxes').toFixed(1)} combat Purdora's boxes.`}
+        rows={Object.entries(drops).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([hrid, n]) => ({ hrid, name: items?.[hrid]?.name ?? titled(hrid), cells: [count(n)] }))} />
       {/* By the pane's own width: the character panel beside it takes a third of the window. */}
       <SimpleGrid type="container" cols={{ base: 1, '1000px': 2 }}>
         <Table.ScrollContainer minWidth={640}>

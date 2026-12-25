@@ -2060,7 +2060,7 @@ function App() {
     runDisabled: !labRun.preview?.rooms || labRun.previewing,
     empty: 'Give each room its loadout above, then press Full Run.',
     panel: () => <LabPanel {...labPanelProps(labRun)} />,
-    results: (r, onClear) => <LabRunResults results={r} monsters={gameData?.monsters} onClear={onClear} />
+    results: (r, onClear) => <LabRunResults results={r} monsters={gameData?.monsters} items={gameData?.items} onClear={onClear} />
   };
   tools.labBuild = {
     engine: labBuild,

@@ -85,6 +85,12 @@ function wornWith(snapshot, loadout) {
 
 const BUFF_MAPS = ['guild', 'house', 'community', 'mooPass', 'achievement'].map((m) => `${m}ActionTypeBuffsMap`);
 const GATHERING = LAB_SKILLS.slice(0, 3);
+/** The experience a character's standing buffs and the lab-shop upgrade add; personal scrolls do nothing in the maze. */
+const standingXp = (snapshot, action) => num(snapshot.characterInfo?.labyrinthExperienceLevel) / 100
+  + BUFF_MAPS.flatMap((map) => list(snapshot[map]?.[`/action_types/${action}`])).reduce((sum, b) => sum + (b?.typeHrid === '/buff_types/wisdom' ? num(b.flatBoost) : 0), 0);
+/** The tea crate's experience is for skilling rooms only, the coffee crate's for combat. */
+const crateXp = (crates, crateBuffs, kind) => crates.flatMap((c) => crateBuffs?.[c] || [])
+  .reduce((sum, b) => sum + (b?.uniqueHrid === `/buff_uniques/labyrinth_crate_${kind}_xp` ? num(b.flatBoost) : 0), 0);
 /**
  * A skill's totals inside the maze, as shared/labyrinth.js skillingRoom takes them, or null without its level: the
  * loadout's gear, the character's standing buffs, the crates and the lab-shop skilling upgrades. No tea: the game takes
@@ -99,6 +105,7 @@ export function skillStats(snapshot, skill, loadoutId, { crates, items, crateBuf
   const upgrade = (key) => num(snapshot.characterInfo?.[`labyrinth${key}Level`]) / 100;
   const out = { name: loadout?.name ?? 'worn gear', level: num(base), efficiency: upgrade('SkillingEfficiency'), speed: upgrade('SkillActionSpeed'),
     success: upgrade('SkillingSuccess') / 2, double: upgrade('SkillingDoubleProgress') };
+  let wisdom = standingXp(snapshot, name) + crateXp(crates, crateBuffs, 'skilling');
 
   for (const [hrid, level] of Object.values(wornWith(snapshot, loadout))) {
     const gear = items?.[hrid]?.equipmentDetail;
@@ -108,6 +115,7 @@ export function skillStats(snapshot, skill, loadoutId, { crates, items, crateBuf
     };
     out.speed += stat(`${name}Speed`) + stat('skillingSpeed');
     out.efficiency += stat(`${name}Efficiency`) + (name === 'enhancing' ? 0 : stat('skillingEfficiency'));
+    wisdom += stat('skillingExperience') + stat(`${name}Experience`); // one sum here, as captured; in combat a skill's own multiplies
     // shortcut: challenge success joins the success bracket, as cowstuff has it; unconfirmed by the game.
     out.success += stat(`${name}Success`) + stat(`${name}ChallengeSuccess`);
     out.double += stat('skillingChallengeDoubleProgress') + (gathering ? stat('gatheringQuantity') : 0);
@@ -121,6 +129,7 @@ export function skillStats(snapshot, skill, loadoutId, { crates, items, crateBuf
     else if (b?.typeHrid === '/buff_types/success_rate') out.success += amount;
     else if (b?.typeHrid === '/buff_types/labyrinth_double_progress' || (gathering && b?.typeHrid === '/buff_types/gathering')) out.double += amount;
   }
+  out.xp = 1 + wisdom; // what a room's experience is multiplied by
   return out;
 }
 
@@ -142,6 +151,16 @@ export function labSupplies(snapshot, plan) {
   return Object.fromEntries(Object.keys(DEFAULT_SUPPLIES).map((key) => [key, plan?.supplies?.[key] ?? game[key] ?? DEFAULT_SUPPLIES[key]]));
 }
 
+/** Everything a run brings home, chests and boxes opened: { itemHrid: average count }. The totals are runDepth's, summed over floors. */
+export function runDrops({ tokens, runes, chests, boxes, combatBoxes }, lootMap) {
+  const drops = { '/items/labyrinth_token': tokens, '/items/purity_rune': runes };
+  const opened = { labyrinth_refinement_chest: chests, purdoras_box_skilling: boxes - combatBoxes, purdoras_box_combat: combatBoxes };
+  for (const [box, count] of Object.entries(opened)) {
+    for (const d of list(lootMap[`/items/${box}`])) drops[d.itemHrid] = (drops[d.itemHrid] ?? 0) + (count * d.dropRate * (d.minCount + d.maxCount)) / 2;
+  }
+  return drops;
+}
+
 /** What both tools are sent. `buffsOf(player)` gives the shrine buffs a labyrinth fight keeps. */
 export function labPayload({ character, snapshot, picks, plan, labConfig, extra, buffsOf, gameData }) {
   if (!character) return null;
@@ -154,6 +173,7 @@ export function labPayload({ character, snapshot, picks, plan, labConfig, extra,
     kits, rooms: monsterKits(character, snapshot, picks), swapFloor: plan.twoKits ? plan.swapFloor : null,
     target: { mode: plan.mode, value: plan.mode === 'clear' ? plan.percent : plan.seconds },
     crates, upgrades: labConfig.upgrades, extra, attempts: plan.attempts, supplies: labSupplies(snapshot, plan),
+    combatXpBonus: snapshot ? standingXp(snapshot, 'combat') + crateXp(crates, gameData.labCrates, 'combat') : undefined, // gear apart: each loadout has its own
     skills: Object.fromEntries(LAB_SKILLS.map((skill) => [skill, snapshot
       ? skillStats(snapshot, skill, skillLoadoutId(snapshot, skill, picks), { crates, items: gameData.items, crateBuffs: gameData.labCrates, multipliers: gameData.enhancementMultipliers })
       : null]))

@@ -71,6 +71,12 @@ body {
 .gear-tile[data-empty] { background: transparent; border-style: dashed; }
 .gear-tile:focus-visible { outline: 2px solid var(--mantine-color-moss-filled); outline-offset: 2px; }
 
+/* A results card that opens its breakdown (LabResults). */
+.card-button { border-radius: var(--mantine-radius-md); }
+.card-button > * { height: 100%; transition: border-color 120ms ease; }
+.card-button:hover > * { border-color: var(--mantine-color-moss-filled); }
+.card-button:focus-visible { outline: 2px solid var(--mantine-color-moss-filled); outline-offset: 2px; }
+
 /* A game icon beside a name (EntityIcon). */
 .entity-icon {
   flex-shrink: 0;

@@ -2,14 +2,17 @@
 // lab-run — "Full Run" of the labyrinth (optimizerTool.js): for every room, the
 // highest level its loadout still meets the target at (average clear time, or
 // share of attempts cleared), and how deep those limits carry a run on its
-// torches and shrouds, and the chests it finds. Monsters are simulated (labSearch.js findLimits); skilling rooms are exact
+// torches and shrouds, what it finds, and the experience. Monsters are simulated (labSearch.js findLimits); skilling rooms are exact
 // (shared/labyrinth.js), from the stats the page resolved for each skill.
 // =============================================================================
 import { clamp, depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
+import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
 import { MAX_ROOM_LEVEL } from '../target.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { DEFAULT_SUPPLIES, floorCleared, floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, meetsTarget, runDepth, skillingRoom, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, meetsTarget, runDepth, skillingRoom, TORCH_PRESERVE, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
+
+const { combatStyleDetailMap } = await import('../../../shared/dataProvider.js');
 
 const CANCELLED = 'Full run cancelled';
 const LOWEST = floorLevels(1)[0];
@@ -34,8 +37,44 @@ function prepare(body) {
   const skills = LAB_SKILLS.filter((s) => STATS.every((key) => Number.isFinite(body.skills?.[s]?.[key])) && body.skills[s].speed > -1)
     .map((hrid) => ({ hrid, name: body.skills[hrid].name, stats: body.skills[hrid] }));
   const missing = [...LAB_SKILLS.filter((s) => !skills.some((k) => k.hrid === s)), ...LAB_MONSTERS.filter((m) => !setup.rooms[m][0])];
-  return { setup, ranges, skills, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, supplies: readSupplies(body.supplies), rooms: ranges.length + skills.length,
+  return { setup, ranges, skills, xpBonus: body.combatXpBonus, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, supplies: readSupplies(body.supplies), rooms: ranges.length + skills.length,
     workload: { total: ranges.length * 9 } } }; // about nine levels a range
+}
+
+/**
+ * { skill: experience for each 1 a combat room gives } in a loadout: 30% to the weapon's skill and 70% to the charm's, or
+ * spread over the style's. `bonus` is everything but gear (the page's labPayload). Fits the captured clears.
+ */
+export function combatXp(dto, bonus) {
+  const [unit] = playerDetails([{ ...dto, extraBuffs: [], houseRooms: {}, achievements: {} }]);
+  if (!unit.ok) throw new Error(unit.error);
+  const stats = unit.combatDetails.combatStats;
+  const trained = Object.keys(combatStyleDetailMap[stats.combatStyleHrid]?.skillExpMap ?? {});
+  const focus = trained.includes(stats.focusTraining) ? [stats.focusTraining] : trained;
+  const shares = {};
+  for (const [skill, share] of [[stats.primaryTraining, 0.3], ...focus.map((s) => [s, 0.7 / focus.length])]) shares[skill] = (shares[skill] ?? 0) + share;
+  return Object.fromEntries(Object.entries(shares).map(([skill, share]) =>
+    [skill, share * (1 + bonus + stats.combatExperience) * (1 + (stats[`${skill.split('/').pop()}Experience`] || 0))]));
+}
+
+/** Average experience a run, by skill; null when the page knows no game snapshot to take the bonuses from. */
+function runXp(floors, ranges, skills, bonus) {
+  if (!Number.isFinite(bonus)) return null;
+  const perKit = {};
+  const xp = {};
+  const add = (skill, amount) => { if (amount > 0) xp[skill] = (xp[skill] ?? 0) + amount; };
+  for (const { floor, arrive, cleared } of floors) {
+    for (const [room, levels] of Object.entries(cleared)) {
+      const base = XP_PER_ROOM_LEVEL * arrive * levels;
+      const skill = skills.find((s) => s.hrid === room);
+      if (skill) { add(room, base * (Number(skill.stats.xp) || 1)); continue; }
+      const range = ranges.find((r) => r.monster === room && r.low <= floorLevels(floor)[0] && floorLevels(floor)[0] <= r.high);
+      if (!range || !base) continue;
+      perKit[range.kit] ??= combatXp(range.dto, bonus);
+      for (const [trained, share] of Object.entries(perKit[range.kit])) add(trained, base * share);
+    }
+  }
+  return xp;
 }
 
 function skillRow({ hrid, name, stats }, target) {
@@ -45,7 +84,7 @@ function skillRow({ hrid, name, stats }, target) {
     at: limit >= LOWEST ? { level: limit, ...at(limit) } : { level: LOWEST, ...at(LOWEST) }, secondsAt: (level) => (level > limit ? Infinity : at(level).seconds) };
 }
 
-async function run({ setup, ranges, skills, echo }, { evaluate, seedBase, onProgress }) {
+async function run({ setup, ranges, skills, xpBonus, echo }, { evaluate, seedBase, onProgress }) {
   const found = await findLimits(ranges, { ...setup, attempts: setup.attempts * 5, evaluate, seed: seedBase, fill: true,
     onRound: (round, done, total) => onProgress({ stage: 'levels', label: `round ${round} · ${done}/${total} loadouts settled`, progress: Math.min(0.95, Math.max(round / 12, done / total)) }) });
   const rows = [
@@ -61,10 +100,8 @@ async function run({ setup, ranges, skills, echo }, { evaluate, seedBase, onProg
   }
   // Rooms with nothing assigned are left out of the draw (and named in `missing`), not counted as closed.
   const floors = runDepth((room, level) => table[room][level], { rooms: Object.keys(table), ...echo.supplies });
-  // The floor up to which nothing has to be walked round: the first gap in any room's levels ends it.
-  const firstGap = (cells) => { let level = LOWEST; while (level <= MAX_ROOM_LEVEL && cells[level] < Infinity) level += 1; return level - 1; };
   return { rows: rows.map(({ secondsAt: _SECONDS_AT, ...row }) => row), floors,
-    everyRoom: Math.min(...Object.values(table).map((cells) => floorCleared(firstGap(cells)))),
+    xp: runXp(floors, ranges, skills, xpBonus),
     // The floor half the runs get to, as the game counts its highest floor: arriving is enough.
     deepest: floors.findLast((f) => f.arrive >= 0.5).floor, ...echo };
 }

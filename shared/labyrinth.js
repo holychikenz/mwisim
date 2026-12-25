@@ -106,6 +106,14 @@ const EXIT_CHESTS = (floor) => (floor >= 6 ? 1 + (floor - 6) / 5 : 0);
 const EXIT_BOXES = (floor) => Math.max(0, floor - 3);
 const TREASURE_BOXES = (floor) => 2 * Math.min(0.5, 0.05 * floor);
 const ROOM_BOXES = (floor) => Math.min(0.1, 0.01 * floor);
+/** Average tokens, from the same guide, the ones inside boxes not counted. */
+const EXIT_TOKENS = (floor) => 5 * floor + (floor >= 6 ? (5 * (floor - 5) * (floor - 4)) / 2 : 0);
+const TREASURE_TOKENS = (floor) => Math.min(floor, 10);
+const ROOM_TOKENS = (floor) => Math.min(0.5, 0.05 * floor);
+/** Average Purity Runes at the exit, from the same guide. */
+const EXIT_RUNES = (floor) => Math.max(0, 0.02 * (floor - 7));
+/** Experience for clearing a room, before any bonus: 361 captured clears fit it exactly. */
+export const XP_PER_ROOM_LEVEL = 50;
 
 const neighbours = (at, n) => [at >= n && at - n, at < n * (n - 1) && at + n, at % n > 0 && at - 1, at % n < n - 1 && at + 1].filter((x) => x !== false);
 
@@ -144,24 +152,33 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
     const n = gridSize(floor);
     const exit = n * n - 1;
     const low = floorLevels(floor)[0];
-    const seconds = Array.from({ length: n * n }, () =>
-      secondsAt(rooms[Math.floor(random() * rooms.length)], low + Math.floor(random() * LEVELS_PER_FLOOR)));
+    const drawn = [];
+    const levels = [];
+    const seconds = Array.from({ length: n * n }, (_, at) => {
+      drawn[at] = rooms[Math.floor(random() * rooms.length)];
+      levels[at] = low + Math.floor(random() * LEVELS_PER_FLOOR);
+      return secondsAt(drawn[at], levels[at]);
+    });
     seconds[0] = 0;
     seconds[exit] = 0; // the entrance and the exit are not rooms to clear
     const treasure = new Set();
     while (treasure.size < Math.min(floor, 6)) treasure.add(1 + Math.floor(random() * (exit - 1)));
     for (const at of treasure) seconds[at] = 0;
 
-    const tally = { crossed: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, seconds: 0 };
+    const tally = { crossed: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, combatBoxes: 0, tokens: 0, runes: 0, seconds: 0, cleared: {} };
     visited.push(tally);
     const cleared = new Set([0]);
+    const loot = (boxes, combatShare, tokens) => { tally.boxes += boxes; tally.combatBoxes += boxes * combatShare; tally.tokens += tokens; };
     const enter = (at) => {
       cleared.add(at);
       if (torches > 0 && random() >= preserve) { torches -= 1; tally.torches += 1; }
-      if (at === exit) { tally.chests += EXIT_CHESTS(floor); tally.boxes += EXIT_BOXES(floor); return; }
+      if (at === exit) { tally.chests += EXIT_CHESTS(floor); tally.runes += EXIT_RUNES(floor); loot(EXIT_BOXES(floor), 0.5, EXIT_TOKENS(floor)); return; }
       tally.seconds += seconds[at];
-      tally.boxes += (treasure.has(at) ? TREASURE_BOXES : ROOM_BOXES)(floor);
-      if (treasure.has(at)) tally.treasure += 1;
+      if (treasure.has(at)) { tally.treasure += 1; loot(TREASURE_BOXES(floor), 0.5, TREASURE_TOKENS(floor)); }
+      else {
+        loot(ROOM_BOXES(floor), LAB_MONSTERS.includes(drawn[at]) ? 1 : 0, ROOM_TOKENS(floor));
+        tally.cleared[drawn[at]] = (tally.cleared[drawn[at]] ?? 0) + levels[at];
+      }
     };
     const entriesLeft = () => torches / (1 - preserve);
 
@@ -197,7 +214,8 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
  * playing the same maze straight to the exits: enough for the deepest floor a tenth of those runs get to.
  * Returns per floor, to the last one any run gets to: { floor, levels, open: share of rooms meeting the target, arrive:
  * share of runs that get to it, cross: share of those that find its exit, and the averages of those that get to it:
- * torches, shrouds, treasure, chests, boxes, minutes }.
+ * torches, shrouds, treasure, chests, boxes (both kinds), combatBoxes, tokens (outside boxes), runes, minutes, and
+ * cleared: { room: the levels of those cleared, summed } }.
  * shortcut: every floor is seen whole, as if beacons never ran out (15 of 9 rooms cover the way on three or four
  * floors), and shrouds never fail (expert only); model the fog and the lower tiers if runs are planned without them.
  */
@@ -218,6 +236,8 @@ export function runDepth(secondsAt, { rooms = LAB_ROOMS, runs = 500, maxFloor = 
     let open = 0;
     for (const room of rooms) for (let level = levels[0]; level <= levels[1]; level += 1) if (secondsAt(room, level) < Infinity) open += 1;
     return { floor, levels, open: open / (rooms.length * LEVELS_PER_FLOOR), arrive: there.length / runs, cross: mean('crossed'), torches: mean('torches'),
-      shrouds: mean('shrouds'), treasure: mean('treasure'), chests: mean('chests'), boxes: mean('boxes'), minutes: mean('seconds') / 60 };
+      shrouds: mean('shrouds'), treasure: mean('treasure'), chests: mean('chests'), boxes: mean('boxes'),
+      combatBoxes: mean('combatBoxes'), tokens: mean('tokens'), runes: mean('runes'), minutes: mean('seconds') / 60,
+      cleared: Object.fromEntries(rooms.map((room) => [room, there.reduce((sum, tally) => sum + (tally.cleared[room] ?? 0), 0) / there.length])) };
   });
 }
