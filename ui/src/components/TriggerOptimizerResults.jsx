@@ -2,6 +2,7 @@ import { Alert, Badge, Group, SimpleGrid, Stack, Table, Text, Title, Tooltip } f
 import { formatBand, formatNetSeconds, formatSeconds, replicateHours } from '../utils/triggerOptimizer';
 import { nameOf } from '../utils/names';
 import { ClearResultsButton, NumTd, Section, StatCard } from './ResultParts';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // TriggerOptimizerResults — the ranked outcome of a threshold search.
@@ -169,6 +170,7 @@ function Recommendation({ row, labyrinth = false, items, abilities }) {
                 </Table.Td>
                 <Table.Td>
                   <Text size="xs" fw={600}>
+                    <EntityIcon hrid={trigger.slotHrid} />
                     {nameOf(trigger.slotHrid, { items, abilities })}
                   </Text>
                   <Text size="xs" c="dimmed">

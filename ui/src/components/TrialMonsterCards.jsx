@@ -8,6 +8,7 @@ import {
   Text
 } from '@mantine/core';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // TrialMonsterCards — a read-only reference of the monsters in the selected
@@ -162,7 +163,7 @@ export function TrialMonsterCards({ trial, monsters, abilities }) {
             <Accordion.Item key={hrid} value={hrid}>
               <Accordion.Control>
                 <Group gap="xs" wrap="wrap">
-                  <Text size="sm" fw={600}>{monster.name}</Text>
+                  <Text size="sm" fw={600}><EntityIcon hrid={hrid} />{monster.name}</Text>
                   {count > 1 && (
                     <Badge variant="light" size="sm">×{count}</Badge>
                   )}

@@ -15,6 +15,7 @@ import {
 import { simulableZones, zoneTiers, maxTierAcross, maxTierFor } from '../utils/zones';
 import { comboKey, estimateSweepSeconds } from '../utils/allZones';
 import { formatDuration } from '../utils/triggerOptimizer';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // AllZonesModal — pick the (zone × tier) grid to sweep
@@ -198,7 +199,7 @@ export function AllZonesModal({
                         <Table.Td>
                           <Checkbox
                             size="xs"
-                            label={zone.name}
+                            label={<><EntityIcon hrid={zone.hrid} />{zone.name}</>}
                             checked={state.checked}
                             indeterminate={state.indeterminate}
                             onChange={(e) => toggleRow(zone, e.currentTarget.checked)}

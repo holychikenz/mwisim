@@ -8,6 +8,7 @@ import { usePersistentState, isBool } from '../hooks/usePersistentState';
 import { calculateExpectedDrops, calculateDropsPerHour } from '../../../shared/drops.js';
 import { priceOf, saleValue, formatValue } from '../utils/prices';
 import { convertDropsToCredits } from '../utils/guildCredits';
+import { EntityIcon } from './EntityIcon';
 
 const ONE_HOUR = 60 * 60 * 1e9;
 
@@ -55,7 +56,7 @@ function ExpensesTable({ rows, unit, playerName }) {
       <Table.Tbody>
         {rows.map((r) => (
           <Table.Tr key={r.hrid}>
-            <Table.Td>{r.name}</Table.Td>
+            <Table.Td><EntityIcon hrid={r.hrid} />{r.name}</Table.Td>
             <NumTd faded={!r.count}>{r.count}</NumTd>
             <NumTd faded={!r.perHour}>{r.perHour.toFixed(2)}</NumTd>
             <NumTd faded={!(r.price > 0)}>{r.price > 0 ? formatValue(r.price, unit) : '—'}</NumTd>
@@ -250,7 +251,7 @@ export function DropsEconomy({ results, monsters, items, pricing, focusHrid, pla
             ) : (
               credits.totals.map((t) => (
                 <Group key={t.creditItemHrid} justify="space-between" wrap="nowrap" gap="xs">
-                  <Text size="sm" c="dimmed">{t.name}/hr</Text>
+                  <Text size="sm" c="dimmed"><EntityIcon hrid={t.creditItemHrid} />{t.name}/hr</Text>
                   <Text size="sm" fw={600}>
                     {t.perHour >= 1000
                       ? (t.perHour / 1000).toFixed(2) + 'K'

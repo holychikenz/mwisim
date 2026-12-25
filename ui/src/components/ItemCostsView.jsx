@@ -21,6 +21,7 @@ import { BEAR_ZONE_ZEROED, describeDropCredit, revertPatch } from '../utils/cons
 import { formatAge, formatSeconds } from '../utils/triggerOptimizer';
 import { PROTECTION_PRICING } from '../../../shared/enhancementRoi.js';
 import { NumTd, Section } from './ResultParts';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // ItemCostsView — hand-set production times, in seconds, for any item.
@@ -54,6 +55,7 @@ function CostRow({ row, disabled, onChange }) {
       <Table.Td>
         <Group gap={6} wrap="nowrap">
           <Text size="sm" fw={overridden ? 600 : 400}>
+            <EntityIcon hrid={row.hrid} />
             {row.name}
           </Text>
           {unpriced && (

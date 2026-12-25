@@ -1,6 +1,7 @@
 import { Table, Text, Tooltip } from '@mantine/core';
 import { NumTd, Section } from './ResultParts';
 import { formatValue } from '../utils/prices';
+import { EntityIcon } from './EntityIcon';
 
 function formatAmount(num, decimals = 2) {
   if (num >= 1000000) {
@@ -67,7 +68,7 @@ export function DropsTable({ drops, unit = 'coins', creditMode = false }) {
         <Table.Tbody>
           {drops.map((drop) => (
             <Table.Tr key={drop.itemHrid}>
-              <Table.Td>{drop.name}</Table.Td>
+              <Table.Td><EntityIcon hrid={drop.itemHrid} />{drop.name}</Table.Td>
               <NumTd faded={!drop.amount}>{formatAmount(drop.amount)}</NumTd>
               <NumTd faded={!drop.perHour}>{formatAmount(drop.perHour)}</NumTd>
               {creditMode ? (

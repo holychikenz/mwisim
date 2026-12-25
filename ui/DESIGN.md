@@ -65,6 +65,18 @@ Decisions for the React UI redesign (agreed 2026-10-09). Theme tokens live in
 ## Gear (G2)
 Paper doll: slots as a 3-column grid of tiles (slot, item, +N). Clicking a tile
 opens one searchable picker with the enhancement level; owned items first.
+This is text mode; image mode replaces it (below).
+
+## Images or text
+The settings cog switches between **Images** (the default) and **Text**.
+- Images: the sheet's Gear, Abilities and Food tabs become one **Loadout** tab
+  laid out as the game's loadout screen: equipment, then abilities, then food on
+  one row and drinks on the next. A tile opens its editor under its section; the
+  cog below a tile opens it with the triggers unfolded. Names elsewhere (result
+  tables, pickers, levels, house rooms) get their icon beside them, never instead.
+- Text: no icons at all, and the separate tabs.
+- Icons are standalone SVGs in `public/icons/`, written by `tools/refreshIcons.mjs`;
+  `src/utils/icons.js` maps an hrid to its file and `EntityIcon` draws it.
 
 ## Results
 - **Summary (S2)**: three grouped cards — Run (zone name, difficulty, time
@@ -110,7 +122,7 @@ opens one searchable picker with the enhancement level; owned items first.
   `csim_ui_mode_settings_open`, `csim_ui_global_buffs_open`,
   `csim_ui_drops_credit_mode`, `csim_ui_trial_monsters_collapsed`,
   `csim_ui_trigopt_stages_open`, `csim_ui_equipopt_fidelity_open`,
-  `csim_ui_allzones_sort`, `csim_ui_main_character`, `csim_ui_assistant`.
+  `csim_ui_allzones_sort`, `csim_ui_images`, `csim_ui_main_character`, `csim_ui_assistant`.
   API keys are data, not choices: `csim_assistant_key_anthropic` /
   `csim_assistant_key_openai`, written only by the assistant's settings and
   removed by Forget key.

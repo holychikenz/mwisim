@@ -29,6 +29,7 @@ import {
   enhancingHoursPerUnit,
   forcedProtectLevel,
 } from '../../../shared/enhancementRoi.js';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // EquipmentOptimizerResults — the ranked table of what a level is worth.
@@ -426,6 +427,7 @@ function ReturnOnInvestment({
                     <Table.Td>{row.slotName}</Table.Td>
                     <Table.Td>
                       <Text size="xs" c="dimmed">
+                        <EntityIcon hrid={row.itemHrid} />
                         {row.itemName}
                       </Text>
                     </Table.Td>

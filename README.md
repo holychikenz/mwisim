@@ -22,11 +22,12 @@ this repo is refreshed from that file and from nothing else:
 ```bash
 node tools/refreshData.mjs --check   # what would change
 node tools/refreshData.mjs           # write
+node tools/refreshIcons.mjs          # the game's icons, from its live site
 ./build.sh gen                       # generated tables follow the data
 ./build.sh check                     # then read any red case
 ```
 
-The last two steps are not optional. The generated tables are a pure function
+The last two steps are not optional (and `check` fails when a new entity has no icon). The generated tables are a pure function
 of this data, and the eval baseline in `fixtures/eval/` was recorded against
 the old numbers, so a game patch lands as a failing check. That failure is the
 point: read it, decide whether it is the game or a bug, and only then

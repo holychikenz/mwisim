@@ -6,6 +6,7 @@ import { nameOf } from '../utils/names';
 import { effectiveHint, effectiveRateFor, summariseConsumableCost } from '../utils/consumableCosts';
 import { formatNetSeconds, formatSeconds } from '../utils/triggerOptimizer';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { EntityIcon } from './EntityIcon';
 
 const LAB_TABS = ['labstats', 'outcomes'];
 const COMMON_TABS = ['experience', 'kills', 'drops', 'consumables', 'damage'];
@@ -307,7 +308,7 @@ function KillsTable({ deaths, monsters, simulatedTime, playerNames }) {
             <Table.Tbody>
               {monsterRows.map(r => (
                 <Table.Tr key={r.hrid}>
-                  <Table.Td>{r.name}</Table.Td>
+                  <Table.Td><EntityIcon hrid={r.hrid} />{r.name}</Table.Td>
                   <NumTd faded={!r.count}>{fmtCount(r.count)}</NumTd>
                   <NumTd faded={!r.count}>{r.perHour.toFixed(1)}</NumTd>
                 </Table.Tr>
@@ -374,7 +375,7 @@ function SourceRateTable({ title, data, simulatedTime, emptyText, names }) {
             {rows.map((r, i) => (
               <Table.Tr key={`${r.player}-${r.source}-${i}`}>
                 <Table.Td>{nameOf(r.player, names)}</Table.Td>
-                <Table.Td>{nameOf(r.source, names)}</Table.Td>
+                <Table.Td><EntityIcon hrid={r.source} />{nameOf(r.source, names)}</Table.Td>
                 <NumTd>{formatNumber(r.amount, 0)}</NumTd>
                 <NumTd>{formatNumber(r.perHour)}</NumTd>
               </Table.Tr>
@@ -411,7 +412,7 @@ function ConsumablesPanel({ results, items, abilities, playerNames }) {
                 Object.entries(results.consumablesUsed[player]).map(([item, count]) => (
                   <Table.Tr key={`${player}-${item}`}>
                     <Table.Td>{nameOf(player, names)}</Table.Td>
-                    <Table.Td>{nameOf(item, names)}</Table.Td>
+                    <Table.Td><EntityIcon hrid={item} />{nameOf(item, names)}</Table.Td>
                     <NumTd faded={!count}>{fmtCount(count)}</NumTd>
                     <NumTd faded={!count}>{formatNumber(count / hoursSimulated)}</NumTd>
                   </Table.Tr>
@@ -543,9 +544,9 @@ function DamageBreakdown({ attacks, healingDone, simulatedTime, names }) {
         <Table.Tbody>
           {breakdown.slice(0, CAP).map((row, i) => (
             <Table.Tr key={i}>
-              <Table.Td>{nameOf(row.source, names)}</Table.Td>
-              <Table.Td>{nameOf(row.target, names)}</Table.Td>
-              <Table.Td>{nameOf(row.ability, names)}</Table.Td>
+              <Table.Td><EntityIcon hrid={row.source} />{nameOf(row.source, names)}</Table.Td>
+              <Table.Td><EntityIcon hrid={row.target} />{nameOf(row.target, names)}</Table.Td>
+              <Table.Td><EntityIcon hrid={row.ability} />{nameOf(row.ability, names)}</Table.Td>
               <NumTd faded={!row.totalDamage}>{formatNumber(row.totalDamage, 0)}</NumTd>
               <NumTd faded={!row.totalHits}>{fmtCount(row.totalHits)}</NumTd>
               <NumTd faded={!row.avgDamage}>{formatNumber(row.avgDamage, 1)}</NumTd>
@@ -632,7 +633,7 @@ function AbilitiesTable({ abilities }) {
       <Table.Tbody>
         {abilities.map((a, i) => (
           <Table.Tr key={`${a.hrid}-${i}`}>
-            <Table.Td>{a.name || lastSegment(a.hrid)}</Table.Td>
+            <Table.Td><EntityIcon hrid={a.hrid} />{a.name || lastSegment(a.hrid)}</Table.Td>
             <NumTd>{a.level}</NumTd>
             <NumTd faded={!a.manaCost}>{a.manaCost ?? 0}</NumTd>
             <NumTd faded={!a.cooldownDuration}>{fmtStatValue('cooldownDuration', a.cooldownDuration)}</NumTd>
@@ -798,7 +799,7 @@ function LabStatsPanel({ results, monsters, playerNames }) {
           <Accordion.Item key={`monster-${i}`} value={`monster-${i}`}>
             <Accordion.Control>
               <Group gap="xs">
-                <Text fw={600}>{nameOf(m.hrid, { monsters })}</Text>
+                <Text fw={600}><EntityIcon hrid={m.hrid} />{nameOf(m.hrid, { monsters })}</Text>
                 <Badge size="sm" variant="light" color="grape">Room Lv {m.roomLevel}</Badge>
                 <Badge size="sm" variant="light" color="red">HP {fmtInt(m.combatDetails?.maxHitpoints)}</Badge>
                 <Badge size="sm" variant="light">{(m.abilities?.length || 0)} abilities</Badge>

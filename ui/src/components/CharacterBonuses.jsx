@@ -3,6 +3,7 @@ import { Checkbox, Group, NumberInput, Select, Stack, Text } from '@mantine/core
 import { getCombatHouseRooms, getCombatAchievementTiers, getAchievementsForTier } from '../hooks/useGameData';
 import { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL } from '../utils/guildBuffs';
 import { SEAL_OPTIONS } from '../../../shared/personalBuffs.js';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // CharacterBonuses — everything a character carries that is neither a level nor
@@ -111,7 +112,7 @@ export function CharacterBonuses({ gameData, player, onPlayerChange, hideSeals =
           {combatRooms.map(room => (
             <Group key={room.hrid} gap={6} wrap="nowrap" justify="space-between">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <Text size="xs" truncate>{room.name}</Text>
+                <Text size="xs" truncate><EntityIcon hrid={room.hrid} />{room.name}</Text>
                 <Text size="xs" c="dimmed" truncate>{getRoomBuffDescription(room)}</Text>
               </div>
               <Select

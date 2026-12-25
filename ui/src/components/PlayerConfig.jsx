@@ -17,6 +17,9 @@ import { Select } from './SearchSelect';
 import { getFood, getDrinks, getCombatAbilities, getAuras } from '../hooks/useGameData';
 import { TriggerEditor } from './TriggerEditor';
 import { CharacterBonuses } from './CharacterBonuses';
+import { EntityIcon } from './EntityIcon';
+import { useImages } from '../hooks/useImages';
+import { iconPath } from '../utils/icons';
 import { withAbilities } from '../utils/characterStore';
 
 const SKILL_NAMES = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
@@ -48,21 +51,74 @@ const DOLL_ORDER = [
   'main_hand', 'two_hand', 'off_hand'
 ].map(k => (k ? EQUIPMENT_SLOTS.find(s => s.key === `/equipment_types/${k}`) : null));
 
-// The paper doll: a 3-column grid of slot tiles. Clicking a tile selects it
-// and opens one picker beneath the grid (searchable item list, enhancement
-// level, unequip); clicking the selected tile again closes it.
+// Image mode's cells, laid out as the game's own loadout screen. A cell may
+// cover several equipment types: the weapon cell holds a one- or a two-hander.
+const gearCell = (label, ...types) => ({ label, keys: types.map(t => `/equipment_types/${t}`) });
+const ICON_DOLL = [
+  gearCell('Back', 'back'), gearCell('Head', 'head'), gearCell('Trinket', 'trinket'), null, gearCell('Neck', 'neck'),
+  gearCell('Weapon', 'main_hand', 'two_hand'), gearCell('Body', 'body'), gearCell('Off Hand', 'off_hand'), null, gearCell('Earrings', 'earrings'),
+  gearCell('Hands', 'hands'), gearCell('Legs', 'legs'), gearCell('Pouch', 'pouch'), null, gearCell('Ring', 'ring'),
+  null, gearCell('Feet', 'feet'), gearCell('Belt', 'belt'), null, gearCell('Charm', 'charm')
+];
+const wornKey = (equipment, keys) => keys.find(k => equipment[k]?.itemHrid) ?? keys[0];
+
+// One slot's editor: searchable item list, enhancement level, unequip.
+function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
+  const slotKey = wornKey(equipment, keys);
+  const selected = equipment[slotKey]?.itemHrid;
+  const enhancementLevel = equipment[slotKey]?.enhancementLevel || 0;
+  const slotOptions = useMemo(() => Object.values(items || {})
+    .filter(item => keys.includes(item.equipmentDetail?.type))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(item => ({ value: item.hrid, label: item.name })), [items, keys]);
+
+  return (
+    <div className="gear-picker">
+      <Group gap="xs" align="flex-end" wrap="nowrap">
+        <Select
+          key={label}
+          label={label}
+          data={slotOptions}
+          value={selected || null}
+          onChange={(v) => onChange(v ? items[v].equipmentDetail.type : slotKey, v || null, enhancementLevel)}
+          searchable
+          clearable
+          placeholder="None"
+          size="xs"
+          style={{ flex: 1 }}
+        />
+        {selected && (
+          <NumberInput
+            label="Enhancement"
+            value={enhancementLevel}
+            onChange={(v) => onChange(slotKey, selected, Math.max(0, Math.min(20, Math.round(Number(v) || 0))))}
+            allowDecimal={false}
+            min={0}
+            max={20}
+            size="xs"
+            prefix="+"
+            w={96}
+          />
+        )}
+      </Group>
+      <Group justify="space-between" mt={6}>
+        {selected ? (
+          <Button size="compact-xs" variant="subtle" color="red" onClick={() => onChange(slotKey, null, 0)}>
+            Unequip
+          </Button>
+        ) : <span />}
+        <Button size="compact-xs" variant="default" onClick={onClose}>Done</Button>
+      </Group>
+    </div>
+  );
+}
+
+// Text mode's paper doll: a 3-column grid of slot tiles. Clicking a tile selects
+// it and opens one picker beneath the grid; clicking it again closes it.
 function GearDoll({ items, equipment, onChange }) {
   const [editing, setEditing] = useState(null);
   const slot = editing ? EQUIPMENT_SLOTS.find(s => s.key === editing) : null;
-  const selected = slot ? equipment[slot.key]?.itemHrid : null;
-  const enhancementLevel = slot ? equipment[slot.key]?.enhancementLevel || 0 : 0;
-  const slotOptions = useMemo(() => {
-    if (!items || !slot) return [];
-    return Object.values(items)
-      .filter(item => item.equipmentDetail?.type === slot.key)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(item => ({ value: item.hrid, label: item.name }));
-  }, [items, slot]);
+  const slotKeys = useMemo(() => [editing], [editing]);
 
   return (
     <Stack gap="xs">
@@ -96,43 +152,14 @@ function GearDoll({ items, equipment, onChange }) {
         })}
       </div>
       {slot && (
-        <div className="gear-picker">
-          <Group gap="xs" align="flex-end" wrap="nowrap">
-            <Select
-              key={slot.key}
-              label={slot.label}
-              data={slotOptions}
-              value={selected || null}
-              onChange={(v) => onChange(slot.key, v || null, enhancementLevel)}
-              searchable
-              clearable
-              placeholder="None"
-              size="xs"
-              style={{ flex: 1 }}
-            />
-            {selected && (
-              <NumberInput
-                label="Enhancement"
-                value={enhancementLevel}
-                onChange={(v) => onChange(slot.key, selected, Math.max(0, Math.min(20, Math.round(Number(v) || 0))))}
-                allowDecimal={false}
-                min={0}
-                max={20}
-                size="xs"
-                prefix="+"
-                w={96}
-              />
-            )}
-          </Group>
-          <Group justify="space-between" mt={6}>
-            {selected ? (
-              <Button size="compact-xs" variant="subtle" color="red" onClick={() => onChange(slot.key, null, 0)}>
-                Unequip
-              </Button>
-            ) : <span />}
-            <Button size="compact-xs" variant="default" onClick={() => setEditing(null)}>Done</Button>
-          </Group>
-        </div>
+        <GearPicker
+          items={items}
+          equipment={equipment}
+          label={slot.label}
+          keys={slotKeys}
+          onChange={onChange}
+          onClose={() => setEditing(null)}
+        />
       )}
     </Stack>
   );
@@ -153,8 +180,8 @@ function TriggerToggle({ count, opened, onClick }) {
   );
 }
 
-function ConsumableSlot({ index, items, selected, triggers, onChange, onTriggersChange, label, triggerData }) {
-  const [showTriggers, setShowTriggers] = useState(false);
+function ConsumableSlot({ index, items, selected, triggers, onChange, onTriggersChange, label, triggerData, startOnTriggers = false }) {
+  const [showTriggers, setShowTriggers] = useState(startOnTriggers);
   const triggerCount = triggers?.length || 0;
 
   const options = useMemo(
@@ -195,8 +222,8 @@ function ConsumableSlot({ index, items, selected, triggers, onChange, onTriggers
   );
 }
 
-function AbilitySlot({ index, abilities, selected, onChange, onTriggersChange, label, triggerData, onMoveUp, onMoveDown }) {
-  const [showTriggers, setShowTriggers] = useState(false);
+function AbilitySlot({ index, abilities, selected, onChange, onTriggersChange, label, triggerData, onMoveUp, onMoveDown, startOnTriggers = false }) {
+  const [showTriggers, setShowTriggers] = useState(startOnTriggers);
   const triggerCount = selected?.triggers?.length || 0;
 
   const options = useMemo(
@@ -277,7 +304,142 @@ function AbilitySlot({ index, abilities, selected, onChange, onTriggersChange, l
   );
 }
 
+// One square of the image-mode loadout: the icon (or the name, for the few
+// things the game has no art for), a corner badge, and a cog for its triggers.
+function IconTile({ hrid, name, label, badge, badgeSide = 'right', open, onClick, triggerCount, onTriggers }) {
+  const text = hrid ? `${label}: ${name}${badge ? ` ${badge}` : ''}` : `${label}: empty`;
+  return (
+    <div className="icon-slot">
+      <UnstyledButton
+        className="icon-tile"
+        data-empty={!hrid || undefined}
+        data-open={open || undefined}
+        aria-pressed={open}
+        aria-label={text}
+        title={text}
+        onClick={onClick}
+      >
+        {iconPath(hrid) ? <EntityIcon hrid={hrid} /> : <Text size="xs" ta="center">{hrid ? name : label}</Text>}
+        {hrid && badge && <span className="icon-tile-badge" data-side={badgeSide}>{badge}</span>}
+      </UnstyledButton>
+      {hrid && onTriggers && (
+        <UnstyledButton
+          className="icon-tile-cog"
+          data-none={!triggerCount || undefined}
+          onClick={onTriggers}
+          aria-label={`${label} triggers (${triggerCount})`}
+          title={`${triggerCount} trigger(s)`}
+        >
+          <img src="icons/misc/settings.svg" alt="" width={24} height={24} />
+        </UnstyledButton>
+      )}
+    </div>
+  );
+}
+
+// Image mode's loadout: equipment, abilities and consumables in one panel, as on
+// the game's loadout screen. One editor is open at a time, under its section;
+// a cog opens the same editor with the triggers unfolded.
+function IconLoadout({ items, abilities, player, onEquipmentChange, renderAbility, renderConsumable, hideConsumables }) {
+  const [editing, setEditing] = useState(null); // { kind, index, triggers }
+  const close = () => setEditing(null);
+  const isOpen = (kind, index) => editing?.kind === kind && editing.index === index;
+  const toggle = (kind, index, triggers = false) =>
+    setEditing(isOpen(kind, index) && editing.triggers === triggers ? null : { kind, index, triggers });
+
+  const consumableRow = (kind, label, slots) => (
+    <div className="icon-grid">
+      {[0, 1, 2].map(i => (
+        <IconTile
+          key={i}
+          hrid={slots[i]?.itemHrid}
+          name={items?.[slots[i]?.itemHrid]?.name}
+          label={`${label} ${i + 1}`}
+          open={isOpen(kind, i)}
+          onClick={() => toggle(kind, i)}
+          triggerCount={slots[i]?.triggers?.length || 0}
+          onTriggers={() => toggle(kind, i, true)}
+        />
+      ))}
+    </div>
+  );
+  const editor = (...kinds) => kinds.includes(editing?.kind) && (
+    <div className="gear-picker" key={`${editing.kind}-${editing.index}-${editing.triggers}`}>
+      {editing.kind === 'ability'
+        ? renderAbility(editing.index, editing.triggers, (index) => setEditing({ ...editing, index }))
+        : renderConsumable(editing.kind, editing.index, editing.triggers)}
+      <Group justify="flex-end" mt={6}>
+        <Button size="compact-xs" variant="default" onClick={close}>Done</Button>
+      </Group>
+    </div>
+  );
+
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>Equipment</Text>
+      <div className="icon-grid">
+        {ICON_DOLL.map((cell, i) => {
+          if (!cell) return <div key={i} />;
+          const worn = player.equipment[wornKey(player.equipment, cell.keys)];
+          return (
+            <IconTile
+              key={i}
+              hrid={worn?.itemHrid}
+              name={items?.[worn?.itemHrid]?.name}
+              label={cell.label}
+              badge={worn?.enhancementLevel > 0 && `+${worn.enhancementLevel}`}
+              open={isOpen('gear', i)}
+              onClick={() => toggle('gear', i)}
+            />
+          );
+        })}
+      </div>
+      {editing?.kind === 'gear' && (
+        <GearPicker
+          items={items}
+          equipment={player.equipment}
+          {...ICON_DOLL[editing.index]}
+          onChange={onEquipmentChange}
+          onClose={close}
+        />
+      )}
+
+      <Text size="sm" fw={600} mt="xs">Abilities</Text>
+      <div className="icon-grid">
+        {[0, 1, 2, 3, 4].map(i => {
+          const slot = player.abilities[i];
+          return (
+            <IconTile
+              key={i}
+              hrid={slot?.hrid}
+              name={abilities?.[slot?.hrid]?.name}
+              label={i === 0 ? 'Aura' : `Ability ${i}`}
+              badge={`Lv.${slot?.level || 1}`}
+              badgeSide="left"
+              open={isOpen('ability', i)}
+              onClick={() => toggle('ability', i)}
+              triggerCount={slot?.triggers?.length || 0}
+              onTriggers={() => toggle('ability', i, true)}
+            />
+          );
+        })}
+      </div>
+      {editor('ability')}
+
+      {!hideConsumables && (
+        <>
+          <Text size="sm" fw={600} mt="xs">Consumables</Text>
+          {consumableRow('food', 'Food', player.food)}
+          {consumableRow('drink', 'Drink', player.drinks)}
+          {editor('food', 'drink')}
+        </>
+      )}
+    </Stack>
+  );
+}
+
 export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables = false, hideSeals = false }) {
+  const { images } = useImages();
   const items = gameData?.items;
   const abilities = gameData?.abilities;
 
@@ -458,8 +620,44 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
     applyAbilities(newAbilities);
   }, [player, applyAbilities]);
 
-  const handleAbilityMoveUp = useCallback((index) => handleAbilityMove(index, -1), [handleAbilityMove]);
-  const handleAbilityMoveDown = useCallback((index) => handleAbilityMove(index, 1), [handleAbilityMove]);
+  // The slot editors, shared by text mode's lists and image mode's pickers.
+  // `onMoved` lets an open picker follow its ability to the new slot.
+  const renderAbility = (i, startOnTriggers = false, onMoved) => {
+    const mover = (delta) => () => { handleAbilityMove(i, delta); onMoved?.(i + delta); };
+    return (
+      <AbilitySlot
+        key={i}
+        index={i}
+        abilities={i === 0 ? auras : combatAbilities}
+        selected={player.abilities[i]}
+        onChange={handleAbilityChange}
+        onTriggersChange={handleAbilityTriggersChange}
+        label={i === 0 ? 'Aura' : `Ability ${i}`}
+        triggerData={triggerData}
+        onMoveUp={i > 1 ? mover(-1) : undefined}
+        onMoveDown={i > 0 && i < 4 ? mover(1) : undefined}
+        startOnTriggers={startOnTriggers}
+      />
+    );
+  };
+  const renderConsumable = (kind, i, startOnTriggers = false) => {
+    const isFood = kind === 'food';
+    const slot = (isFood ? player.food : player.drinks)[i];
+    return (
+      <ConsumableSlot
+        key={`${kind}-${i}`}
+        index={i}
+        items={isFood ? foodItems : drinkItems}
+        selected={slot?.itemHrid}
+        triggers={slot?.triggers}
+        onChange={isFood ? handleFoodChange : handleDrinkChange}
+        onTriggersChange={isFood ? handleFoodTriggersChange : handleDrinkTriggersChange}
+        label={isFood ? 'Food' : 'Drink'}
+        triggerData={triggerData}
+        startOnTriggers={startOnTriggers}
+      />
+    );
+  };
 
   // The open sheet tab is remembered across members, re-runs and reloads. Food
   // is hidden in trial mode; fall back without forgetting the choice.
@@ -468,7 +666,10 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
     'levels',
     oneOf(['levels', 'equipment', 'abilities', 'houses', 'consumables'])
   );
-  const sheetTab = storedSheetTab === 'consumables' && hideConsumables ? 'levels' : storedSheetTab;
+  // Image mode shows gear, abilities and food as one Loadout tab, under 'equipment'.
+  const inLoadout = images && ['abilities', 'consumables'].includes(storedSheetTab);
+  const sheetTab = inLoadout ? 'equipment'
+    : storedSheetTab === 'consumables' && hideConsumables ? 'levels' : storedSheetTab;
 
   const equippedCount = Object.values(player.equipment).filter(Boolean).length;
   const consumablesCount =
@@ -487,11 +688,16 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
   return (
     <Tabs value={sheetTab} onChange={(v) => v && setStoredSheetTab(v)} keepMounted={false} radius="md" styles={{ list: { flexWrap: "nowrap" }, tab: { paddingInline: 10 } }}>
       <Tabs.List>
+        {images && <Tabs.Tab value="equipment">Loadout</Tabs.Tab>}
         <Tabs.Tab value="levels">Levels</Tabs.Tab>
-        <Tabs.Tab value="equipment" rightSection={equippedCount > 0 ? <Badge variant="default" size="xs">{equippedCount}</Badge> : null}>Gear</Tabs.Tab>
-        <Tabs.Tab value="abilities" rightSection={abilitiesCount > 0 ? <Badge variant="default" size="xs">{abilitiesCount}</Badge> : null}>Abilities</Tabs.Tab>
+        {!images && (
+          <>
+            <Tabs.Tab value="equipment" rightSection={equippedCount > 0 ? <Badge variant="default" size="xs">{equippedCount}</Badge> : null}>Gear</Tabs.Tab>
+            <Tabs.Tab value="abilities" rightSection={abilitiesCount > 0 ? <Badge variant="default" size="xs">{abilitiesCount}</Badge> : null}>Abilities</Tabs.Tab>
+          </>
+        )}
         <Tabs.Tab value="houses" rightSection={bonusesCount > 0 ? <Badge variant="default" size="xs">{bonusesCount}</Badge> : null}>Buffs</Tabs.Tab>
-        {!hideConsumables && (
+        {!images && !hideConsumables && (
           <Tabs.Tab value="consumables" rightSection={consumablesCount > 0 ? <Badge variant="default" size="xs">{consumablesCount}</Badge> : null}>Food</Tabs.Tab>
         )}
       </Tabs.List>
@@ -507,6 +713,7 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
                 min={1}
                 max={200}
                 size="xs"
+                leftSection={images && <EntityIcon hrid={`/skills/${skill}`} />}
               />
             ))}
           </SimpleGrid>
@@ -515,36 +722,26 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
 
       <Tabs.Panel value="equipment" pt="sm">
         <>
-          <GearDoll items={items} equipment={player.equipment} onChange={handleEquipmentChange} />
+          {images ? (
+            <IconLoadout
+              items={items}
+              abilities={abilities}
+              player={player}
+              onEquipmentChange={handleEquipmentChange}
+              renderAbility={renderAbility}
+              renderConsumable={renderConsumable}
+              hideConsumables={hideConsumables}
+            />
+          ) : (
+            <GearDoll items={items} equipment={player.equipment} onChange={handleEquipmentChange} />
+          )}
         </>
       </Tabs.Panel>
 
       <Tabs.Panel value="abilities" pt="sm">
         <>
           <Stack gap="xs">
-            <AbilitySlot
-              index={0}
-              abilities={auras}
-              selected={player.abilities[0]}
-              onChange={handleAbilityChange}
-              onTriggersChange={handleAbilityTriggersChange}
-              label="Aura"
-              triggerData={triggerData}
-            />
-            {[1, 2, 3, 4].map(i => (
-              <AbilitySlot
-                key={i}
-                index={i}
-                abilities={combatAbilities}
-                selected={player.abilities[i]}
-                onChange={handleAbilityChange}
-                onTriggersChange={handleAbilityTriggersChange}
-                label={`Ability ${i}`}
-                triggerData={triggerData}
-                onMoveUp={i > 1 ? handleAbilityMoveUp : undefined}
-                onMoveDown={i < 4 ? handleAbilityMoveDown : undefined}
-              />
-            ))}
+            {[0, 1, 2, 3, 4].map(i => renderAbility(i))}
           </Stack>
         </>
       </Tabs.Panel>
@@ -570,32 +767,8 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
       <Tabs.Panel value="consumables" pt="sm">
         <>
           <Stack gap="xs">
-            {[0, 1, 2].map(i => (
-              <ConsumableSlot
-                key={`food-${i}`}
-                index={i}
-                items={foodItems}
-                selected={player.food[i]?.itemHrid}
-                triggers={player.food[i]?.triggers}
-                onChange={handleFoodChange}
-                onTriggersChange={handleFoodTriggersChange}
-                label="Food"
-                triggerData={triggerData}
-              />
-            ))}
-            {[0, 1, 2].map(i => (
-              <ConsumableSlot
-                key={`drink-${i}`}
-                index={i}
-                items={drinkItems}
-                selected={player.drinks[i]?.itemHrid}
-                triggers={player.drinks[i]?.triggers}
-                onChange={handleDrinkChange}
-                onTriggersChange={handleDrinkTriggersChange}
-                label="Drink"
-                triggerData={triggerData}
-              />
-            ))}
+            {[0, 1, 2].map(i => renderConsumable('food', i))}
+            {[0, 1, 2].map(i => renderConsumable('drink', i))}
           </Stack>
         </>
       </Tabs.Panel>

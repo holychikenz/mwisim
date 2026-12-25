@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Select as MantineSelect } from '@mantine/core';
+import { Group, Select as MantineSelect } from '@mantine/core';
+import { useImages } from '../hooks/useImages';
+import { iconPath } from '../utils/icons';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // Select — Mantine's Select with the modern "type to replace" behaviour for
@@ -9,6 +12,8 @@ import { Select as MantineSelect } from '@mantine/core';
 //
 // Non-searchable selects, and any caller that controls `searchValue` itself,
 // pass straight through to Mantine unchanged.
+//
+// In image mode, options whose value is an engine id show its game icon.
 // =============================================================================
 
 function labelOf(data, value) {
@@ -27,6 +32,23 @@ function labelOf(data, value) {
   return null;
 }
 
+function renderIconOption({ option, checked }) {
+  return (
+    <Group gap={0} wrap="nowrap" flex={1} fw={checked ? 600 : undefined}>
+      <EntityIcon hrid={option.value} />
+      <span>{option.label}</span>
+    </Group>
+  );
+}
+
+function iconProps(data, value) {
+  const hasIcons = data?.some(entry => (entry?.items ?? [entry]).some(o => iconPath(o?.value ?? o)));
+  return hasIcons && {
+    renderOption: renderIconOption,
+    leftSection: iconPath(value) && <EntityIcon hrid={value} />
+  };
+}
+
 export function Select(props) {
   const {
     searchable,
@@ -42,20 +64,24 @@ export function Select(props) {
     ...rest
   } = props;
 
+  const { images } = useImages();
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState('');
   // Track the value ourselves only when the caller leaves it uncontrolled.
   const [ownValue, setOwnValue] = useState(defaultValue ?? null);
 
+  const value = controlledValue !== undefined ? controlledValue : ownValue;
+  const icons = images && iconProps(data, value);
+
   if (!searchable || controlledSearch !== undefined) {
-    return <MantineSelect {...props} />;
+    return <MantineSelect {...icons} {...props} />;
   }
 
-  const value = controlledValue !== undefined ? controlledValue : ownValue;
   const selectedLabel = labelOf(data, value);
 
   return (
     <MantineSelect
+      {...icons}
       {...rest}
       searchable
       data={data}

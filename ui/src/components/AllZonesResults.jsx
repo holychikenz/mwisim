@@ -16,6 +16,7 @@ import {
 import { usePersistentState } from '../hooks/usePersistentState';
 import { buildDropCreditCosts, effectiveRateFor, summariseConsumableCost } from '../utils/consumableCosts';
 import { formatNetSeconds, formatSeconds } from '../utils/triggerOptimizer';
+import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
 // AllZonesResults — one row per (zone, tier), ranked, for ONE player
@@ -370,7 +371,7 @@ export function AllZonesResults({ rows, zones, pricing, meta, running, onOpenPic
               <Table.Tr key={`${row.zoneHrid}#${row.difficultyTier}`}>
                 <Table.Td>
                   <Group gap={6} wrap="nowrap">
-                    <Text size="sm">{row.zoneName}</Text>
+                    <Text size="sm"><EntityIcon hrid={row.zoneHrid} />{row.zoneName}</Text>
                     {row.isDungeon && (
                       <Badge size="xs" variant="light" color="grape">
                         dungeon

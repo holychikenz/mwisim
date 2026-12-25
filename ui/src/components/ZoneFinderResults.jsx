@@ -7,6 +7,7 @@ import { estimateSweepSeconds } from '../utils/allZones';
 import { formatDuration } from '../utils/triggerOptimizer';
 import { FINALISTS, QUICK_HOURS, VERIFY_HOURS } from '../utils/zoneProgress';
 import { NumTd } from './ResultParts';
+import { EntityIcon } from './EntityIcon';
 
 // Under the Progress table: "Find top 10 zones" and, once both passes finish
 // (or a pass stops early, ranked from the rows it had), the zones ranked by
@@ -55,11 +56,12 @@ export function ZoneFinderResults({ finder, current, onFind, disabled, planned, 
                   <Table.Tr key={`${row.zoneHrid}#${row.difficultyTier}`}>
                     <Table.Td>{i + 1}</Table.Td>
                     <Table.Td>
+                      <EntityIcon hrid={row.zoneHrid} />
                       {findZone(zones, row.zoneHrid)?.name ?? row.zoneHrid} T{row.difficultyTier}
                       {row.quickOnly && <Text span size="xs" c="dimmed"> ({QUICK_HOURS} h)</Text>}
                     </Table.Td>
-                    <Table.Td>{v?.charm ? nameOf(v.charm, { items }) : 'none'}</Table.Td>
-                    {coffee && <Table.Td>{v?.coffee ? nameOf(v.coffee, { items }) : '—'}</Table.Td>}
+                    <Table.Td><EntityIcon hrid={v?.charm} />{v?.charm ? nameOf(v.charm, { items }) : 'none'}</Table.Td>
+                    {coffee && <Table.Td><EntityIcon hrid={v?.coffee} />{v?.coffee ? nameOf(v.coffee, { items }) : '—'}</Table.Td>}
                     <NumTd strong>{formatSignedPct(row.progressPerHour, 4)}</NumTd>
                     <NumTd>{compact(row.xpPerHour)}</NumTd>
                     <NumTd>{row.booksPerHour.toFixed(2)}</NumTd>

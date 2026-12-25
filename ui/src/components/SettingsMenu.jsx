@@ -1,8 +1,10 @@
 import { Popover, ActionIcon, Stack, Text, SegmentedControl, useMantineColorScheme } from '@mantine/core';
+import { useImages } from '../hooks/useImages';
 
 /** The settings cog in the header. */
 export function SettingsMenu() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const { images, setImages } = useImages();
 
   return (
     <Popover width={320} position="bottom-end" shadow="md">
@@ -27,6 +29,17 @@ export function SettingsMenu() {
             ]}
           />
           <Text size="xs" c="dimmed">Auto follows your operating system.</Text>
+          <Text size="sm" fw={600}>Items and abilities</Text>
+          <SegmentedControl
+            size="xs"
+            fullWidth
+            value={images ? 'images' : 'text'}
+            onChange={(v) => setImages(v === 'images')}
+            data={[
+              { value: 'images', label: 'Images' },
+              { value: 'text', label: 'Text' }
+            ]}
+          />
         </Stack>
       </Popover.Dropdown>
     </Popover>
