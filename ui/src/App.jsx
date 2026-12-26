@@ -20,7 +20,8 @@ import {
   Loader,
   Modal,
   Button,
-  NumberInput
+  NumberInput,
+  Switch
 } from '@mantine/core';
 import { Select } from './components/SearchSelect';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -464,6 +465,8 @@ function App() {
     comDrop: 0,
     mooPass: false
   });
+  // What-if switch: every seal (scroll) on every player, over their own ticks.
+  const [allSeals, setAllSeals] = useState(false);
   // Set when an MWIX bridge payload carries labyrinth context (maze on) —
   // zone sims then still apply the lab-shop upgrades, like the old UI.
   const [mazeContext, setMazeContext] = useState(false);
@@ -1365,7 +1368,7 @@ function App() {
       // list in api/lib/triggerSearch/poolWorker.js and bounds.js, and the
       // candidate DTOs are deep clones of these (triggerSearch/params.js
       // applyValues), so every candidate is scored on the real character.
-      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, optTarget }) })
+      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, optTarget }), allSeals })
     })));
     return {
       players,
@@ -1421,6 +1424,7 @@ function App() {
     zone,
     difficultyTier,
     extraOptions,
+    allSeals,
     // usePrices returns a fresh object literal each render, so depend on the stable
     // values inside it rather than the wrapper — otherwise the preview refetches on
     // every keystroke anywhere in the app.
@@ -1565,7 +1569,7 @@ function App() {
         hrid: `player${playerId}`,
         stripConsumables: mazeContext
       }),
-      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ mazeContext }) })
+      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ mazeContext }), allSeals })
     }));
     return {
       players: withLevelGapDebuff(playerDTOs),
@@ -1579,7 +1583,7 @@ function App() {
       // Run below for the full account.
       guildBuffs: []
     };
-  }, [resolvedParty, selectedParty, mazeContext, extraOptions, labConfig, allZonesWorkers]);
+  }, [resolvedParty, selectedParty, mazeContext, extraOptions, allSeals, labConfig, allZonesWorkers]);
 
   const handleRunAllZones = useCallback(() => {
     // Game order (sortIndex), then tier — the pool consumes the list in order,
@@ -2118,7 +2122,7 @@ function App() {
     // utils/playerDTO.js — so zone/lab and trials never drift apart).
     const playerDTOs = selectedParty.map(playerId => ({
       ...toPlayerDTO(resolvedParty[playerId], { hrid: `player${playerId}`, stripConsumables }),
-      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, mazeContext }) })
+      extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, mazeContext }), allSeals })
     }));
     const extra = {
       ...extraOptions,
@@ -2168,7 +2172,7 @@ function App() {
       // Labels as of this run, so re-binding a slot later does not relabel it.
       meta: { playerNames }
     });
-  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, runSimulation, handleStartTrial, startTool, playerNames]);
+  }, [resolvedParty, selectedParty, simMode, zone, difficultyTier, labConfig, mazeContext, duration, zoneWorkers, gameData, dungeonRunMode, dungeonRuns, maxRunHours, extraOptions, allSeals, runSimulation, handleStartTrial, startTool, playerNames]);
 
   // Pickers for the slot binder, and the label the party checkboxes wear.
   const characterOptions = useMemo(
@@ -2395,6 +2399,16 @@ function App() {
                 />
 
                 <GlobalBuffsCard extraOptions={extraOptions} onExtraChange={setExtraOptions} />
+                <Switch
+                  label="All scrolls on all players"
+                  description={sealsApply({ simMode, optTarget, mazeContext })
+                    ? "Overrides each player's own seals while on"
+                    : 'No effect in the labyrinth'}
+                  size="xs"
+                  checked={allSeals}
+                  disabled={!sealsApply({ simMode, optTarget, mazeContext })}
+                  onChange={(e) => setAllSeals(e.currentTarget.checked)}
+                />
               </>
             )}
           </Stack>

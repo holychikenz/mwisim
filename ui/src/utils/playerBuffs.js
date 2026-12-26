@@ -26,7 +26,7 @@
 // =============================================================================
 import { resolveGuildBuffs, resolveUnitShrineBuffs } from './guildBuffs';
 import { isTool } from './optimizerTarget';
-import { resolveSealBuffs } from '../../../shared/personalBuffs.js';
+import { resolveSealBuffs, SEAL_OPTIONS } from '../../../shared/personalBuffs.js';
 
 /**
  * @param {object} player  a zone player or a trial master build
@@ -42,16 +42,19 @@ import { resolveSealBuffs } from '../../../shared/personalBuffs.js';
  *   labyrinth (see sealsApply): the game grants neither community buffs nor
  *   seals inside a trial, which is why the header hides the Buffs control in
  *   trial mode.
+ * @param {boolean} [opts.allSeals=false]  the rail's what-if switch: every seal,
+ *   whatever the character has ticked. `includeSeals: false` still wins.
  * @returns {Array<object>} finished buff objects for the DTO's `extraBuffs`
  */
 export function resolvePlayerExtraBuffs(
   player,
-  { partyShrineLevels = null, includeSeals = true } = {}
+  { partyShrineLevels = null, includeSeals = true, allSeals = false } = {}
 ) {
   const shrines = partyShrineLevels
     ? resolveUnitShrineBuffs(player, partyShrineLevels)
     : resolveGuildBuffs(player?.guildShrines || {});
-  return includeSeals ? shrines.concat(resolveSealBuffs(player?.personalBuffs)) : shrines;
+  if (!includeSeals) return shrines;
+  return shrines.concat(resolveSealBuffs(allSeals ? SEAL_OPTIONS.map(s => s.value) : player?.personalBuffs));
 }
 
 /**

@@ -121,6 +121,15 @@ test('includeSeals: false drops the seals and keeps the shrines', () => {
   assert.equal(buffs.length, 2);
 });
 
+test('allSeals gives every seal once, whatever is ticked, unless seals are excluded', () => {
+  const player = { personalBuffs: [SEAL_OPTIONS[0].value] };
+  assert.deepEqual(
+    resolvePlayerExtraBuffs(player, { allSeals: true }),
+    resolveSealBuffs(SEAL_OPTIONS.map(s => s.value))
+  );
+  assert.deepEqual(resolvePlayerExtraBuffs(player, { allSeals: true, includeSeals: false }), []);
+});
+
 test('partyShrineLevels is a fallback for a build with no shrines of its own', () => {
   // The null-vs-{} distinction from utils/guildBuffs.js ownsShrines: an ABSENT
   // key defers to the party knobs, an empty object means "captured, owns none"
