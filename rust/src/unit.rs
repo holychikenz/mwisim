@@ -40,6 +40,16 @@ macro_rules! combat_stats {
         }
         pub const STAT_NAMES: &[&str] = &[$($js,)*];
         impl CombatStats {
+            /// Every field equal, numbers by their bits.
+            #[cfg(test)]
+            pub fn same_as(&self, o: &CombatStats) -> bool {
+                $(self.$f.to_bits() == o.$f.to_bits() &&)*
+                    self.combat_style_hrid == o.combat_style_hrid
+                    && self.damage_type == o.damage_type
+                    && self.primary_training == o.primary_training
+                    && self.focus_training == o.focus_training
+                    && self.combat_style_hrids == o.combat_style_hrids
+            }
             pub fn by_index_mut(&mut self, i: usize) -> &mut f64 {
                 let mut k = 0usize;
                 $(if i == k { return &mut self.$f; } k += 1;)*
@@ -311,6 +321,10 @@ pub struct Unit {
     /// The last trigger pass that fired nothing and could be remembered: its `consumable_key`,
     /// and when the first slot on cooldown comes ready. While both hold, the pass is still a no-op.
     pub consumable_quiet: Option<([f64; 7], f64)>,
+    /// base_update's record list, kept between calls for its capacity only.
+    boost_scratch: Vec<(u16, f64, f64)>,
+    /// A player's stats as its first pre-update left them; every later one copies this back.
+    player_pre: Option<Box<CombatStats>>,
     /// Each house room's buffs (actionBuffs then globalBuffs), in DTO entry order.
     pub house_rooms: Vec<(S, Vec<Buff>)>,
     /// `achievements.buffs`; None for monsters (`achievements = null`).
@@ -329,6 +343,33 @@ pub struct Unit {
     pub debuff_on_level_gap: crate::sim_result::Gap,
     pub kind: UnitKind,
 }
+
+const LEVEL_TYPES: [u16; 7] = [
+    bt!("/buff_types/stamina_level"),
+    bt!("/buff_types/intelligence_level"),
+    bt!("/buff_types/attack_level"),
+    bt!("/buff_types/melee_level"),
+    bt!("/buff_types/defense_level"),
+    bt!("/buff_types/ranged_level"),
+    bt!("/buff_types/magic_level"),
+];
+
+/// The types base_update applies record by record, in combatBuffs order (the rest it only sums).
+const LISTED: [bool; BUFF_TYPE_NAMES.len()] = {
+    let mut t = [false; BUFF_TYPE_NAMES.len()];
+    let mut i = 0;
+    while i < LEVEL_TYPES.len() {
+        t[LEVEL_TYPES[i] as usize] = true;
+        i += 1;
+    }
+    t[bt!("/buff_types/evasion") as usize] = true;
+    t[bt!("/buff_types/attack_speed") as usize] = true;
+    t[bt!("/buff_types/armor") as usize] = true;
+    t[bt!("/buff_types/water_resistance") as usize] = true;
+    t[bt!("/buff_types/nature_resistance") as usize] = true;
+    t[bt!("/buff_types/fire_resistance") as usize] = true;
+    t
+};
 
 /// `Unit::boosts` over the field alone, for a caller that holds `cd` mutably meanwhile.
 fn boosts_in(buffs: &[(S, BuffEntry)], ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
@@ -363,6 +404,8 @@ impl Unit {
             food: Vec::new(),
             drinks: Vec::new(),
             consumable_quiet: None,
+            boost_scratch: Vec::new(),
+            player_pre: None,
             house_rooms: Vec::new(),
             achievement_buffs: None,
             ability_mana_costs: Vec::new(),
@@ -397,18 +440,6 @@ impl Unit {
 
     // ---- buff boost queries (the index/epoch cache in JS is memoisation only) ----
 
-    /// `_buffBoostFor` for every type in one pass: each type still sums its
-    /// records in combatBuffs order, from 0, so entry `ord` is exactly JS's boost for it.
-    fn boost_table(&self) -> [(f64, f64); BUFF_TYPE_NAMES.len()] {
-        let mut t = [(0.0, 0.0); BUFF_TYPE_NAMES.len()];
-        for (_, b) in &self.combat_buffs {
-            let e = &mut t[b.type_ord as usize];
-            e.0 += b.ratio_boost;
-            e.1 += b.flat_boost;
-        }
-        t
-    }
-
     /// `_buffBoostsFor`: the (ratio, flat) records of one type, in order.
     pub(crate) fn boosts(&self, ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
         boosts_in(&self.combat_buffs, ord)
@@ -430,9 +461,29 @@ impl Unit {
         }
     }
 
+    /// The equipment never changes in a run (as `totals` already assumes), and nothing else
+    /// writes a player's stats that `write_player_pre` leaves alone, so its first result is
+    /// every later one: it is kept and copied back.
     fn player_pre_update(&mut self) {
         let UnitKind::Player(p) = &self.kind else { return };
-        let cs = &mut self.cd.cs;
+        match &self.player_pre {
+            Some(pre) => {
+                #[cfg(test)]
+                {
+                    let mut fresh = self.cd.cs.clone();
+                    Self::write_player_pre(&mut fresh, p);
+                    assert!(fresh.same_as(pre), "a player's pre-update is not what it first was");
+                }
+                self.cd.cs.clone_from(pre);
+            }
+            None => {
+                Self::write_player_pre(&mut self.cd.cs, p);
+                self.player_pre = Some(Box::new(self.cd.cs.clone()));
+            }
+        }
+    }
+
+    fn write_player_pre(cs: &mut CombatStats, p: &PlayerPart) {
         let weapon = p.slot("/equipment_types/main_hand").or_else(|| p.slot("/equipment_types/two_hand"));
         if let Some(w) = weapon {
             cs.combat_style_hrid = w.combat_style();
@@ -494,8 +545,11 @@ impl Unit {
         if let Some(v) = st.attack_interval {
             cs.attack_interval = v;
         }
+        // Only ever this monster's own list: copied once, not on every update.
         if let Some(v) = &st.combat_style_hrids {
-            cs.combat_style_hrids = Some(v.clone());
+            if cs.combat_style_hrids.as_ref() != Some(v) {
+                cs.combat_style_hrids = Some(v.clone());
+            }
         }
         if let Some(v) = &st.damage_type {
             cs.damage_type = v.clone();
@@ -537,26 +591,31 @@ impl Unit {
             }
         }
 
-        const LEVEL_TYPES: [u16; 7] = [
-            bt!("/buff_types/stamina_level"),
-            bt!("/buff_types/intelligence_level"),
-            bt!("/buff_types/attack_level"),
-            bt!("/buff_types/melee_level"),
-            bt!("/buff_types/defense_level"),
-            bt!("/buff_types/ranged_level"),
-            bt!("/buff_types/magic_level"),
-        ];
+        // combat_buffs does not change inside base_update, so one pass over it serves every query:
+        // `table` is `_buffBoostFor` for every type (each sums its records in combatBuffs order, from
+        // 0), and `listed` holds, in that same order, the records of the types applied one by one.
+        let mut listed = std::mem::take(&mut self.boost_scratch);
+        listed.clear();
+        let mut table = [(0.0, 0.0); BUFF_TYPE_NAMES.len()];
+        for (_, b) in &self.combat_buffs {
+            let e = &mut table[b.type_ord as usize];
+            e.0 += b.ratio_boost;
+            e.1 += b.flat_boost;
+            if LISTED[b.type_ord as usize] {
+                listed.push((b.type_ord, b.ratio_boost, b.flat_boost));
+            }
+        }
+        let each = |ord: u16| listed.iter().filter(move |x| x.0 == ord).map(|x| (x.1, x.2));
+        let bst = |o: u16| table[o as usize];
+
         for i in 0..7 {
             self.cd.levels[i] = self.base[i];
-            for (_, b) in self.combat_buffs.iter().filter(|(_, b)| b.type_ord == LEVEL_TYPES[i]) {
-                self.cd.levels[i] += self.base[i] * b.ratio_boost;
-                self.cd.levels[i] += b.flat_boost;
+            for (r, f) in each(LEVEL_TYPES[i]) {
+                self.cd.levels[i] += self.base[i] * r;
+                self.cd.levels[i] += f;
             }
         }
 
-        // combat_buffs does not change inside base_update, so one table serves every query.
-        let table = self.boost_table();
-        let bst = |o: u16| table[o as usize];
         let max_hp_boost = bst(bt!("/buff_types/max_hitpoints"));
         let max_mp_boost = bst(bt!("/buff_types/max_manapoints"));
         let cd = &mut self.cd;
@@ -585,7 +644,7 @@ impl Unit {
                     * (1.0 + damage_ratio_boost);
                 let base_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + style_eva[i]);
                 cd.evasion_rating[i] = base_evasion;
-                for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+                for (r, f) in each(bt!("/buff_types/evasion")) {
                     cd.evasion_rating[i] += f;
                     cd.evasion_rating[i] += base_evasion * r;
                 }
@@ -615,7 +674,7 @@ impl Unit {
 
         let base_ranged_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.ranged_evasion);
         cd.evasion_rating[RANGED_STYLE] = base_ranged_evasion;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+        for (r, f) in each(bt!("/buff_types/evasion")) {
             cd.evasion_rating[RANGED_STYLE] += f;
             cd.evasion_rating[RANGED_STYLE] += base_ranged_evasion * r;
         }
@@ -634,7 +693,7 @@ impl Unit {
 
         let base_magic_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.magic_evasion);
         cd.evasion_rating[MAGIC_STYLE] = base_magic_evasion;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+        for (r, f) in each(bt!("/buff_types/evasion")) {
             cd.evasion_rating[MAGIC_STYLE] += f;
             cd.evasion_rating[MAGIC_STYLE] += base_magic_evasion * r;
         }
@@ -673,7 +732,7 @@ impl Unit {
         let base_attack_speed = cd.cs.attack_speed;
         cd.cs.attack_interval /= 1.0 + base_attack_speed;
         let mut attack_interval_ratio_boost = 0.0;
-        for (r, _) in boosts_in(&self.combat_buffs, bt!("/buff_types/attack_speed")) {
+        for (r, _) in each(bt!("/buff_types/attack_speed")) {
             attack_interval_ratio_boost = attack_interval_ratio_boost + r;
         }
         cd.cs.attack_interval /= 1.0 + attack_interval_ratio_boost;
@@ -682,28 +741,28 @@ impl Unit {
 
         let base_armor = 0.2 * cd.levels[DEFENSE] + cd.cs.armor;
         cd.total_armor = base_armor;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/armor")) {
+        for (r, f) in each(bt!("/buff_types/armor")) {
             cd.total_armor += f;
             cd.total_armor += base_armor * r;
         }
 
         let base_water = 0.2 * cd.levels[DEFENSE] + cd.cs.water_resistance;
         cd.total_water_resistance = base_water;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/water_resistance")) {
+        for (r, f) in each(bt!("/buff_types/water_resistance")) {
             cd.total_water_resistance += f;
             cd.total_water_resistance += base_water * r;
         }
 
         let base_nature = 0.2 * cd.levels[DEFENSE] + cd.cs.nature_resistance;
         cd.total_nature_resistance = base_nature;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/nature_resistance")) {
+        for (r, f) in each(bt!("/buff_types/nature_resistance")) {
             cd.total_nature_resistance += f;
             cd.total_nature_resistance += base_nature * r;
         }
 
         let base_fire = 0.2 * cd.levels[DEFENSE] + cd.cs.fire_resistance;
         cd.total_fire_resistance = base_fire;
-        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/fire_resistance")) {
+        for (r, f) in each(bt!("/buff_types/fire_resistance")) {
             cd.total_fire_resistance += f;
             cd.total_fire_resistance += base_fire * r;
         }
@@ -739,6 +798,7 @@ impl Unit {
         cd.cs.retaliation += retaliation;
         cd.cs.tenacity += tenacity;
         cd.dragonbreath_resistance = dragonbreath_resistance;
+        self.boost_scratch = listed;
     }
 
     // ---- buff instances ----
