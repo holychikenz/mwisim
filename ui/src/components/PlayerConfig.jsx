@@ -7,6 +7,7 @@ import {
   Collapse,
   Group,
   NumberInput,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Tabs,
@@ -20,7 +21,7 @@ import { CharacterBonuses } from './CharacterBonuses';
 import { EntityIcon } from './EntityIcon';
 import { useImages } from '../hooks/useImages';
 import { iconPath } from '../utils/icons';
-import { withAbilities, withTalisman } from '../utils/characterStore';
+import { talismansForSlot, withAbilities, withTalisman } from '../utils/characterStore';
 
 const SKILL_NAMES = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
 
@@ -81,8 +82,14 @@ function talismanSummary(talisman, modifiers) {
 }
 
 // One talisman's editor: up to four lines, each a modifier and its grade.
-function TalismanPicker({ modifiers, talisman, label, onChange, onClose }) {
-  const lines = talisman?.modifiers || [];
+// The lines come from a talisman the character owns, or are set by hand.
+function TalismanPicker({ modifiers, talismans, index, owned, label, onChange, onClose }) {
+  const lines = talismans?.[index]?.modifiers || [];
+  const choices = talismansForSlot(owned, talismans, index)
+    .map(m => ({ value: JSON.stringify(m), label: talismanSummary({ modifiers: m }, modifiers) }));
+  const current = JSON.stringify(lines);
+  const isOwned = choices.some(c => c.value === current);
+  const [source, setSource] = useState(isOwned || (!lines.length && choices.length) ? 'inventory' : 'custom');
   const options = useMemo(
     () => getCombatTalismanModifiers(modifiers).map(m => ({ value: m.hrid, label: m.name })),
     [modifiers]
@@ -91,7 +98,33 @@ function TalismanPicker({ modifiers, talisman, label, onChange, onClose }) {
 
   return (
     <div className="gear-picker">
-      <Stack gap={6}>
+      <SegmentedControl
+        size="xs"
+        mb={6}
+        aria-label={`${label} source`}
+        data={[{ value: 'inventory', label: 'Inventory' }, { value: 'custom', label: 'Custom' }]}
+        value={source}
+        onChange={setSource}
+      />
+      {source === 'inventory' && (choices.length ? (
+        <Select
+          label={label}
+          data={choices}
+          value={isOwned ? current : null}
+          onChange={(v) => onChange(v ? JSON.parse(v) : [])}
+          searchable
+          clearable
+          placeholder={lines.length ? 'Custom talisman worn' : 'Pick a talisman you own'}
+          size="xs"
+        />
+      ) : (
+        <Text size="xs" c="dimmed">
+          {owned
+            ? 'No other combat talisman owned as of the last import.'
+            : 'Import this character from the game (again) to list its talismans; needs csim import userscript 0.6.0.'}
+        </Text>
+      ))}
+      {source === 'custom' && <Stack gap={6}>
         {Array.from({ length: Math.min(MAX_TALISMAN_LINES, lines.length + 1) }, (_, i) => {
           const line = lines[i];
           return (
@@ -126,7 +159,7 @@ function TalismanPicker({ modifiers, talisman, label, onChange, onClose }) {
             </Group>
           );
         })}
-      </Stack>
+      </Stack>}
       <Group justify="space-between" mt={6}>
         {lines.length ? (
           <Button size="compact-xs" variant="subtle" color="red" onClick={() => onChange([])}>
@@ -192,7 +225,7 @@ function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
 
 // Text mode's paper doll: a 3-column grid of slot tiles. Clicking a tile selects
 // it and opens one picker beneath the grid; clicking it again closes it.
-function GearDoll({ items, equipment, onChange, modifiers, talismans, onTalismanChange }) {
+function GearDoll({ items, equipment, onChange, modifiers, talismans, ownedTalismans, onTalismanChange }) {
   const [editing, setEditing] = useState(null);
   const slot = editing ? EQUIPMENT_SLOTS.find(s => s.key === editing) : null;
   const slotKeys = useMemo(() => [editing], [editing]);
@@ -264,7 +297,9 @@ function GearDoll({ items, equipment, onChange, modifiers, talismans, onTalisman
         <TalismanPicker
           key={talisman}
           modifiers={modifiers}
-          talisman={talismans?.[talisman]}
+          talismans={talismans}
+          index={talisman}
+          owned={ownedTalismans}
           label={`Talisman ${talisman + 1}`}
           onChange={(lines) => onTalismanChange(talisman, lines)}
           onClose={() => setTalisman(null)}
@@ -450,7 +485,7 @@ function IconTile({ hrid, art, name, label, badge, badgeSide = 'right', open, on
 // Image mode's loadout: equipment, abilities and consumables in one panel, as on
 // the game's loadout screen. One editor is open at a time, under its section;
 // a cog opens the same editor with the triggers unfolded.
-function IconLoadout({ items, abilities, modifiers, player, onEquipmentChange, onTalismanChange, renderAbility, renderConsumable, hideConsumables }) {
+function IconLoadout({ items, abilities, modifiers, player, ownedTalismans, onEquipmentChange, onTalismanChange, renderAbility, renderConsumable, hideConsumables }) {
   const [editing, setEditing] = useState(null); // { kind, index, triggers }
   const close = () => setEditing(null);
   const slotCount = talismanSlots(items, player.equipment);
@@ -543,7 +578,9 @@ function IconLoadout({ items, abilities, modifiers, player, onEquipmentChange, o
         <TalismanPicker
           key={editing.index}
           modifiers={modifiers}
-          talisman={player.talismans?.[editing.index]}
+          talismans={player.talismans}
+          index={editing.index}
+          owned={ownedTalismans}
           label={`Talisman ${editing.index + 1}`}
           onChange={(lines) => onTalismanChange(editing.index, lines)}
           onClose={close}
@@ -584,7 +621,7 @@ function IconLoadout({ items, abilities, modifiers, player, onEquipmentChange, o
   );
 }
 
-export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables = false, hideSeals = false }) {
+export function PlayerConfig({ gameData, player, ownedTalismans, onPlayerChange, hideConsumables = false, hideSeals = false }) {
   const { images } = useImages();
   const items = gameData?.items;
   const abilities = gameData?.abilities;
@@ -878,6 +915,7 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
               abilities={abilities}
               modifiers={gameData?.talismanModifiers}
               player={player}
+              ownedTalismans={ownedTalismans}
               onEquipmentChange={handleEquipmentChange}
               onTalismanChange={handleTalismanChange}
               renderAbility={renderAbility}
@@ -891,6 +929,7 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
               onChange={handleEquipmentChange}
               modifiers={gameData?.talismanModifiers}
               talismans={player.talismans}
+              ownedTalismans={ownedTalismans}
               onTalismanChange={handleTalismanChange}
             />
           )}

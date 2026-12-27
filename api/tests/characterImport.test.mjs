@@ -21,6 +21,7 @@ globalThis.localStorage = {
   clear: () => __store.clear()
 };
 
+const { SNAPSHOT_MESSAGE, snapshotsFromMessage } = await import('../../ui/src/utils/characterSnapshots.js');
 const { characterToCharacter } = await import('../../ui/src/utils/characterToStore.js');
 const {
   LOADOUT_KEYS,
@@ -867,4 +868,21 @@ test("csim_loadouts predates the [] rule: an unslotted ability's [] is dropped, 
   assert.deepEqual(two.loadouts.tank.triggerMemory, { '/abilities/smack': SMACK_TRIGGERS });
   assert.deepEqual(two.loadouts.sword.triggerMemory, { '/abilities/cleave': [] });
   assert.deepEqual(two.abilityLevels, { '/abilities/cleave': 8, '/abilities/smack': 12 });
+});
+
+test('talismans: owned combat ones are imported, loadouts wear them by id, and a payload without them keeps the stored list', () => {
+  const smite = [{ hrid: '/talisman_modifiers/smite', grade: 2 }];
+  const raw = (id, type, modifiers) => ({ id, characterID: 7, talismanTypeHrid: `/talisman_types/${type}`, modifiers });
+  const payload = { ...char,
+    characterTalismans: [raw(5, 'combat', smite), raw(6, 'skilling', smite), raw(8, 'combat', [])],
+    characterLoadoutMap: { l1: { ...char.characterLoadoutMap.l1, talismanIdMap: { 1: 0, 2: 5, 3: 0 } } } };
+  const { character } = characterToCharacter(snapshotsFromMessage({
+    type: SNAPSHOT_MESSAGE, snapshots: { 7: { ...payload, character: { id: 7, name: 'h' } } }
+  })[7], null, 'h');
+  assert.deepEqual(character.ownedTalismans, [{ modifiers: smite }]);
+  assert.deepEqual(Object.values(character.loadouts)[0].talismans, [{ modifiers: [] }, { modifiers: smite }]);
+  const first = mergeImportedCharacter(emptyStore(), character);
+  assert.ok(!('ownedTalismans' in result.character));
+  const again = mergeImportedCharacter(first.store, result.character, { id: first.id });
+  assert.deepEqual(again.store.characters[first.id].ownedTalismans, [{ modifiers: smite }]);
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         csim import — game character → csim
 // @namespace    local.holychikenz.csim
-// @version      0.5.0
+// @version      0.6.0
 // @description  Captures your character from Milky Way Idle (allowlisted fields only) and hands it to csim. Reload the game to refresh it.
 // @author       holychikenz
 // @updateURL    https://raw.githubusercontent.com/holychikenz/mwisim/main/userscript/csim-import.user.js
@@ -44,7 +44,7 @@ const SNAPSHOT_KEYS = [
     'consumableActionTypeBuffsMap', 'equipmentActionTypeBuffsMap', 'guildActionTypeBuffsMap',
     'mooPassActionTypeBuffsMap', 'personalActionTypeBuffsMap',
     'characterAbilities', 'abilityCombatTriggersMap', 'consumableCombatTriggersMap',
-    'characterAchievements', 'characterGuildBuffMap',
+    'characterAchievements', 'characterGuildBuffMap', 'characterTalismans',
     'characterActions', // the action queue: picks the default loadout on import
     'characterSetting', 'characterInfo' // reduced to their labyrinth* fields: room loadouts, crates, lab-shop levels
 ];

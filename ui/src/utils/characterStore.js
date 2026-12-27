@@ -49,6 +49,8 @@ export const CHARACTER_KEYS = Object.freeze([
   // Optional [{ itemHrid, enhancementLevel, count }] from the last import
   // (characterToStore.js); never in a DTO.
   'inventory',
+  // Optional [{ modifiers }], the combat talismans owned at the last import; never in a DTO.
+  'ownedTalismans',
   'loadouts'
 ]);
 
@@ -168,7 +170,7 @@ export function sanitizeCharacter(raw) {
       if (has(raw, key) && isObject(raw[key])) out[key] = raw[key];
       continue;
     }
-    if (key === 'inventory') {
+    if (key === 'inventory' || key === 'ownedTalismans') {
       if (Array.isArray(raw[key])) out[key] = raw[key];
       continue;
     }
@@ -281,6 +283,20 @@ export function withTalisman(player, index, modifiers) {
   talismans[index] = { modifiers };
   while (talismans.length && !talismans[talismans.length - 1].modifiers.length) talismans.pop();
   return { ...player, talismans };
+}
+
+/**
+ * The distinct owned talismans, as modifier lists, that belt slot `index` can take: each copy worn in another
+ * slot uses up one owned copy.
+ */
+export function talismansForSlot(owned, worn, index) {
+  const free = new Map((owned || []).map(t => [JSON.stringify(t.modifiers), t.modifiers]));
+  const left = (owned || []).map(t => JSON.stringify(t.modifiers));
+  (worn || []).forEach((t, i) => {
+    const at = i === index ? -1 : left.indexOf(JSON.stringify(t.modifiers));
+    if (at >= 0) left.splice(at, 1);
+  });
+  return [...new Set(left)].map(key => free.get(key));
 }
 
 /**

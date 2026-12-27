@@ -22,7 +22,7 @@ Under the Lab target, on top of the single-room tools:
 - **Lab Builds** (`api/lib/tools/labBuild.js`): the best build per monster from owned gear and abilities, one or two per
   monster with a swap floor.
 
-Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later.
+Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later; talismans need 0.6.0.
 The maze and skilling odds are `shared/labyrinth.js`; the searches are `api/lib/labSearch.js`.
 
 ## Refreshing game data

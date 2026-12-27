@@ -39,6 +39,7 @@ const {
   withAbilities,
   dropLegacyEmptyTriggers,
   TRIGGER_MEMORY_MARKER_KEY,
+  talismansForSlot,
   withTalisman
 } = await import('../../ui/src/utils/characterStore.js');
 const {
@@ -699,4 +700,14 @@ test('withTalisman keeps belt slots in place and drops trailing empty talismans'
   assert.deepEqual(withTalisman(both, 2, []).talismans, [{ modifiers: smite }]);
   assert.deepEqual(withTalisman(third, 2, []).talismans, []);
   assert.deepEqual(third.talismans[0], { modifiers: [] }, 'the input is not mutated');
+});
+
+test('talismansForSlot: distinct owned talismans, less the copies worn in other slots', () => {
+  const t = (name) => ({ modifiers: [{ hrid: `/talisman_modifiers/${name}`, grade: 1 }] });
+  const owned = [t('smite'), t('smite'), t('echo')];
+  const names = (worn, i) => talismansForSlot(owned, worn, i).map(m => m[0].hrid.split('/').pop());
+  assert.deepEqual(names([], 0), ['smite', 'echo']);
+  assert.deepEqual(names([t('smite'), t('echo')], 0), ['smite'], 'a second copy stays on offer');
+  assert.deepEqual(names([t('smite'), t('smite')], 2), ['echo']);
+  assert.deepEqual(talismansForSlot(undefined, undefined, 0), []);
 });

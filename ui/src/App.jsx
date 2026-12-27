@@ -2459,6 +2459,7 @@ function App() {
                     <PlayerConfig
                       gameData={gameData}
                       player={selectedTrialPlayer}
+                      ownedTalismans={selectedCharacter?.ownedTalismans}
                       onPlayerChange={handleBuildChange}
                       playerId={roster.findIndex(e => e.id === selectedEntryId) + 1}
                       hideConsumables
@@ -2533,6 +2534,7 @@ function App() {
                   <PlayerConfig
                     gameData={gameData}
                     player={resolvedParty[activeTab]}
+                    ownedTalismans={characters.characters?.[party[activeTab]?.characterId]?.ownedTalismans}
                     onPlayerChange={(updatedPlayer) =>
                       handleResolvedPlayerChange(activeTab, updatedPlayer)}
                     playerId={activeTab}

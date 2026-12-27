@@ -22,6 +22,7 @@
 //   houseRooms    ← characterHouseRoomMap[hrid].level              CHARACTER
 //   achievements  ← characterAchievements (array) → { hrid: true } CHARACTER
 //   inventory     ← characterItems (owned, combat-usable; hrid/enh/count)   CHARACTER
+//   ownedTalismans ← characterTalismans (combat ones with a modifier)        CHARACTER
 //   loadouts      ← every COMBAT entry of characterLoadoutMap:     LOADOUT
 //     equipment     ← loadout.wearableMap ("charID::loc::itemHrid::enh" refs),
 //                       enhancement ← the highest owned copy in characterItems
@@ -256,6 +257,14 @@ export function characterToCharacter(char, gameData, displayName) {
       .map((item) => ({ itemHrid: item.itemHrid, enhancementLevel: Math.max(0, Math.floor(Number(item.enhancementLevel) || 0)), count: Number(item.count) }));
   }
 
+  // Belt slots point into this list by id; the picker offers it. Absent from a payload without it, as `inventory` is.
+  const talismanById = new Map();
+  for (const t of Array.isArray(char.characterTalismans) ? char.characterTalismans : []) {
+    if (!String(t?.talismanTypeHrid).endsWith('/combat') || !Array.isArray(t.modifiers) || !t.modifiers.length) continue;
+    talismanById.set(t.id, { modifiers: t.modifiers.map(({ hrid, grade }) => ({ hrid, grade })) });
+  }
+  if (Array.isArray(char.characterTalismans)) character.ownedTalismans = [...talismanById.values()];
+
   /** One raw game loadout → one stored loadout (gear, slots, consumables). */
   function convertLoadout(raw) {
     const out = createLoadout();
@@ -314,16 +323,10 @@ export function characterToCharacter(char, gameData, displayName) {
 
     // Talismans: talismanIdMap is belt slot (1..) -> characterTalismans id (0 = empty). Only each line's hrid and
     // grade are kept; the engine values them with the worn belt's power and slot count.
-    const talismanById = indexBy(char.characterTalismans, 'id');
     const talismans = Object.entries(raw.talismanIdMap || {})
       .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([, id]) => talismanById.get(id))
       // An empty slot stays in place (no modifiers), so a later talisman keeps its slot against the belt's count.
-      .map((t) => ({
-        modifiers: t && String(t.talismanTypeHrid).endsWith('/combat') && Array.isArray(t.modifiers)
-          ? t.modifiers.map(({ hrid, grade }) => ({ hrid, grade }))
-          : []
-      }));
+      .map(([, id]) => talismanById.get(id) || { modifiers: [] });
     while (talismans.length && !talismans[talismans.length - 1].modifiers.length) talismans.pop();
     if (talismans.length) out.talismans = talismans;
 

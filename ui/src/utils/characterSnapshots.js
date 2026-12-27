@@ -90,7 +90,7 @@ export const SNAPSHOT_KEYS = [
   'consumableActionTypeBuffsMap', 'equipmentActionTypeBuffsMap', 'guildActionTypeBuffsMap',
   'mooPassActionTypeBuffsMap', 'personalActionTypeBuffsMap',
   'characterAbilities', 'abilityCombatTriggersMap', 'consumableCombatTriggersMap',
-  'characterAchievements', 'characterGuildBuffMap',
+  'characterAchievements', 'characterGuildBuffMap', 'characterTalismans',
   'characterActions',
   'characterSetting', 'characterInfo' // their labyrinth* fields only
 ];
