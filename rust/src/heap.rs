@@ -110,6 +110,12 @@ mod tests {
     }
 
     #[test]
+    fn an_event_stays_small() {
+        // Every sift copies events; the two fat payloads are boxed to keep this.
+        assert!(std::mem::size_of::<Event>() <= 40, "Event is {} bytes", std::mem::size_of::<Event>());
+    }
+
+    #[test]
     fn equal_children_pick_right() {
         let mut h = MinHeap::default();
         for (i, t) in [1.0, 5.0, 5.0, 9.0].iter().enumerate() {

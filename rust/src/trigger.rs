@@ -119,6 +119,14 @@ impl Trigger {
         self.is_active_for(source, target, friendlies, enemies, now, &[])
     }
 
+    /// Whether the outcome depends only on the source's own HP and MP (current and maximum).
+    pub fn is_own_hp_mp(&self) -> bool {
+        self.is_single == Some(true)
+            && matches!(self.dep, Dep::Own)
+            && matches!(self.kind, CondKind::CurrentHp | CondKind::CurrentMp | CondKind::MissingHp | CondKind::MissingMp)
+            && !matches!(self.cmp, Cmp::Unknown)
+    }
+
     /// Whether this is a buff condition on one exact buff (the only kind `own` affects).
     pub fn is_exact_buff(&self) -> bool {
         self.kind == CondKind::ExactBuff

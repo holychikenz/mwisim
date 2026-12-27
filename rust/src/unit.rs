@@ -308,6 +308,9 @@ pub struct Unit {
     pub abilities: Vec<Option<Ability>>,
     pub food: Vec<Option<Consumable>>,
     pub drinks: Vec<Option<Consumable>>,
+    /// The last trigger pass that fired nothing and could be remembered: its `consumable_key`,
+    /// and when the first slot on cooldown comes ready. While both hold, the pass is still a no-op.
+    pub consumable_quiet: Option<([f64; 7], f64)>,
     /// Each house room's buffs (actionBuffs then globalBuffs), in DTO entry order.
     pub house_rooms: Vec<(S, Vec<Buff>)>,
     /// `achievements.buffs`; None for monsters (`achievements = null`).
@@ -351,8 +354,10 @@ impl Unit {
             experience_rate: 0.0,
             enrage_time: 0.0,
             abilities: vec![None, None, None, None],
-            food: vec![None, None, None],
-            drinks: vec![None, None, None],
+            // player.rs fills these; a monster holds none, so the trigger pass skips it.
+            food: Vec::new(),
+            drinks: Vec::new(),
+            consumable_quiet: None,
             house_rooms: Vec::new(),
             achievement_buffs: None,
             ability_mana_costs: Vec::new(),
@@ -976,7 +981,22 @@ impl Unit {
         self.cd.current_manapoints = self.cd.max_manapoints;
     }
 
+    /// All that a ready consumable with own-HP/MP triggers, or a slot's cooldown, depends on.
+    pub fn consumable_key(&self) -> [f64; 7] {
+        let cd = &self.cd;
+        [
+            cd.current_hitpoints,
+            cd.max_hitpoints,
+            cd.current_manapoints,
+            cd.max_manapoints,
+            cd.cs.food_haste,
+            cd.cs.drink_concentration,
+            self.is_stunned as u8 as f64,
+        ]
+    }
+
     pub fn reset_cooldowns(&mut self, now: f64, rng: &mut Mulberry32) {
+        self.consumable_quiet = None;
         for f in self.food.iter_mut().flatten() {
             f.last_used = MIN_SAFE_INTEGER;
         }

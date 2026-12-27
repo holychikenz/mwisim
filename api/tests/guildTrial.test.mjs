@@ -466,3 +466,16 @@ test('two different rows of one export never share a build id', async () => {
   assert.notEqual(ids[1], ids[0]);
   assert.equal(ids[2], ids[0]); // the same pair is the same build
 });
+
+test("attackDetail 'summary' totals each attacks cell and leaves the trial summary as the histogram gives it", async () => {
+  const players = [dto('player1'), dto('player2')];
+  const run = (attackDetail) => withRandom(0.25, () =>
+    runTwin(getTwinBackend(), twinTrialRequest({ players, trialHrid: '/guild_combat/jellyfish', startTier: 100, trialOptions: {}, attackDetail })));
+  const hist = await run(undefined);
+  const sum = await run('summary');
+  const cell = Object.values(Object.values(sum.attacks.player1)[0])[0];
+  assert.deepEqual(Object.keys(cell).sort(), ['damage', 'hits', 'misses']);
+  const summary = extractTrialSummary(sum);
+  assert.ok(summary.playerDamageDone.player1 > 0);
+  assert.deepEqual(summary, extractTrialSummary(hist));
+});

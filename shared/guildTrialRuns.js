@@ -10,7 +10,7 @@ import { extractTrialSummary } from './guildTrialStats.js';
 import { TRIAL_START_TIER } from './trialLadder.js';
 import { getTwinBackend, runTwin, twinTrialRequest } from './twinEngine.js';
 
-/** Iterations per twin request: bounds the full SimResults (~118 KB each) held at once. */
+/** Iterations per twin request: bounds the SimResults held at once. */
 export const TWIN_TRIAL_CHUNK = 32;
 
 /**
@@ -49,7 +49,8 @@ export async function runTrialIterations({
   const fire = (n) => { for (; done < n; done++) onIteration?.(done + 1); }; // not `?.(++done)`: an absent callback skips its arguments
   for (let start = 0; start < iterations; start += TWIN_TRIAL_CHUNK) {
     const n = Math.min(TWIN_TRIAL_CHUNK, Math.ceil(iterations - start)); // ceil: a fractional count (10.5) runs 11, as the old loop did; the twin takes only integers
-    const simResults = await runTwin(twin, twinTrialRequest({ players: playersData, partyBuffs, trialHrid, startTier, participantCount, trialOptions, iterations: n }), (k) => fire(start + k));
+    // 'summary': extractTrialSummary only totals the damage, so the per-value histogram is not asked for.
+    const simResults = await runTwin(twin, twinTrialRequest({ players: playersData, partyBuffs, trialHrid, startTier, participantCount, trialOptions, iterations: n, attackDetail: 'summary' }), (k) => fire(start + k));
     fire(start + simResults.length); // backends without progress
     for (const r of simResults) summaries.push(extractTrialSummary(r));
   }

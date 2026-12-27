@@ -17,6 +17,8 @@ pub struct Consumable {
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub last_used: f64,
+    /// Every trigger reads only the user's own HP and MP.
+    pub own_hp_mp: bool,
     /// `ready`'s last (haste, cooldown): the division is redone only when the haste changes.
     hasted: std::cell::Cell<(f64, f64)>,
 }
@@ -36,7 +38,7 @@ impl Consumable {
         for b in det.buffs.iter().flatten() {
             buffs.push(Buff::leveled(b, 1.0)?);
         }
-        let triggers = match triggers {
+        let triggers: Vec<Trigger> = match triggers {
             Some(t) => t.iter().map(|t| Trigger::new(data, t)).collect(),
             None => det.default_combat_triggers.iter().flatten().map(|t| Trigger::new(data, t)).collect(),
         };
@@ -49,6 +51,7 @@ impl Consumable {
             category_hrid: s(&item.category_hrid),
             is_food: item.category_hrid.contains("food"),
             buffs,
+            own_hp_mp: triggers.iter().all(Trigger::is_own_hp_mp),
             triggers,
             last_used: MIN_SAFE_INTEGER,
             hasted: std::cell::Cell::new((f64::NAN, 0.0)),
@@ -57,9 +60,11 @@ impl Consumable {
 
     /// The cooldown/stun part of shouldTrigger; the caller then evaluates triggers.
     pub fn ready(&self, now: f64, source: &crate::unit::Unit) -> bool {
-        if source.is_stunned {
-            return false;
-        }
+        !source.is_stunned && !(self.ready_at(source) > now)
+    }
+
+    /// When the cooldown ends, at the source's present haste.
+    pub fn ready_at(&self, source: &crate::unit::Unit) -> f64 {
         let haste = if self.is_food { source.cd.cs.food_haste } else { source.cd.cs.drink_concentration };
         let (seen, mut cooldown) = self.hasted.get();
         if seen != haste {
@@ -69,6 +74,6 @@ impl Consumable {
             }
             self.hasted.set((haste, cooldown));
         }
-        !(self.last_used + cooldown > now)
+        self.last_used + cooldown
     }
 }

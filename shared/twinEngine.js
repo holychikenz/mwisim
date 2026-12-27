@@ -33,20 +33,25 @@ export const TWIN_DATA_NAMES = [
   'talismanModifierDetailMap',
 ];
 
-/** The twin's request shapes, written once; every seam builds its request here. */
-export const twinZoneRequest = ({ players, partyBuffs = [], zone, simulationTimeLimit, runLimits }) =>
-  ({ kind: 'zone', players, partyBuffs, zone, simulationTimeLimit, ...(runLimits ? { runLimits } : {}) });
+/**
+ * The twin's request shapes, written once; every seam builds its request here.
+ * `attackDetail: 'summary'` asks for { damage, hits, misses } per attacks cell in place of the per-value
+ * histogram: a faster run and a far smaller result, for a caller that only totals (sumDamageToEnemies).
+ */
+const detail = (attackDetail) => (attackDetail ? { attackDetail } : {});
+export const twinZoneRequest = ({ players, partyBuffs = [], zone, simulationTimeLimit, runLimits, attackDetail }) =>
+  ({ kind: 'zone', players, partyBuffs, zone, simulationTimeLimit, ...(runLimits ? { runLimits } : {}), ...detail(attackDetail) });
 /**
  * `labyrinth` is { labyrinthHrid, roomLevel, crates }; the crates become the players' zone buffs, as `new Labyrinth` makes them
  * (absent or null crates are none). `runLimits` is carried so the twin refuses it.
  */
-export const twinLabRequest = ({ players, partyBuffs = [], labyrinth, simulationTimeLimit, runLimits }) =>
-  ({ kind: 'labyrinth', players, partyBuffs, labyrinth, simulationTimeLimit, ...(runLimits ? { runLimits } : {}) });
+export const twinLabRequest = ({ players, partyBuffs = [], labyrinth, simulationTimeLimit, runLimits, attackDetail }) =>
+  ({ kind: 'labyrinth', players, partyBuffs, labyrinth, simulationTimeLimit, ...(runLimits ? { runLimits } : {}), ...detail(attackDetail) });
 /** One simulate() job: a zone when `zone` is set, else a labyrinth room. */
 export const twinRunRequest = ({ zone, labyrinth, ...rest }) => (zone ? twinZoneRequest({ zone, ...rest }) : twinLabRequest({ labyrinth, ...rest }));
 /** With `iterations`, the twin runs that many trials on one stream and resolves to an array of SimResults. */
-export const twinTrialRequest = ({ players, partyBuffs = [], trialHrid, startTier, participantCount, trialOptions, iterations }) =>
-  ({ kind: 'trial', players, partyBuffs, guildTrial: { trialHrid, startTier, participantCount: participantCount ?? players.length, trialOptions }, ...(iterations !== undefined ? { iterations } : {}) });
+export const twinTrialRequest = ({ players, partyBuffs = [], trialHrid, startTier, participantCount, trialOptions, iterations, attackDetail }) =>
+  ({ kind: 'trial', players, partyBuffs, guildTrial: { trialHrid, startTier, participantCount: participantCount ?? players.length, trialOptions }, ...(iterations !== undefined ? { iterations } : {}), ...detail(attackDetail) });
 
 // The values JSON cannot carry, spelled as canonical() spells them.
 const SENTINELS = new Map([['@undefined', undefined], ['@NaN', NaN], ['@Infinity', Infinity], ['@-Infinity', -Infinity]]);

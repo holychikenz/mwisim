@@ -45,14 +45,14 @@ fn blank_player(uid: u32, name: &str) -> Unit {
 
 /// `new DamageOverTimeEvent(t, {hrid: '/monsters/x'}, target, 30, 3, 2, slash)`: a 10 HP tick.
 fn dot(sim: &Sim, time: f64, target: usize) -> Event {
-    let kind = Kind::DamageOverTime {
+    let kind = Kind::DamageOverTime(Box::new(crate::events::DotTick {
         src_hrid: js::s("/monsters/x"),
         target: sim.uref(target),
         damage: 30.0,
         total: 3.0,
         cur: 2.0,
         style: js::s("/combat_styles/slash"),
-    };
+    }));
     Event { time, id: u64::MAX, kind }
 }
 
