@@ -26,7 +26,9 @@ export const TOKENS_PARTICIPATION_MULTIPLIER = 1.5;
 /**
  * Total damage `sourceHrid` dealt TO ENEMIES over the run, summed from the
  * engine's attack bookkeeping: simResult.attacks[source][target][ability] is a
- * { [damageValue]: count } histogram ("miss" entries carry no damage). The
+ * { [damageValue]: count } histogram ("miss" entries carry no damage), or,
+ * for a request sent with `attackDetail: 'summary'`, the engine's own total
+ * { damage, hits, misses }. The
  * source key is always the ORIGINAL attacking unit — auto-attacks, ability
  * hits, damage-over-time ticks (DoTs record their sourceRef, so they keep
  * paying a caster who has since died), parry counters, and thorns/retaliation
@@ -45,6 +47,10 @@ export function sumDamageToEnemies(attacks, sourceHrid, playerHridSet) {
     for (const [targetHrid, byAbility] of Object.entries(byTarget)) {
         if (playerHridSet.has(targetHrid)) continue; // damage TO enemies only
         for (const hits of Object.values(byAbility)) {
+            if (typeof hits?.hits === "number") { // a summary cell; no histogram has a "hits" key
+                if (Number.isFinite(hits.damage)) total += hits.damage;
+                continue;
+            }
             for (const [hit, count] of Object.entries(hits)) {
                 if (hit === "miss") continue;
                 const damage = Number(hit);

@@ -11,6 +11,28 @@ pub struct UnitRef {
     pub uid: u32,
 }
 
+/// A food or drink's heal-over-time tick. Boxed, as is `DotTick`, so an `Event` stays small:
+/// every heap move copies one.
+#[derive(Clone, Debug)]
+pub struct HotTick {
+    pub src: UnitRef,
+    pub hrid: S,
+    pub hp: f64,
+    pub mp: f64,
+    pub total: f64,
+    pub cur: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct DotTick {
+    pub src_hrid: S,
+    pub target: UnitRef,
+    pub damage: f64,
+    pub total: f64,
+    pub cur: f64,
+    pub style: S,
+}
+
 #[derive(Clone, Debug)]
 pub enum Kind {
     CombatStart,
@@ -24,12 +46,12 @@ pub enum Kind {
     SilenceExpiration { src: UnitRef },
     CheckBuffExpiration { src: UnitRef },
     AbilityCastEnd { src: UnitRef, slot: usize },
-    ConsumableTick { src: UnitRef, hrid: S, hp: f64, mp: f64, total: f64, cur: f64 },
+    ConsumableTick(Box<HotTick>),
     /// `amount`: the stacked curse/weaken value (not a stack count).
     CurseExpiration { src: UnitRef, amount: f64 },
     WeakenExpiration { src: UnitRef, amount: f64 },
     FuryExpiration { src: UnitRef, amount: f64 },
-    DamageOverTime { src_hrid: S, target: UnitRef, damage: f64, total: f64, cur: f64, style: S },
+    DamageOverTime(Box<DotTick>),
     EnrageTick { encounter_time: f64 },
     PlayerRespawn { hrid: S },
     DungeonRunTimeout { run_start: f64 },
@@ -94,6 +116,17 @@ pub struct Event {
     pub kind: Kind,
 }
 
+/// The heap's hint slot for a unit's one pending curse, weaken or fury expiry.
+pub fn stack_slot(ty: Ty, unit: usize) -> Option<usize> {
+    let k = match ty {
+        Ty::CurseExpiration => 0,
+        Ty::WeakenExpiration => 1,
+        Ty::FuryExpiration => 2,
+        _ => return None,
+    };
+    Some(unit * 3 + k)
+}
+
 impl Event {
     pub fn ty(&self) -> Ty {
         match &self.kind {
@@ -130,10 +163,10 @@ impl Event {
             | Kind::SilenceExpiration { src }
             | Kind::CheckBuffExpiration { src }
             | Kind::AbilityCastEnd { src, .. }
-            | Kind::ConsumableTick { src, .. }
             | Kind::CurseExpiration { src, .. }
             | Kind::WeakenExpiration { src, .. }
             | Kind::FuryExpiration { src, .. } => Some(*src),
+            Kind::ConsumableTick(t) => Some(t.src),
             _ => None,
         }
     }
@@ -141,7 +174,7 @@ impl Event {
     /// The JS `event.target` (DoT only).
     pub fn target(&self) -> Option<UnitRef> {
         match &self.kind {
-            Kind::DamageOverTime { target, .. } => Some(*target),
+            Kind::DamageOverTime(t) => Some(t.target),
             _ => None,
         }
     }

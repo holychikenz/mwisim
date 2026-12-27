@@ -91,19 +91,41 @@ impl Buff {
         })
     }
 
-    /// The buff literals combatSimulator.js builds for curse, fury, weaken, enrage.
-    pub fn synth(unique: &str, ty: &str, ratio: f64, flat: f64, duration: f64) -> Buff {
-        Buff {
-            unique_hrid: s(unique),
-            type_hrid: s(ty),
-            type_ord: ord_of(ty),
-            ratio_boost: ratio,
-            flat_boost: flat,
-            duration,
-            multiplier_for_skill_hrid: s(""),
-            multiplier_per_skill_level: f64::NAN,
-            is_per_damage_dealt: false,
+    /// The buff literals combatSimulator.js builds for curse, fury, weaken, enrage. Each
+    /// (unique, type) pair is built once a thread and cloned after: three strings and a type
+    /// lookup per hit otherwise, and a shared `unique_hrid` compares by pointer in combat_buffs.
+    pub fn synth(unique: &'static str, ty: &'static str, ratio: f64, flat: f64, duration: f64) -> Buff {
+        thread_local! {
+            static MADE: std::cell::RefCell<Vec<(&'static str, &'static str, Buff)>> = const { std::cell::RefCell::new(Vec::new()) };
         }
+        let mut b = MADE.with(|m| {
+            let mut m = m.borrow_mut();
+            // By address first: a call site asks for the same literals every time.
+            let at = m
+                .iter()
+                .position(|(u, t, _)| std::ptr::eq(*u, unique) && std::ptr::eq(*t, ty))
+                .or_else(|| m.iter().position(|(u, t, _)| *u == unique && *t == ty));
+            let i = at.unwrap_or_else(|| {
+                let made = Buff {
+                    unique_hrid: s(unique),
+                    type_hrid: s(ty),
+                    type_ord: ord_of(ty),
+                    ratio_boost: 0.0,
+                    flat_boost: 0.0,
+                    duration: 0.0,
+                    multiplier_for_skill_hrid: s(""),
+                    multiplier_per_skill_level: f64::NAN,
+                    is_per_damage_dealt: false,
+                };
+                m.push((unique, ty, made));
+                m.len() - 1
+            });
+            m[i].2.clone()
+        });
+        b.ratio_boost = ratio;
+        b.flat_boost = flat;
+        b.duration = duration;
+        b
     }
 }
 

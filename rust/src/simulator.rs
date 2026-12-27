@@ -5,7 +5,7 @@
 use crate::ability::{Ability, AbilityEffect};
 use crate::buff::Buff;
 use crate::data::GameData;
-use crate::events::{Event, Kind, Ty, UnitRef};
+use crate::events::{DotTick, Event, HotTick, Kind, Ty, UnitRef};
 use crate::guild_trial::{GuildTrial, MAX_TIER};
 use crate::heap::MinHeap;
 use crate::js::{self, S};
@@ -89,6 +89,9 @@ pub struct TraceCfg {
     pub deep: bool,
 }
 
+/// What a cast needs of its ability: (hrid, effects, isSpecialAbility).
+type CastParts = (S, Rc<Vec<AbilityEffect>>, bool);
+
 pub struct Sim<'a> {
     pub data: &'a GameData,
     pub rng: Mulberry32,
@@ -124,7 +127,9 @@ pub struct Sim<'a> {
     events_processed: u64,
     ability_cache: AbilityCache,
     /// check_triggers' alive snapshot, kept to avoid an allocation per event.
-    alive_scratch: Vec<(usize, bool)>,
+    alive_scratch: Vec<usize>,
+    /// Blaze and Bloom's cast parts, built on first proc: they depend only on the game data.
+    proc_cache: [Option<CastParts>; 2],
 }
 
 impl<'a> Sim<'a> {
@@ -171,6 +176,7 @@ impl<'a> Sim<'a> {
             trace_out: Vec::new(),
             events_processed: 0,
             ability_cache: AbilityCache::default(),
+            proc_cache: [None, None],
             alive_scratch: Vec::new(),
         }
     }
@@ -275,8 +281,12 @@ impl<'a> Sim<'a> {
     }
 
     fn remove_from_heap(&mut self, id: u64) -> Option<Event> {
-        let len = self.heap.arr.len();
         let idx = self.heap.arr.iter().position(|e| e.id == id)?;
+        self.remove_at(idx)
+    }
+
+    fn remove_at(&mut self, idx: usize) -> Option<Event> {
+        let len = self.heap.arr.len();
         if idx == 0 {
             self.heap.pop()
         } else if idx == len - 1 {
@@ -318,9 +328,28 @@ impl<'a> Sim<'a> {
         self.remove_collected(ids)
     }
 
-    fn get_matching_type_and_source(&self, ty: Ty, i: usize) -> Option<&Event> {
+    /// getMatchingTypeAndSource then clearMatchingTypeAndSource for a stack expiry: the pending
+    /// one's amount, removed with the same heap moves as the two calls. A unit has at most one
+    /// (each apply takes the old and adds one; nothing else adds any), so the heap's hint of
+    /// where it sits is enough, and the scan is only for a hint gone stale or no expiry at all.
+    fn take_stack_expiry(&mut self, ty: Ty, i: usize) -> Option<f64> {
         let uid = self.units[i].uid;
-        self.heap.arr.iter().find(|e| e.ty() == ty && e.source().map(|r| r.uid) == Some(uid))
+        let is = |e: &Event| e.ty() == ty && e.source().map(|r| r.uid) == Some(uid);
+        let hint = crate::events::stack_slot(ty, i).and_then(|s| self.heap.stack_pos.get(s)).map(|&p| p as usize);
+        let idx = match hint.filter(|&p| self.heap.arr.get(p).is_some_and(is)) {
+            Some(p) => p,
+            None => self.heap.arr.iter().position(is)?,
+        };
+        #[cfg(test)]
+        assert_eq!(self.heap.arr.iter().filter(|e| is(e)).count(), 1, "one pending stack expiry per unit");
+        let amount = match self.heap.arr[idx].kind {
+            Kind::CurseExpiration { amount, .. } | Kind::FuryExpiration { amount, .. } | Kind::WeakenExpiration { amount, .. } => amount,
+            _ => 0.0,
+        };
+        if let Some(e) = self.remove_at(idx) {
+            self.track(&e, false);
+        }
+        Some(amount)
     }
 
     fn clear_matching_type_and_source(&mut self, ty: Ty, i: usize) -> bool {
@@ -348,7 +377,9 @@ impl<'a> Sim<'a> {
         self.clear_queue();
         let zr = self.zone.as_ref().map(|z| (z.hrid.clone(), z.difficulty_tier));
         let lr = self.lab.as_ref().map(|l| (l.monster_hrid.clone(), l.room_level));
+        let attack_summary = self.sim_result.attack_summary; // a request option, not a result
         self.sim_result = SimResult::new(zr, lr, self.n);
+        self.sim_result.attack_summary = attack_summary;
         self.trial_ended = false;
         self.trial_tier_start_time = 0.0;
         self.counted_dead_players.clear();
@@ -556,11 +587,13 @@ impl<'a> Sim<'a> {
                 let i = self.must(src, "autoAttack")?;
                 self.process_auto_attack(i)?
             }
-            Kind::ConsumableTick { src, hrid, hp, mp, total, cur } => {
+            Kind::ConsumableTick(t) => {
+                let HotTick { src, hrid, hp, mp, total, cur } = *t;
                 let i = self.must(src, "consumableTick")?;
                 self.process_consumable_tick(i, &hrid, hp, mp, total, cur)?
             }
-            Kind::DamageOverTime { src_hrid, target, damage, total, cur, style } => {
+            Kind::DamageOverTime(t) => {
+                let DotTick { src_hrid, target, damage, total, cur, style } = *t;
                 let t = self.must(target, "damageOverTime")?;
                 self.process_dot(&src_hrid, t, damage, total, cur, style)?
             }
@@ -901,7 +934,7 @@ impl<'a> Sim<'a> {
 
     fn lowest_hp_ally(&self, side: Side) -> Option<usize> {
         let hp_ratio = |i: usize| self.units[i].cd.current_hitpoints / self.units[i].cd.max_hitpoints;
-        self.alive_of(side).into_iter().reduce(|best, i| if hp_ratio(i) < hp_ratio(best) { i } else { best })
+        self.list(side)?.filter(|&i| self.units[i].alive()).reduce(|best, i| if hp_ratio(i) < hp_ratio(best) { i } else { best })
     }
 
     /// Each parry, hit or miss, heals the parrying side's lowest-HP% unit, itself included, for a flat amount [U].
@@ -946,12 +979,7 @@ impl<'a> Sim<'a> {
 
     fn apply_curse(&mut self, source: usize, target: usize) {
         let now = self.simulation_time;
-        let current = self.get_matching_type_and_source(Ty::CurseExpiration, target).map(|e| match e.kind {
-            Kind::CurseExpiration { amount, .. } => amount,
-            _ => 0.0,
-        });
-        let existing = current.unwrap_or(0.0);
-        self.clear_matching_type_and_source(Ty::CurseExpiration, target);
+        let existing = self.take_stack_expiry(Ty::CurseExpiration, target).unwrap_or(0.0);
         let amount = stack_value(existing, self.units[source].cd.cs.curse);
         let buff = Buff::synth("/buff_uniques/curse", "/buff_types/damage_taken", 0.0, amount, EXPIRE_15S);
         self.units[target].add_buff(&buff, Some(now), None);
@@ -961,12 +989,7 @@ impl<'a> Sim<'a> {
 
     fn apply_fury(&mut self, source: usize, did_hit: bool) {
         let now = self.simulation_time;
-        let current = self.get_matching_type_and_source(Ty::FuryExpiration, source).map(|e| match e.kind {
-            Kind::FuryExpiration { amount, .. } => amount,
-            _ => 0.0,
-        });
-        self.clear_matching_type_and_source(Ty::FuryExpiration, source);
-        let mut fury_amount = current.unwrap_or(0.0);
+        let mut fury_amount = self.take_stack_expiry(Ty::FuryExpiration, source).unwrap_or(0.0);
         if did_hit {
             fury_amount = js::min(fury_amount + 1.0, 5.0);
         } else {
@@ -986,12 +1009,7 @@ impl<'a> Sim<'a> {
 
     fn apply_weaken(&mut self, source: usize, target: usize) {
         let now = self.simulation_time;
-        let current = self.get_matching_type_and_source(Ty::WeakenExpiration, source).map(|e| match e.kind {
-            Kind::WeakenExpiration { amount, .. } => amount,
-            _ => 0.0,
-        });
-        let existing = current.unwrap_or(0.0);
-        self.clear_matching_type_and_source(Ty::WeakenExpiration, source);
+        let existing = self.take_stack_expiry(Ty::WeakenExpiration, source).unwrap_or(0.0);
         let amount = stack_value(existing, self.units[target].cd.cs.weaken);
         let buff = Buff::synth("/buff_uniques/weaken", "/buff_types/damage", -amount, 0.0, EXPIRE_15S);
         self.units[source].add_buff(&buff, Some(now), None);
@@ -1003,7 +1021,7 @@ impl<'a> Sim<'a> {
     /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
     /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
     fn apply_expose(&mut self, source: usize, target: usize) {
-        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).iter().map(|(r, _)| r).sum();
+        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
         if expose <= 0.0 {
             return;
         }
@@ -1459,7 +1477,7 @@ impl<'a> Sim<'a> {
         }
         if cur < total {
             let r = self.uref(i);
-            self.add(now + HOT_TICK_INTERVAL, Kind::ConsumableTick { src: r, hrid: hrid.clone(), hp, mp, total, cur: cur + 1.0 });
+            self.add(now + HOT_TICK_INTERVAL, Kind::ConsumableTick(Box::new(HotTick { src: r, hrid: hrid.clone(), hp, mp, total, cur: cur + 1.0 })));
         }
         Ok(())
     }
@@ -1475,7 +1493,7 @@ impl<'a> Sim<'a> {
             let r = self.uref(t);
             self.add(
                 now + DOT_TICK_INTERVAL,
-                Kind::DamageOverTime { src_hrid: src_hrid.clone(), target: r, damage, total, cur: cur + 1.0, style },
+                Kind::DamageOverTime(Box::new(DotTick { src_hrid: src_hrid.clone(), target: r, damage, total, cur: cur + 1.0, style })),
             );
         }
         if self.units[t].cd.current_hitpoints == 0.0 {
@@ -1533,6 +1551,10 @@ impl<'a> Sim<'a> {
     // ---- triggers and consumables ----
 
     fn check_triggers(&mut self) -> R {
+        // A trial has no consumables: check_triggers_for_unit answers false for every unit.
+        if self.trial.is_some() {
+            return Ok(());
+        }
         loop {
             let mut triggered = false;
             let mut alive = std::mem::take(&mut self.alive_scratch);
@@ -1540,9 +1562,13 @@ impl<'a> Sim<'a> {
                 // Each side's range and snapshot are taken after the previous side's triggers ran, as before.
                 let Some(r) = self.list(side) else { continue };
                 alive.clear();
-                alive.extend(r.map(|i| (i, self.units[i].alive())));
-                for &(i, a) in &alive {
-                    if a && self.check_triggers_for_unit(i)? {
+                // A unit with no food or drink answers false, so only the others are visited.
+                alive.extend(r.filter(|&i| {
+                    let u = &self.units[i];
+                    u.alive() && u.food.iter().chain(&u.drinks).any(Option::is_some)
+                }));
+                for &i in &alive {
+                    if self.check_triggers_for_unit(i)? {
                         triggered = true;
                     }
                 }
@@ -1558,13 +1584,22 @@ impl<'a> Sim<'a> {
         if self.units[i].cd.current_hitpoints <= 0.0 {
             return Err("Checking triggers for a dead unit".into());
         }
-        let own = self.side_of(i);
-        let opp = Self::other(own);
-        let target = self.get_target(opp);
         if self.trial.is_some() {
             return Ok(false);
         }
+        let own = self.side_of(i);
+        let opp = Self::other(own);
+        // Found on first need: no consumable changes who is alive on the other side.
+        let mut target: Option<Option<usize>> = None;
         let now = self.simulation_time;
+        let key = self.units[i].consumable_key();
+        let quiet = self.units[i].consumable_quiet.is_some_and(|(k, until)| k == key && now < until);
+        // Under test the pass runs anyway, to check that a quiet unit indeed fires nothing.
+        if quiet && !cfg!(test) {
+            return Ok(false);
+        }
+        // Rememberable: every ready slot waits on the unit's own HP/MP; `until`: the first cooldown to end.
+        let (mut own_only, mut until, mut any_due) = (true, f64::INFINITY, false);
         let mut triggered = false;
         for drink in [false, true] {
             let len = if drink { self.units[i].drinks.len() } else { self.units[i].food.len() };
@@ -1573,18 +1608,27 @@ impl<'a> Sim<'a> {
                     let u = &self.units[i];
                     let c = if drink { u.drinks[k].as_ref() } else { u.food[k].as_ref() };
                     match c {
-                        None => false,
-                        Some(c) => {
-                            c.ready(now, u)
-                                && all_active(&c.triggers, u, target.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now, &[])?
+                        Some(c) if c.ready(now, u) => {
+                            own_only &= c.own_hp_mp;
+                            let t = *target.get_or_insert_with(|| self.get_target(opp));
+                            all_active(&c.triggers, u, t.map(|t| &self.units[t]), self.slice(own), self.slice(opp), now, &[])?
                         }
+                        Some(c) => {
+                            until = js::min(until, c.ready_at(u));
+                            false
+                        }
+                        None => false,
                     }
                 };
+                any_due |= should;
                 if should && self.try_use_consumable(i, drink, k) {
                     triggered = true;
                 }
             }
         }
+        #[cfg(test)]
+        assert!(!(quiet && any_due), "a quiet unit fired a consumable");
+        self.units[i].consumable_quiet = (own_only && !any_due && now < until).then_some((key, until));
         Ok(triggered)
     }
 
@@ -1628,14 +1672,14 @@ impl<'a> Sim<'a> {
             let r = self.uref(i);
             self.add(
                 now + HOT_TICK_INTERVAL,
-                Kind::ConsumableTick {
+                Kind::ConsumableTick(Box::new(HotTick {
                     src: r,
                     hrid: c.hrid.clone(),
                     hp: c.hitpoint_restore,
                     mp: c.manapoint_restore,
                     total: c.recovery_duration / HOT_TICK_INTERVAL,
                     cur: 1.0,
-                },
+                })),
             );
         }
 
@@ -1655,6 +1699,14 @@ impl<'a> Sim<'a> {
     }
 
     // ---- abilities ----
+
+    fn proc_parts(&mut self, k: usize, name: &str) -> R<CastParts> {
+        if self.proc_cache[k].is_none() {
+            let a = Ability::new(self.data, name, 1.0, None)?;
+            self.proc_cache[k] = Some((a.hrid, a.effects, a.is_special_ability));
+        }
+        Ok(self.proc_cache[k].clone().expect("just filled"))
+    }
 
     fn try_use_ability(&mut self, src0: usize, slot: usize) -> R<bool> {
         self.units[src0].charge_end = None;
@@ -1683,15 +1735,13 @@ impl<'a> Sim<'a> {
         }
 
         // The cast, then Blaze and Bloom procs: at most three, so no heap Vec per cast.
-        let mut todo: [Option<(S, Rc<Vec<AbilityEffect>>, bool)>; 3] = [Some((hrid, effects, is_special)), None, None];
+        let mut todo: [Option<CastParts>; 3] = [Some((hrid, effects, is_special)), None, None];
         // Blaze/Bloom: guarded by `> 0 &&`, so no draw when the stat is 0.
         if self.units[src0].cd.cs.blaze > 0.0 && self.rng.next_f64() < self.units[src0].cd.cs.blaze {
-            let a = Ability::new(self.data, "blaze", 1.0, None)?;
-            todo[1] = Some((a.hrid, a.effects, a.is_special_ability));
+            todo[1] = Some(self.proc_parts(0, "blaze")?);
         }
         if self.units[src0].cd.cs.bloom > 0.0 && self.rng.next_f64() < self.units[src0].cd.cs.bloom {
-            let a = Ability::new(self.data, "bloom", 1.0, None)?;
-            todo[2] = Some((a.hrid, a.effects, a.is_special_ability));
+            todo[2] = Some(self.proc_parts(1, "bloom")?);
         }
 
         // Talisman Echo: "On ability cast, {value} chance to repeat the ability's damage or healing at half
@@ -1946,14 +1996,14 @@ impl<'a> Sim<'a> {
                     let tr = self.uref(target);
                     self.add(
                         now + DOT_TICK_INTERVAL,
-                        Kind::DamageOverTime {
+                        Kind::DamageOverTime(Box::new(DotTick {
                             src_hrid: sh.clone(),
                             target: tr,
                             damage: r.damage_done * e.damage_over_time_ratio,
                             total: e.damage_over_time_duration / DOT_TICK_INTERVAL,
                             cur: 1.0,
                             style: e.combat_style_hrid.clone(),
-                        },
+                        })),
                     );
                 }
                 // Stun/blind/silence: guarded by `didHit && chance > 0 &&`, so no draw otherwise.

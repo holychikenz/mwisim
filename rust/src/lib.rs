@@ -217,6 +217,11 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         (None, None) => Vec::new(),
     };
     let party: Vec<Buff> = req.party_buffs.iter().map(Buff::raw).collect::<Result<_, _>>().map_err(twin_only)?;
+    let attack_summary = match req.attack_detail.as_deref() {
+        None | Some("histogram") => false,
+        Some("summary") => true,
+        Some(d) => return Err(twin_only(format!("twin: attackDetail must be \"histogram\" or \"summary\", got {d:?}"))),
+    };
     let limit = if trial_req.is_some() { TRIAL_DURATION_NS } else { req.simulation_time_limit.unwrap_or(f64::NAN) };
     let run_limits = match &req.run_limits {
         None => None,
@@ -248,6 +253,7 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         let lab_state = lab.map(|l| simulator::Lab::new(&l.labyrinth_hrid, l.room_level));
         let mut sim = Sim::new(data, players, zone.take(), trial, lab_state, Mulberry32::new(state));
         sim.trace = req.trace.as_ref().map(|t| TraceCfg { from: t.from, to: t.to, deep: t.deep });
+        sim.sim_result.attack_summary = attack_summary;
         let has_progress = progress.is_some();
         let mut beat = |f: f64| {
             if let Some(p) = progress.as_mut() {

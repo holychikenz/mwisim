@@ -193,6 +193,10 @@ pub struct Request {
     pub iterations: Option<u32>,
     #[serde(default)]
     pub trace: Option<TraceReq>,
+    /// `attacks` cells: "histogram" (the default, a count per damage value) or "summary"
+    /// ({damage, hits, misses}, all any reader takes from the histogram).
+    #[serde(default)]
+    pub attack_detail: Option<String>,
 }
 
 /// `player_details` / `monster_details`: derived stats only, no simulation.

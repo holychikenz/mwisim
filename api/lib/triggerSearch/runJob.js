@@ -20,7 +20,8 @@ const { runTwin, twinRunRequest } = await import('../../../shared/twinEngine.js'
  */
 function twinRun(twin, { playersData: players, zoneConfig: zone, labyrinthConfig, extraBuffs: partyBuffs, simulationTimeLimit }) {
   const labyrinth = labyrinthConfig && { ...labyrinthConfig, crates: labyrinthConfig.crates || [] };
-  return runTwin(twin, twinRunRequest({ players, partyBuffs, zone, labyrinth, simulationTimeLimit }));
+  // 'summary': scoreSimResult only totals the damage, so the per-value histogram is not asked for.
+  return runTwin(twin, twinRunRequest({ players, partyBuffs, zone, labyrinth, simulationTimeLimit, attackDetail: 'summary' }));
 }
 
 /** One pool job, seeded and scored, on the twin backend `twin` ({ run }). */
