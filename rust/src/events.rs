@@ -94,6 +94,17 @@ pub struct Event {
     pub kind: Kind,
 }
 
+/// The heap's hint slot for a unit's one pending curse, weaken or fury expiry.
+pub fn stack_slot(ty: Ty, unit: usize) -> Option<usize> {
+    let k = match ty {
+        Ty::CurseExpiration => 0,
+        Ty::WeakenExpiration => 1,
+        Ty::FuryExpiration => 2,
+        _ => return None,
+    };
+    Some(unit * 3 + k)
+}
+
 impl Event {
     pub fn ty(&self) -> Ty {
         match &self.kind {

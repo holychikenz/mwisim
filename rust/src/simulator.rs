@@ -330,11 +330,16 @@ impl<'a> Sim<'a> {
 
     /// getMatchingTypeAndSource then clearMatchingTypeAndSource for a stack expiry: the pending
     /// one's amount, removed with the same heap moves as the two calls. A unit has at most one
-    /// (each apply takes the old and adds one; nothing else adds any), so the scan stops there.
+    /// (each apply takes the old and adds one; nothing else adds any), so the heap's hint of
+    /// where it sits is enough, and the scan is only for a hint gone stale or no expiry at all.
     fn take_stack_expiry(&mut self, ty: Ty, i: usize) -> Option<f64> {
         let uid = self.units[i].uid;
         let is = |e: &Event| e.ty() == ty && e.source().map(|r| r.uid) == Some(uid);
-        let idx = self.heap.arr.iter().position(is)?;
+        let hint = crate::events::stack_slot(ty, i).and_then(|s| self.heap.stack_pos.get(s)).map(|&p| p as usize);
+        let idx = match hint.filter(|&p| self.heap.arr.get(p).is_some_and(is)) {
+            Some(p) => p,
+            None => self.heap.arr.iter().position(is)?,
+        };
         #[cfg(test)]
         assert_eq!(self.heap.arr.iter().filter(|e| is(e)).count(), 1, "one pending stack expiry per unit");
         let amount = match self.heap.arr[idx].kind {
