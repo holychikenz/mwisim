@@ -18,6 +18,7 @@ import achievementTierDetailMap from '../../../src/combatsimulator/data/achievem
 import achievementDetailMap from '../../../src/combatsimulator/data/achievementDetailMap.json';
 import labyrinthCrateDetailMap from '../../../src/combatsimulator/data/labyrinthCrateDetailMap.json';
 import enhancementMultipliers from '../../../src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json';
+import talismanModifierDetailMap from '../../../src/combatsimulator/data/talismanModifierDetailMap.json';
 import guildTrialDetailMap from '../../../src/combatsimulator/data/guildTrialDetailMap.json';
 
 // Derive the combat-zone list from actionDetailMap (mirrors the Express
@@ -87,6 +88,7 @@ export function buildGameData() {
     achievements: achievementDetailMap,
     labCrates: labyrinthCrateDetailMap,
     enhancementMultipliers,
+    talismanModifiers: talismanModifierDetailMap,
     guildTrials: buildGuildTrials()
   };
 }
@@ -129,6 +131,14 @@ export function getAuras(abilities) {
   if (!abilities) return [];
   return Object.values(abilities)
     .filter(ability => ability.isSpecialAbility && isPlayerAbility(ability.hrid))
+    .sort((a, b) => (a.sortIndex || 0) - (b.sortIndex || 0));
+}
+
+// Get the lines a combat talisman can carry (the engine refuses a skilling one)
+export function getCombatTalismanModifiers(talismanModifiers) {
+  if (!talismanModifiers) return [];
+  return Object.values(talismanModifiers)
+    .filter(m => m.talismanTypeHrid === '/talisman_types/combat')
     .sort((a, b) => (a.sortIndex || 0) - (b.sortIndex || 0));
 }
 

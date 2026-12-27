@@ -14,13 +14,13 @@ import {
   UnstyledButton
 } from '@mantine/core';
 import { Select } from './SearchSelect';
-import { getFood, getDrinks, getCombatAbilities, getAuras } from '../hooks/useGameData';
+import { getFood, getDrinks, getCombatAbilities, getAuras, getCombatTalismanModifiers } from '../hooks/useGameData';
 import { TriggerEditor } from './TriggerEditor';
 import { CharacterBonuses } from './CharacterBonuses';
 import { EntityIcon } from './EntityIcon';
 import { useImages } from '../hooks/useImages';
 import { iconPath } from '../utils/icons';
-import { withAbilities } from '../utils/characterStore';
+import { withAbilities, withTalisman } from '../utils/characterStore';
 
 const SKILL_NAMES = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
 
@@ -34,6 +34,7 @@ const EQUIPMENT_SLOTS = [
   { key: '/equipment_types/two_hand', label: 'Two Hand' },
   { key: '/equipment_types/off_hand', label: 'Off Hand' },
   { key: '/equipment_types/pouch', label: 'Pouch' },
+  { key: '/equipment_types/belt', label: 'Belt' },
   { key: '/equipment_types/back', label: 'Back' },
   { key: '/equipment_types/neck', label: 'Neck' },
   { key: '/equipment_types/earrings', label: 'Earrings' },
@@ -42,14 +43,13 @@ const EQUIPMENT_SLOTS = [
 ];
 
 // Paper-doll order: armour down the left, jewellery beside it, weapons last.
-// `null` leaves a cell empty so the weapon row starts on its own line.
 const DOLL_ORDER = [
   'head', 'neck', 'earrings',
   'body', 'back', 'ring',
   'legs', 'hands', 'charm',
-  'feet', 'pouch', null,
+  'feet', 'pouch', 'belt',
   'main_hand', 'two_hand', 'off_hand'
-].map(k => (k ? EQUIPMENT_SLOTS.find(s => s.key === `/equipment_types/${k}`) : null));
+].map(k => EQUIPMENT_SLOTS.find(s => s.key === `/equipment_types/${k}`));
 
 // Image mode's cells, laid out as the game's own loadout screen. A cell may
 // cover several equipment types: the weapon cell holds a one- or a two-hander.
@@ -61,6 +61,83 @@ const ICON_DOLL = [
   null, gearCell('Feet', 'feet'), gearCell('Belt', 'belt'), null, gearCell('Charm', 'charm')
 ];
 const wornKey = (equipment, keys) => keys.find(k => equipment[k]?.itemHrid) ?? keys[0];
+
+// How many talismans the worn belt holds (1-3; none without a belt), as the engine reads it.
+const talismanSlots = (items, equipment) =>
+  items?.[equipment['/equipment_types/belt']?.itemHrid]?.equipmentDetail?.combatStats?.talismanSlots || 0;
+const MAX_TALISMAN_LINES = 4; // talismanInfo.maxModifierCount in the game's client data
+
+function gradeText(modifier, grade) {
+  const value = modifier?.gradeValues[grade - 1];
+  if (value == null) return '';
+  const shown = modifier.isPercent ? `${Number((value * 100).toFixed(3))}%` : value;
+  return `${value > 0 ? '+' : ''}${shown}`;
+}
+
+function talismanSummary(talisman, modifiers) {
+  return (talisman?.modifiers || [])
+    .map(({ hrid, grade }) => `${modifiers?.[hrid]?.name || hrid.split('/').pop()} ${gradeText(modifiers?.[hrid], grade)}`.trim())
+    .join(', ');
+}
+
+// One talisman's editor: up to four lines, each a modifier and its grade.
+function TalismanPicker({ modifiers, talisman, label, onChange, onClose }) {
+  const lines = talisman?.modifiers || [];
+  const options = useMemo(
+    () => getCombatTalismanModifiers(modifiers).map(m => ({ value: m.hrid, label: m.name })),
+    [modifiers]
+  );
+  const setLine = (i, line) => onChange(line ? [...lines.slice(0, i), line, ...lines.slice(i + 1)] : lines.filter((_, j) => j !== i));
+
+  return (
+    <div className="gear-picker">
+      <Stack gap={6}>
+        {Array.from({ length: Math.min(MAX_TALISMAN_LINES, lines.length + 1) }, (_, i) => {
+          const line = lines[i];
+          return (
+            <Group key={i} gap="xs" align="flex-end" wrap="nowrap">
+              <Select
+                label={i === 0 ? label : undefined}
+                aria-label={`${label} line ${i + 1}`}
+                data={options}
+                value={line?.hrid || null}
+                onChange={(v) => setLine(i, v ? { hrid: v, grade: line?.grade || 1 } : null)}
+                searchable
+                clearable
+                placeholder={line ? 'Removed from the game' : 'Add a modifier'}
+                size="xs"
+                style={{ flex: 1 }}
+              />
+              {line && (
+                <Select
+                  label={i === 0 ? 'Grade' : undefined}
+                  aria-label={`${label} line ${i + 1} grade`}
+                  data={(modifiers?.[line.hrid]?.gradeValues || []).map((_, g) => ({
+                    value: String(g + 1),
+                    label: `${g + 1} (${gradeText(modifiers[line.hrid], g + 1)})`
+                  }))}
+                  value={String(line.grade)}
+                  onChange={(v) => v && setLine(i, { ...line, grade: Number(v) })}
+                  allowDeselect={false}
+                  size="xs"
+                  w={112}
+                />
+              )}
+            </Group>
+          );
+        })}
+      </Stack>
+      <Group justify="space-between" mt={6}>
+        {lines.length ? (
+          <Button size="compact-xs" variant="subtle" color="red" onClick={() => onChange([])}>
+            Unequip
+          </Button>
+        ) : <span />}
+        <Button size="compact-xs" variant="default" onClick={onClose}>Done</Button>
+      </Group>
+    </div>
+  );
+}
 
 // One slot's editor: searchable item list, enhancement level, unequip.
 function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
@@ -115,16 +192,17 @@ function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
 
 // Text mode's paper doll: a 3-column grid of slot tiles. Clicking a tile selects
 // it and opens one picker beneath the grid; clicking it again closes it.
-function GearDoll({ items, equipment, onChange }) {
+function GearDoll({ items, equipment, onChange, modifiers, talismans, onTalismanChange }) {
   const [editing, setEditing] = useState(null);
   const slot = editing ? EQUIPMENT_SLOTS.find(s => s.key === editing) : null;
   const slotKeys = useMemo(() => [editing], [editing]);
+  const slotCount = talismanSlots(items, equipment);
+  const [talisman, setTalisman] = useState(null);
 
   return (
     <Stack gap="xs">
       <div className="gear-doll">
-        {DOLL_ORDER.map((s, i) => {
-          if (!s) return <div key={`gap-${i}`} />;
+        {DOLL_ORDER.map((s) => {
           const hrid = equipment[s.key]?.itemHrid;
           const enh = equipment[s.key]?.enhancementLevel || 0;
           const name = hrid ? (items?.[hrid]?.name || hrid.split('/').pop()) : null;
@@ -159,6 +237,37 @@ function GearDoll({ items, equipment, onChange }) {
           keys={slotKeys}
           onChange={onChange}
           onClose={() => setEditing(null)}
+        />
+      )}
+      <Text size="sm" fw={600}>Talismans</Text>
+      {slotCount === 0 && <Text size="xs" c="dimmed">Equip a belt to use talismans.</Text>}
+      <div className="gear-doll">
+        {Array.from({ length: slotCount }, (_, i) => {
+          const summary = talismanSummary(talismans?.[i], modifiers);
+          return (
+            <UnstyledButton
+              key={i}
+              className="gear-tile"
+              data-empty={!summary || undefined}
+              data-open={talisman === i || undefined}
+              onClick={() => setTalisman(t => (t === i ? null : i))}
+              aria-pressed={talisman === i}
+              title={`Talisman ${i + 1}: ${summary || 'empty'}`}
+            >
+              <Text size="10px" c="dimmed" tt="uppercase" style={{ letterSpacing: '0.06em' }}>Talisman {i + 1}</Text>
+              <Text size="xs" fw={summary ? 500 : 400} c={summary ? undefined : 'dimmed'} truncate>{summary || 'empty'}</Text>
+            </UnstyledButton>
+          );
+        })}
+      </div>
+      {talisman != null && talisman < slotCount && (
+        <TalismanPicker
+          key={talisman}
+          modifiers={modifiers}
+          talisman={talismans?.[talisman]}
+          label={`Talisman ${talisman + 1}`}
+          onChange={(lines) => onTalismanChange(talisman, lines)}
+          onClose={() => setTalisman(null)}
         />
       )}
     </Stack>
@@ -306,7 +415,8 @@ function AbilitySlot({ index, abilities, selected, onChange, onTriggersChange, l
 
 // One square of the image-mode loadout: the icon (or the name, for the few
 // things the game has no art for), a corner badge, and a cog for its triggers.
-function IconTile({ hrid, name, label, badge, badgeSide = 'right', open, onClick, triggerCount, onTriggers }) {
+// `art` replaces the icon for something that is not a single engine id.
+function IconTile({ hrid, art, name, label, badge, badgeSide = 'right', open, onClick, triggerCount, onTriggers }) {
   const text = hrid ? `${label}: ${name}${badge ? ` ${badge}` : ''}` : `${label}: empty`;
   return (
     <div className="icon-slot">
@@ -319,7 +429,7 @@ function IconTile({ hrid, name, label, badge, badgeSide = 'right', open, onClick
         title={text}
         onClick={onClick}
       >
-        {iconPath(hrid) ? <EntityIcon hrid={hrid} /> : <Text size="xs" ta="center">{hrid ? name : label}</Text>}
+        {art || (iconPath(hrid) ? <EntityIcon hrid={hrid} /> : <Text size="xs" ta="center">{hrid ? name : label}</Text>)}
         {hrid && badge && <span className="icon-tile-badge" data-side={badgeSide}>{badge}</span>}
       </UnstyledButton>
       {hrid && onTriggers && (
@@ -340,9 +450,10 @@ function IconTile({ hrid, name, label, badge, badgeSide = 'right', open, onClick
 // Image mode's loadout: equipment, abilities and consumables in one panel, as on
 // the game's loadout screen. One editor is open at a time, under its section;
 // a cog opens the same editor with the triggers unfolded.
-function IconLoadout({ items, abilities, player, onEquipmentChange, renderAbility, renderConsumable, hideConsumables }) {
+function IconLoadout({ items, abilities, modifiers, player, onEquipmentChange, onTalismanChange, renderAbility, renderConsumable, hideConsumables }) {
   const [editing, setEditing] = useState(null); // { kind, index, triggers }
   const close = () => setEditing(null);
+  const slotCount = talismanSlots(items, player.equipment);
   const isOpen = (kind, index) => editing?.kind === kind && editing.index === index;
   const toggle = (kind, index, triggers = false) =>
     setEditing(isOpen(kind, index) && editing.triggers === triggers ? null : { kind, index, triggers });
@@ -400,6 +511,41 @@ function IconLoadout({ items, abilities, player, onEquipmentChange, renderAbilit
           equipment={player.equipment}
           {...ICON_DOLL[editing.index]}
           onChange={onEquipmentChange}
+          onClose={close}
+        />
+      )}
+
+      <Text size="sm" fw={600} mt="xs">Talismans</Text>
+      {slotCount === 0 && <Text size="xs" c="dimmed">Equip a belt to use talismans.</Text>}
+      <div className="icon-grid">
+        {Array.from({ length: slotCount }, (_, i) => {
+          const talisman = player.talismans?.[i];
+          const lineCount = Math.min(MAX_TALISMAN_LINES, talisman?.modifiers.length || 0);
+          return (
+            <IconTile
+              key={i}
+              hrid={lineCount ? talisman.modifiers[0].hrid : null}
+              name={talismanSummary(talisman, modifiers)}
+              label={`Talisman ${i + 1}`}
+              art={lineCount > 0 && (
+                <span className="talisman-art">
+                  <img src={`icons/misc/talisman_${lineCount}.svg`} alt="" />
+                  <img src="icons/misc/combat.svg" alt="" />
+                </span>
+              )}
+              open={isOpen('talisman', i)}
+              onClick={() => toggle('talisman', i)}
+            />
+          );
+        })}
+      </div>
+      {editing?.kind === 'talisman' && editing.index < slotCount && (
+        <TalismanPicker
+          key={editing.index}
+          modifiers={modifiers}
+          talisman={player.talismans?.[editing.index]}
+          label={`Talisman ${editing.index + 1}`}
+          onChange={(lines) => onTalismanChange(editing.index, lines)}
           onClose={close}
         />
       )}
@@ -482,6 +628,10 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
       ...player,
       equipment: newEquipment
     });
+  }, [player, onPlayerChange]);
+
+  const handleTalismanChange = useCallback((index, modifiers) => {
+    onPlayerChange(withTalisman(player, index, modifiers));
   }, [player, onPlayerChange]);
 
   const handleFoodChange = useCallback((index, itemHrid) => {
@@ -726,14 +876,23 @@ export function PlayerConfig({ gameData, player, onPlayerChange, hideConsumables
             <IconLoadout
               items={items}
               abilities={abilities}
+              modifiers={gameData?.talismanModifiers}
               player={player}
               onEquipmentChange={handleEquipmentChange}
+              onTalismanChange={handleTalismanChange}
               renderAbility={renderAbility}
               renderConsumable={renderConsumable}
               hideConsumables={hideConsumables}
             />
           ) : (
-            <GearDoll items={items} equipment={player.equipment} onChange={handleEquipmentChange} />
+            <GearDoll
+              items={items}
+              equipment={player.equipment}
+              onChange={handleEquipmentChange}
+              modifiers={gameData?.talismanModifiers}
+              talismans={player.talismans}
+              onTalismanChange={handleTalismanChange}
+            />
           )}
         </>
       </Tabs.Panel>

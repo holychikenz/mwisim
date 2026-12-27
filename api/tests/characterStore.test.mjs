@@ -38,7 +38,8 @@ const {
   mainSlotRef,
   withAbilities,
   dropLegacyEmptyTriggers,
-  TRIGGER_MEMORY_MARKER_KEY
+  TRIGGER_MEMORY_MARKER_KEY,
+  withTalisman
 } = await import('../../ui/src/utils/characterStore.js');
 const {
   deleteLoadoutEverywhere,
@@ -688,4 +689,14 @@ test('talismans survive a store write and the resolve/split round trip; none mea
   assert.deepEqual(p.talismans, talismans);
   assert.deepEqual(splitPlayer(p).loadout.talismans, talismans);
   assert.ok(!('talismans' in resolvePlayer(createCharacter(), createLoadout())));
+});
+
+test('withTalisman keeps belt slots in place and drops trailing empty talismans', () => {
+  const smite = [{ hrid: '/talisman_modifiers/smite', grade: 3 }];
+  const third = withTalisman({}, 2, smite);
+  assert.deepEqual(third.talismans, [{ modifiers: [] }, { modifiers: [] }, { modifiers: smite }]);
+  const both = withTalisman(third, 0, smite);
+  assert.deepEqual(withTalisman(both, 2, []).talismans, [{ modifiers: smite }]);
+  assert.deepEqual(withTalisman(third, 2, []).talismans, []);
+  assert.deepEqual(third.talismans[0], { modifiers: [] }, 'the input is not mutated');
 });

@@ -272,6 +272,18 @@ export function withAbilities(player, abilities) {
 }
 
 /**
+ * `player` with `modifiers` ([{ hrid, grade }]) on the talisman in belt slot `index`. Earlier slots are padded
+ * with empty talismans, since position decides what the belt has room for; trailing empty ones are dropped.
+ */
+export function withTalisman(player, index, modifiers) {
+  const talismans = [...(player?.talismans || [])];
+  while (talismans.length <= index) talismans.push({ modifiers: [] });
+  talismans[index] = { modifiers };
+  while (talismans.length && !talismans[talismans.length - 1].modifiers.length) talismans.pop();
+  return { ...player, talismans };
+}
+
+/**
  * The inverse of resolvePlayer: two PARTIALS to be merged onto the stored
  * halves. Ability levels route to the character, slot ordering and triggers to
  * the loadout, and the guildShrines tri-state is mirrored rather than defaulted.

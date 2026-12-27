@@ -10,10 +10,10 @@
 import { simulableZones } from '../utils/zones.js';
 import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
 
-/** The 14 slots PlayerConfig's paper doll offers, in its order. */
+/** The 15 slots PlayerConfig's paper doll offers, in its order. */
 export const SLOTS = [
   'head', 'body', 'legs', 'feet', 'hands', 'main_hand', 'two_hand', 'off_hand',
-  'pouch', 'back', 'neck', 'earrings', 'ring', 'charm',
+  'pouch', 'belt', 'back', 'neck', 'earrings', 'ring', 'charm',
 ];
 
 export const SKILLS = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];

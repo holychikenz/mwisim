@@ -76,13 +76,13 @@ const commit = (state, out) => ({ ...state, ...out.next });
 const player = (state, characterId, loadoutName) => store.resolveRef(state.characters, { characterId, loadoutName });
 const eqOf = (state, slot, cid = 'ada', lo = 'tank') => player(state, cid, lo).equipment[E(slot)];
 
-test('1: catalog matches useGameData filters; 14 slots', () => {
+test('1: catalog matches useGameData filters; 15 slots', () => {
   const c = catalog(gameData);
   assert.equal(c.food.length, getFood(gameData.items).length);
   assert.equal(c.drinks.length, getDrinks(gameData.items).length);
   assert.equal(c.auras.length, getAuras(gameData.abilities).length);
   assert.equal(c.abilities.length, getCombatAbilities(gameData.abilities).length);
-  assert.equal(SLOTS.length, 14);
+  assert.equal(SLOTS.length, 15);
   assert.equal(catalog(gameData), c, 'cached per gameData');
 });
 
