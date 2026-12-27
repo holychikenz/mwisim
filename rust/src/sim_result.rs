@@ -77,22 +77,44 @@ pub fn opt_str(v: &Option<S>) -> J {
     }
 }
 
-/// An insertion-ordered object.
+/// An insertion-ordered object. Past `SCAN_MAX` keys (a guild trial's per-player maps) a hash
+/// index finds the slot; it is only a hint, checked against the entry, so `.0` stays the truth.
 #[derive(Clone, Debug)]
-pub struct OMap<V>(pub Vec<(String, V)>);
+pub struct OMap<V>(pub Vec<(String, V)>, crate::js::FastMap<String, usize>);
+
+const SCAN_MAX: usize = 8;
 
 impl<V> Default for OMap<V> {
     fn default() -> Self {
-        OMap(Vec::new())
+        OMap(Vec::new(), Default::default())
     }
 }
 
 impl<V> OMap<V> {
+    fn hinted(&self, k: &str) -> Option<usize> {
+        self.1.get(k).copied().filter(|&i| self.0.get(i).is_some_and(|(kk, _)| kk == k))
+    }
+    fn scan(&self, k: &str) -> Option<usize> {
+        self.0.iter().position(|(kk, _)| kk == k)
+    }
+    /// The slot of `k`, learning it for next time when the map is past scanning size.
+    fn find(&mut self, k: &str) -> Option<usize> {
+        if self.0.len() <= SCAN_MAX {
+            return self.scan(k);
+        }
+        if let Some(i) = self.hinted(k) {
+            return Some(i);
+        }
+        let i = self.scan(k)?;
+        self.1.insert(k.to_string(), i);
+        Some(i)
+    }
     pub fn get(&self, k: &str) -> Option<&V> {
-        self.0.iter().find(|(kk, _)| kk == k).map(|(_, v)| v)
+        let i = if self.0.len() <= SCAN_MAX { self.scan(k) } else { self.hinted(k).or_else(|| self.scan(k)) };
+        i.map(|i| &self.0[i].1)
     }
     pub fn entry(&mut self, k: &str, init: impl FnOnce() -> V) -> &mut V {
-        let i = match self.0.iter().position(|(kk, _)| kk == k) {
+        let i = match self.find(k) {
             Some(i) => i,
             None => {
                 self.0.push((k.to_string(), init()));
@@ -108,7 +130,7 @@ impl<V> OMap<V> {
 
 impl<V> OMap<V> {
     pub fn put(&mut self, k: &str, v: V) {
-        match self.0.iter().position(|(kk, _)| kk == k) {
+        match self.find(k) {
             Some(i) => self.0[i].1 = v,
             None => self.0.push((k.to_string(), v)),
         }
@@ -130,10 +152,27 @@ fn bump(m: &mut OMap<f64>, k: &str, amount: f64) {
 pub struct HitCounts {
     pub m: OMap<f64>,
     idx: crate::js::FastMap<u64, usize>,
+    /// attackDetail "summary": the tally as its readers reduce it, kept instead of `m`.
+    damage: f64,
+    hits: f64,
+    misses: f64,
 }
 
 impl HitCounts {
-    fn add(&mut self, hit: Hit) {
+    fn add(&mut self, hit: Hit, summary: bool) {
+        if summary {
+            match hit {
+                Hit::Miss => self.misses += 1.0,
+                Hit::Dmg(x) => {
+                    self.hits += 1.0;
+                    // Readers skip a non-finite damage key but still count the hit.
+                    if x.is_finite() {
+                        self.damage += x;
+                    }
+                }
+            }
+            return;
+        }
         // num_key folds -0 into "0" and every NaN into "NaN"; fold the bit keys the same way.
         let k = match hit {
             Hit::Miss => u64::MAX - 1,
@@ -215,6 +254,9 @@ pub struct SimResult {
     pub experience_gained: OMap<[f64; 7]>,
     pub encounters: f64,
     pub attacks: OMap<OMap<OMap<HitCounts>>>,
+    /// Request `attackDetail: "summary"`: each `attacks` cell is {damage, hits, misses}, not a
+    /// count per damage value.
+    pub attack_summary: bool,
     pub consumables_used: OMap<OMap<f64>>,
     pub hitpoints_gained: OMap<OMap<f64>>,
     pub healing_done: OMap<OMap<f64>>,
@@ -273,6 +315,7 @@ impl SimResult {
             experience_gained: OMap::default(),
             encounters: 0.0,
             attacks: OMap::default(),
+            attack_summary: false,
             consumables_used: OMap::default(),
             hitpoints_gained: OMap::default(),
             healing_done: OMap::default(),
@@ -410,7 +453,8 @@ impl SimResult {
     }
 
     pub fn add_attack(&mut self, source: &str, target: &str, ability: &str, hit: Hit) {
-        self.attacks.entry(source, OMap::default).entry(target, OMap::default).entry(ability, HitCounts::default).add(hit);
+        let summary = self.attack_summary;
+        self.attacks.entry(source, OMap::default).entry(target, OMap::default).entry(ability, HitCounts::default).add(hit, summary);
     }
 
     pub fn add_consumable_use(&mut self, unit: &str, consumable: &str) {
@@ -548,6 +592,14 @@ impl SimResult {
     pub fn to_json(&mut self) -> String {
         let n = |m: &OMap<f64>| m.to_j(|v| J::Num(*v));
         let nn = |m: &OMap<OMap<f64>>| m.to_j(|v| n(v));
+        let summary = self.attack_summary;
+        let cell = |c: &HitCounts| {
+            if summary {
+                J::Obj(vec![("damage".into(), J::Num(c.damage)), ("hits".into(), J::Num(c.hits)), ("misses".into(), J::Num(c.misses))])
+            } else {
+                n(&c.m)
+            }
+        };
         let mut o: Vec<(String, J)> = vec![
             ("deaths".into(), n(&self.deaths)),
             (
@@ -555,7 +607,7 @@ impl SimResult {
                 self.experience_gained.to_j(|v| J::Obj(LEVEL_NAMES.iter().zip(v.iter()).map(|(k, x)| (k.to_string(), J::Num(*x))).collect())),
             ),
             ("encounters".into(), J::Num(self.encounters)),
-            ("attacks".into(), self.attacks.to_j(|a| a.to_j(|b| b.to_j(|c| n(&c.m))))),
+            ("attacks".into(), self.attacks.to_j(|a| a.to_j(|b| b.to_j(&cell)))),
             ("consumablesUsed".into(), nn(&self.consumables_used)),
             ("hitpointsGained".into(), nn(&self.hitpoints_gained)),
             ("healingDone".into(), nn(&self.healing_done)),

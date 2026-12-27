@@ -81,7 +81,7 @@ fn trigger(dep: &str, cond: &str, cmp: &str, value: f64) -> TriggerDto {
 }
 
 fn has_event(sim: &Sim, ty: Ty, i: usize) -> bool {
-    sim.get_matching_type_and_source(ty, i).is_some()
+    sim.heap.arr.iter().any(|e| e.ty() == ty && e.source().map(|r| r.uid) == Some(sim.units[i].uid))
 }
 
 fn death_count(sim: &Sim, hrid: &str) -> Option<f64> {
@@ -1500,4 +1500,86 @@ fn a_stronger_aura_recasts_over_a_weaker_one() {
     assert!(casts(&mut sim, flat / 2.0), "another carrier's weaker aura: recast");
     assert!(!casts(&mut sim, flat), "as strong: no recast");
     assert!(!casts(&mut sim, flat * 2.0), "stronger: no recast");
+}
+
+// ---- attackDetail ----
+
+fn run_detail(detail: Option<&str>) -> serde_json::Value {
+    let mut req = serde_json::json!({
+        "kind": "zone",
+        "players": [dto_json("melee", 200.0, 1), dto_json("magic", 200.0, 2)],
+        "zone": {"zoneHrid": "/actions/combat/aqua_planet", "difficultyTier": 0},
+        "simulationTimeLimit": 2.0 * HOUR,
+        "rngState": 7,
+    });
+    if let Some(d) = detail {
+        req["attackDetail"] = d.into();
+    }
+    serde_json::from_str(&crate::run(data(), &req.to_string(), None)).expect("json")
+}
+
+/// attackDetail "summary" is the histogram as every reader reduces it (damage, hits, misses per
+/// source, target and ability), and changes nothing else in the result.
+#[test]
+fn attack_summary_is_the_reduced_histogram() {
+    let (mut hist, mut sum) = (run_detail(None)["simResult"].take(), run_detail(Some("summary"))["simResult"].take());
+    assert_eq!(run_detail(Some("histogram"))["simResult"], hist, "histogram is the default");
+    let (ha, sa) = (hist["attacks"].take(), sum["attacks"].take());
+    assert_eq!(hist, sum, "only `attacks` differs");
+    let (mut cells, mut summary_cells) = (0, 0);
+    for (src, targets) in ha.as_object().expect("attacks") {
+        for (tgt, abilities) in targets.as_object().expect("targets") {
+            for (ability, h) in abilities.as_object().expect("abilities") {
+                let (mut damage, mut hits, mut misses) = (0.0, 0.0, 0.0);
+                for (k, c) in h.as_object().expect("histogram") {
+                    let c = c.as_f64().expect("count");
+                    if k == "miss" {
+                        misses += c;
+                    } else {
+                        hits += c;
+                        damage += k.parse::<f64>().expect("damage key") * c;
+                    }
+                }
+                let s = &sa[src][tgt][ability];
+                let got = ["damage", "hits", "misses"].map(|k| s[k].as_f64());
+                assert_eq!(got, [Some(damage), Some(hits), Some(misses)], "{src} -> {tgt} {ability}");
+                assert_eq!(s.as_object().map(|o| o.len()), Some(3));
+                cells += 1;
+            }
+        }
+    }
+    for targets in sa.as_object().expect("attacks").values() {
+        summary_cells += targets.as_object().expect("targets").values().map(|a| a.as_object().expect("abilities").len()).sum::<usize>();
+    }
+    assert!(cells > 4, "the run fought: {cells} cells");
+    assert_eq!(cells, summary_cells, "same cells in both");
+}
+
+#[test]
+fn an_unknown_attack_detail_is_refused() {
+    let out = run_detail(Some("everything"));
+    assert_eq!(out["ok"], false);
+    assert!(out["error"].as_str().unwrap_or("").contains("attackDetail"), "{out}");
+}
+
+#[test]
+fn an_ordered_map_past_scanning_size_keeps_order_and_finds_every_key() {
+    let mut m = crate::sim_result::OMap::<usize>::default();
+    for round in 0..2 {
+        for k in 0..40 {
+            *m.entry(&format!("k{k}"), || 0) += k + round;
+        }
+    }
+    m.put("k39", 7);
+    m.put("new", 1);
+    let keys: Vec<&str> = m.0.iter().map(|(k, _)| k.as_str()).collect();
+    let want: Vec<String> = (0..40).map(|k| format!("k{k}")).chain(["new".to_string()]).collect();
+    assert_eq!(keys, want);
+    assert_eq!(m.get("k5"), Some(&11));
+    assert_eq!(m.get("k39"), Some(&7));
+    assert_eq!(m.get("absent"), None);
+    // The index is a hint: a caller that reorders `.0` still gets the right slot.
+    m.0.swap(0, 20);
+    assert_eq!(m.get("k0"), Some(&1));
+    assert_eq!(*m.entry("k20", || 99), 41);
 }

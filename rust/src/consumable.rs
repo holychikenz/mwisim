@@ -17,6 +17,8 @@ pub struct Consumable {
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub last_used: f64,
+    /// `ready`'s last (haste, cooldown): the division is redone only when the haste changes.
+    hasted: std::cell::Cell<(f64, f64)>,
 }
 
 impl Consumable {
@@ -49,6 +51,7 @@ impl Consumable {
             buffs,
             triggers,
             last_used: MIN_SAFE_INTEGER,
+            hasted: std::cell::Cell::new((f64::NAN, 0.0)),
         })
     }
 
@@ -58,9 +61,13 @@ impl Consumable {
             return false;
         }
         let haste = if self.is_food { source.cd.cs.food_haste } else { source.cd.cs.drink_concentration };
-        let mut cooldown = self.cooldown_duration;
-        if haste > 0.0 {
-            cooldown = cooldown / (1.0 + haste);
+        let (seen, mut cooldown) = self.hasted.get();
+        if seen != haste {
+            cooldown = self.cooldown_duration;
+            if haste > 0.0 {
+                cooldown = cooldown / (1.0 + haste);
+            }
+            self.hasted.set((haste, cooldown));
         }
         !(self.last_used + cooldown > now)
     }
