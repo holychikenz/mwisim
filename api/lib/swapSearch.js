@@ -14,6 +14,7 @@
 //     hand is tried under a two-hander.
 //   * combat-level requirements are checked against the build; the import has
 //     dropped what fails a total-level or skilling one (characterToStore.js).
+//   * the pouch, belt and charm stay as worn: a player simply wears the best.
 //   * owned = the posted inventory plus whatever is worn or slotted.
 // Coordinates: 'food:0'..'drinks:2' and the gear slots. Ids never contain '#'.
 // =============================================================================
@@ -23,8 +24,8 @@ import { descentWorkload } from './descent.js';
 const { itemDetailMap } = await import('../../shared/dataProvider.js');
 
 const SLOT_LABELS = Object.fromEntries([['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hands', 'Hands'],
-  ['main_hand', 'Main Hand'], ['two_hand', 'Two Hand'], ['off_hand', 'Off Hand'], ['pouch', 'Pouch'], ['back', 'Back'], ['neck', 'Neck'],
-  ['earrings', 'Earrings'], ['ring', 'Ring'], ['charm', 'Charm']].map(([key, label]) => [`/equipment_types/${key}`, label])); // PlayerConfig EQUIPMENT_SLOTS
+  ['main_hand', 'Main Hand'], ['two_hand', 'Two Hand'], ['off_hand', 'Off Hand'], ['back', 'Back'], ['neck', 'Neck'],
+  ['earrings', 'Earrings'], ['ring', 'Ring']].map(([key, label]) => [`/equipment_types/${key}`, label])); // PlayerConfig EQUIPMENT_SLOTS, less the pouch, belt and charm
 const GEAR = Object.keys(SLOT_LABELS);
 const [MAIN, TWO, OFF, POUCH] = ['main_hand', 'two_hand', 'off_hand', 'pouch'].map((s) => `/equipment_types/${s}`);
 const KIND_LABELS = { food: 'Food', drinks: 'Drink' };
@@ -116,19 +117,18 @@ export function candidatesAt(state, coordinate, ctx) {
  * take, less what candidatesAt never offers there — a consumable already slotted at the start (nothing is slotted
  * twice, and a swap never empties a slot) and the slot's own piece, unless a weapon swap can empty that slot (a
  * tried two-hander clears the main and off hand, a tried main hand clears the two-hander), when it may offer them all.
- * A consumable slot counts as open if any tried pouch opens it, and the off hand under a two-hander only if a main hand
- * (which clears the two-hander) is tried, as candidatesAt offers them.
+ * The off hand under a two-hander counts only if a main hand (which clears the two-hander) is tried, as candidatesAt
+ * offers them.
  */
 export function estimateSwapDescent(ctx, passes, scan) {
   const tried = (key) => (ctx.pool[key] || []).filter((hrid) => ctx.tried(key, hrid)).length;
   const held = (key) => (ctx.pool[key] || []).filter((hrid) => (KIND_LABELS[key]
     ? ctx.start[key].some((c) => c?.hrid === hrid) : ctx.start.equipment[key]?.hrid === hrid)).length;
   const emptied = { [MAIN]: tried(TWO) > 0, [OFF]: tried(TWO) > 0, [TWO]: tried(MAIN) > 0 };
-  const pouches = [ctx.start.equipment[POUCH]?.hrid, ...(ctx.pool[POUCH] || []).filter((hrid) => ctx.tried(POUCH, hrid))];
   const offClosed = !!ctx.start.equipment[TWO] && !tried(MAIN);
   const perPass = COORDINATES.reduce((sims, coordinate) => {
     const { kind, index, slot } = parse(coordinate);
-    const count = kind ? (pouches.some((p) => index < slotsOf(p, kind)) ? tried(kind) - held(kind) : 0)
+    const count = kind ? (index < slotsOf(ctx.start.equipment[POUCH]?.hrid, kind) ? tried(kind) - held(kind) : 0)
       : slot === OFF && offClosed ? 0 : tried(slot) - (emptied[slot] ? 0 : held(slot));
     return count ? sims + count + 1 : sims;
   }, 0);

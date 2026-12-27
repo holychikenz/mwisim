@@ -117,7 +117,7 @@ const limitSeconds = (found) => secondsAtLevel(found, found.limit);
 /** Deeper first; at the same depth (two builds that both reach the end of the range, say) the quicker. */
 const deeperFirst = (a, b) => b.limit - a.limit || limitSeconds(a) - limitSeconds(b) || 0;
 
-const GEAR = swaps.COORDINATES.filter((key) => key.startsWith('/equipment_types/') && !key.endsWith('/pouch')); // a pouch holds nothing in the lab
+const GEAR = swaps.COORDINATES.filter((key) => key.startsWith('/equipment_types/'));
 const WEAPONS = ['two_hand', 'main_hand'].map((slot) => `/equipment_types/${slot}`);
 const styleOf = (dto) => {
   const weapon = WEAPONS.map((slot) => dto.equipment?.[slot]?.hrid).find(Boolean);

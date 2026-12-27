@@ -86,6 +86,14 @@ test('defaults: gear needing the same skills as the slot\'s item now, and every 
   assert.deepEqual(all(only).map((c) => c.id), [`${E('two_hand')}:${I('griffin_bulwark')}`]);
 });
 
+test('the pouch, belt and charm are never swapped, even when asked for', () => {
+  const names = ['guzzling_pouch', 'orions_belt', 'expert_ranged_charm'];
+  const s = ['large_pouch', 'talisman_belt', 'advanced_ranged_charm'].reduce((acc, n) => withGear(acc, n.split('_').pop(), n), subject());
+  const ctx = swapContext(s, names.map((n) => own(n)), { allowed: new Set(names.map(I)) });
+  assert.deepEqual(all(ctx), []);
+  assert.deepEqual(swapGroups(ctx), []);
+});
+
 const BASE = { target: { kind: 'zone' }, subjectIndex: 0, scan: { hours: 1, replicates: 2, alpha: 0.05 } };
 
 test('a best-combination pass past the cap is refused; one swap at a time is capped and reports the rest', () => {
@@ -93,7 +101,7 @@ test('a best-combination pass past the cap is refused; one swap at a time is cap
     && /food|drink/.test(itemDetailMap[h].categoryHrid)).map((h) => ({ itemHrid: h, count: 1 }));
   const base = { ...BASE, simPlayers: [withGear(subject(), 'pouch', 'guzzling_pouch')] };
   const best = prepareSwapRun(base, { search: 'best', owned: consumables });
-  // Every coordinate less what it never offers: the slotted stamina coffee, and the worn body, bow and pouch.
+  // Every coordinate less what it never offers: the slotted stamina coffee, and the worn body and bow.
   assert.equal(best.workload.candidates, 3 * 30 + 3 * 26); // 30 drinks since Dragon Scale Coffee
   assert.ok(best.workload.candidates > 151);
   assert.match(best.refusal, /Untick some items/);
