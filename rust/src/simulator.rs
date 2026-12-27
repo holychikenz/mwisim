@@ -1021,7 +1021,7 @@ impl<'a> Sim<'a> {
     /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
     /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
     fn apply_expose(&mut self, source: usize, target: usize) {
-        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).iter().map(|(r, _)| r).sum();
+        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
         if expose <= 0.0 {
             return;
         }

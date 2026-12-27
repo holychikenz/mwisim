@@ -330,6 +330,11 @@ pub struct Unit {
     pub kind: UnitKind,
 }
 
+/// `Unit::boosts` over the field alone, for a caller that holds `cd` mutably meanwhile.
+fn boosts_in(buffs: &[(S, BuffEntry)], ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
+    buffs.iter().filter(move |(_, b)| b.type_ord == ord).map(|(_, b)| (b.ratio_boost, b.flat_boost))
+}
+
 impl Unit {
     pub fn blank(uid: u32, is_player: bool, hrid: S, kind: UnitKind) -> Unit {
         Unit {
@@ -405,12 +410,8 @@ impl Unit {
     }
 
     /// `_buffBoostsFor`: the (ratio, flat) records of one type, in order.
-    pub(crate) fn boosts(&self, ord: u16) -> Vec<(f64, f64)> {
-        self.combat_buffs
-            .iter()
-            .filter(|(_, b)| b.type_ord == ord)
-            .map(|(_, b)| (b.ratio_boost, b.flat_boost))
-            .collect()
+    pub(crate) fn boosts(&self, ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
+        boosts_in(&self.combat_buffs, ord)
     }
 
     // ---- updateCombatDetails ----
@@ -570,7 +571,6 @@ impl Unit {
         let accuracy_ratio_boost = bst(bt!("/buff_types/accuracy")).0 + bst(bt!("/buff_types/fury_accuracy")).0;
         let damage_ratio_boost = bst(bt!("/buff_types/damage")).0 + bst(bt!("/buff_types/fury_damage")).0;
 
-        let evasion_boosts = self.boosts(bt!("/buff_types/evasion"));
         {
             let cd = &mut self.cd;
             let style_acc = [cd.cs.stab_accuracy, cd.cs.slash_accuracy, cd.cs.smash_accuracy];
@@ -585,9 +585,9 @@ impl Unit {
                     * (1.0 + damage_ratio_boost);
                 let base_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + style_eva[i]);
                 cd.evasion_rating[i] = base_evasion;
-                for (r, f) in &evasion_boosts {
-                    cd.evasion_rating[i] += *f;
-                    cd.evasion_rating[i] += base_evasion * *r;
+                for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+                    cd.evasion_rating[i] += f;
+                    cd.evasion_rating[i] += base_evasion * r;
                 }
             }
 
@@ -615,9 +615,9 @@ impl Unit {
 
         let base_ranged_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.ranged_evasion);
         cd.evasion_rating[RANGED_STYLE] = base_ranged_evasion;
-        for (r, f) in &evasion_boosts {
-            cd.evasion_rating[RANGED_STYLE] += *f;
-            cd.evasion_rating[RANGED_STYLE] += base_ranged_evasion * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+            cd.evasion_rating[RANGED_STYLE] += f;
+            cd.evasion_rating[RANGED_STYLE] += base_ranged_evasion * r;
         }
 
         let damage_taken = bst(bt!("/buff_types/damage_taken")).1;
@@ -634,9 +634,9 @@ impl Unit {
 
         let base_magic_evasion = (10.0 + cd.levels[DEFENSE]) * (1.0 + cd.cs.magic_evasion);
         cd.evasion_rating[MAGIC_STYLE] = base_magic_evasion;
-        for (r, f) in &evasion_boosts {
-            cd.evasion_rating[MAGIC_STYLE] += *f;
-            cd.evasion_rating[MAGIC_STYLE] += base_magic_evasion * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/evasion")) {
+            cd.evasion_rating[MAGIC_STYLE] += f;
+            cd.evasion_rating[MAGIC_STYLE] += base_magic_evasion * r;
         }
 
         let pa = bst(bt!("/buff_types/physical_amplify")).1;
@@ -644,11 +644,6 @@ impl Unit {
         let na = bst(bt!("/buff_types/nature_amplify")).1;
         let fa = bst(bt!("/buff_types/fire_amplify")).1;
         let ha = bst(bt!("/buff_types/healing_amplify")).1;
-        let attack_speed_boosts = self.boosts(bt!("/buff_types/attack_speed"));
-        let armor_boosts = self.boosts(bt!("/buff_types/armor"));
-        let water_boosts = self.boosts(bt!("/buff_types/water_resistance"));
-        let nature_boosts = self.boosts(bt!("/buff_types/nature_resistance"));
-        let fire_boosts = self.boosts(bt!("/buff_types/fire_resistance"));
         let hp_regen = bst(bt!("/buff_types/hp_regen"));
         let mp_regen = bst(bt!("/buff_types/mp_regen"));
         let life_steal = bst(bt!("/buff_types/life_steal")).1;
@@ -678,8 +673,8 @@ impl Unit {
         let base_attack_speed = cd.cs.attack_speed;
         cd.cs.attack_interval /= 1.0 + base_attack_speed;
         let mut attack_interval_ratio_boost = 0.0;
-        for (r, _) in &attack_speed_boosts {
-            attack_interval_ratio_boost = attack_interval_ratio_boost + *r;
+        for (r, _) in boosts_in(&self.combat_buffs, bt!("/buff_types/attack_speed")) {
+            attack_interval_ratio_boost = attack_interval_ratio_boost + r;
         }
         cd.cs.attack_interval /= 1.0 + attack_interval_ratio_boost;
         // The server floors the attack interval at 0.5 s (dev, 2026-12-12).
@@ -687,30 +682,30 @@ impl Unit {
 
         let base_armor = 0.2 * cd.levels[DEFENSE] + cd.cs.armor;
         cd.total_armor = base_armor;
-        for (r, f) in &armor_boosts {
-            cd.total_armor += *f;
-            cd.total_armor += base_armor * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/armor")) {
+            cd.total_armor += f;
+            cd.total_armor += base_armor * r;
         }
 
         let base_water = 0.2 * cd.levels[DEFENSE] + cd.cs.water_resistance;
         cd.total_water_resistance = base_water;
-        for (r, f) in &water_boosts {
-            cd.total_water_resistance += *f;
-            cd.total_water_resistance += base_water * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/water_resistance")) {
+            cd.total_water_resistance += f;
+            cd.total_water_resistance += base_water * r;
         }
 
         let base_nature = 0.2 * cd.levels[DEFENSE] + cd.cs.nature_resistance;
         cd.total_nature_resistance = base_nature;
-        for (r, f) in &nature_boosts {
-            cd.total_nature_resistance += *f;
-            cd.total_nature_resistance += base_nature * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/nature_resistance")) {
+            cd.total_nature_resistance += f;
+            cd.total_nature_resistance += base_nature * r;
         }
 
         let base_fire = 0.2 * cd.levels[DEFENSE] + cd.cs.fire_resistance;
         cd.total_fire_resistance = base_fire;
-        for (r, f) in &fire_boosts {
-            cd.total_fire_resistance += *f;
-            cd.total_fire_resistance += base_fire * *r;
+        for (r, f) in boosts_in(&self.combat_buffs, bt!("/buff_types/fire_resistance")) {
+            cd.total_fire_resistance += f;
+            cd.total_fire_resistance += base_fire * r;
         }
 
         cd.cs.hp_regen_per10 += cd.cs.hp_regen_per10 * hp_regen.0;
@@ -1196,14 +1191,14 @@ mod tests {
         u.add_buffs(&[aura(0.1, 100.0)], None, STRONG);
         assert!(instances(&u).unwrap()[0].expire_time.is_nan());
         u.remove_expired_buffs(1e12);
-        let armor = u.boosts(buff_type_ord(TYPE).unwrap());
+        let armor: Vec<_> = u.boosts(buff_type_ord(TYPE).unwrap()).collect();
         assert_eq!(armor, vec![(0.0, 5.0), (0.1, 0.0)], "permanent and timeless buffs both survive");
     }
 
     // buffMirror.test.mjs: re-assigning a key keeps its position; delete then re-insert moves it to the end.
     #[test]
     fn combat_buffs_keep_js_key_order() {
-        let b = |h: &str, ratio: f64| Buff::synth(h, TYPE, ratio, 0.0, 1e9);
+        let b = |h: &'static str, ratio: f64| Buff::synth(h, TYPE, ratio, 0.0, 1e9);
         let mut u = fly();
         for (h, r) in [("/buff_uniques/m0", 0.1), ("/buff_uniques/m1", 0.2), ("/buff_uniques/m2", 0.3)] {
             u.add_buff(&b(h, r), Some(0.0), STRONG);

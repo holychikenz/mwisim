@@ -19,13 +19,31 @@ pub const MIN_SAFE_INTEGER: f64 = -9007199254740991.0;
 /// amd64/aarch64 (rust 1.92, node 26); the native backend's pow guard re-checks;
 /// the wasm build imports the host `Math.pow` instead.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn pow(x: f64, y: f64) -> f64 {
+fn pow_uncached(x: f64, y: f64) -> f64 {
     x.powf(y)
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn pow(x: f64, y: f64) -> f64 {
+fn pow_uncached(x: f64, y: f64) -> f64 {
     crate::wasm::host_pow(x, y)
+}
+
+/// `Math.pow`, remembered by argument bits: every attack raises the same few accuracy and
+/// evasion ratings to 1.4, and in wasm each miss here is a call out to JS.
+pub fn pow(x: f64, y: f64) -> f64 {
+    thread_local! {
+        // Starts as pow(NaN, NaN) = NaN in every slot, which is true.
+        static MEMO: std::cell::RefCell<[(u64, u64, f64); 256]> = const { std::cell::RefCell::new([(u64::MAX, u64::MAX, f64::NAN); 256]) };
+    }
+    let (xb, yb) = (x.to_bits(), y.to_bits());
+    let i = ((xb ^ yb.rotate_left(32)).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 56) as usize;
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m[i].0 != xb || m[i].1 != yb {
+            m[i] = (xb, yb, pow_uncached(x, y));
+        }
+        m[i].2
+    })
 }
 
 /// `Math.round`: ties go towards +Infinity, and a zero result keeps the sign of x.
@@ -300,6 +318,20 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for OrderedMap<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pow_remembered_is_pow() {
+        // 4000 distinct arguments through 256 slots, twice: evictions, hits and misses all agree.
+        for _ in 0..2 {
+            for k in 0..4000 {
+                let x = 0.37 * k as f64;
+                assert_eq!(pow(x, 1.4).to_bits(), pow_uncached(x, 1.4).to_bits());
+                assert_eq!(pow(1.05, k as f64).to_bits(), pow_uncached(1.05, k as f64).to_bits());
+            }
+        }
+        assert!(pow(f64::NAN, f64::NAN).is_nan());
+        assert_eq!(pow(-0.0, 3.0).to_bits(), pow_uncached(-0.0, 3.0).to_bits());
+    }
 
     #[test]
     fn round_matches_js() {
