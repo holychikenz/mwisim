@@ -12,8 +12,8 @@ use crate::js::{self, S};
 use crate::monster::{create_monster, AbilityCache};
 use crate::rng::Mulberry32;
 use crate::sim_result::{Hit, SimResult};
-use crate::trigger::all_active;
-use crate::unit::{Unit, UnitKind, LEVEL_NAMES};
+use crate::trigger::{all_active, false_range};
+use crate::unit::{Quiet, Unit, UnitKind, LEVEL_NAMES};
 use crate::utilities::{self, calculate_tick_value, heal_roll, process_attack, AttackResult};
 use crate::zone::{Spawned, Zone};
 use std::rc::Rc;
@@ -1021,23 +1021,35 @@ impl<'a> Sim<'a> {
     /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
     /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
     fn apply_expose(&mut self, source: usize, target: usize) {
-        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
+        // The sum of the target's expose records is kept by its stat update: a buff list that
+        // changes its sums is always followed by one.
+        let expose = self.units[target].cd.expose;
+        #[cfg(test)]
+        {
+            let fresh: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
+            assert!(fresh.to_bits() == expose.to_bits() || (fresh == 0.0 && expose == 0.0), "a stale expose sum: {expose} for {fresh}");
+        }
         if expose <= 0.0 {
             return;
+        }
+        thread_local! {
+            static EXPOSED: [Buff; 4] = [
+                ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
+                ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
+                ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
+                ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
+            ]
+            .map(|(u, t)| Buff::synth(u, t, 0.0, 0.0, EXPOSE_DURATION));
         }
         let cut = js::min(EXPOSE_CAP, expose * self.units[target].cd.overall_resistance() / 100.0);
         let now = self.simulation_time;
         let from = self.units[target].uid;
-        let buffs: Vec<Buff> = [
-            ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
-            ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
-            ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
-            ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
-        ]
-        .iter()
-        .map(|(u, t)| Buff::synth(u, t, -cut, 0.0, EXPOSE_DURATION))
-        .collect();
-        self.units[source].add_buffs(&buffs, Some(now), Some(from));
+        let u = &mut self.units[source];
+        // addBuffs: every buff is applied, then one update if any changed the effective view.
+        let need = EXPOSED.with(|bs| bs.iter().fold(false, |need, b| u.apply_parts(&b.unique_hrid, b.type_ord, -cut, 0.0, EXPOSE_DURATION, Some(now), from) || need));
+        if need {
+            u.update_combat_details();
+        }
         let r = self.uref(source);
         self.add(now + EXPOSE_DURATION, Kind::CheckBuffExpiration { src: r });
     }
@@ -1555,18 +1567,28 @@ impl<'a> Sim<'a> {
         if self.trial.is_some() {
             return Ok(());
         }
+        // The usual case, after nearly every event: each player is dead, holds nothing, or is
+        // quiet, so the pass below would visit them in turn and change nothing. (Under test it
+        // runs anyway: check_triggers_for_unit then checks that a quiet unit fires nothing.)
+        let now = self.simulation_time;
+        let still = |u: &Unit| match &u.consumable_quiet {
+            Some(q) => q.holds(u, now),
+            None => !u.alive() || !u.food.iter().chain(&u.drinks).any(Option::is_some),
+        };
+        if !cfg!(test) && self.units[..self.n].iter().all(still) {
+            return Ok(());
+        }
         loop {
             let mut triggered = false;
             let mut alive = std::mem::take(&mut self.alive_scratch);
-            for side in [Side::Players, Side::Enemies] {
-                // Each side's range and snapshot are taken after the previous side's triggers ran, as before.
-                let Some(r) = self.list(side) else { continue };
+            // A unit with no food or drink answers false, so only the others are visited: never a
+            // monster, which is given neither.
+            let holds = |u: &Unit| u.food.iter().chain(&u.drinks).any(Option::is_some);
+            #[cfg(test)]
+            assert!(!self.units[self.n..].iter().any(holds), "a monster holds a consumable");
+            {
                 alive.clear();
-                // A unit with no food or drink answers false, so only the others are visited.
-                alive.extend(r.filter(|&i| {
-                    let u = &self.units[i];
-                    u.alive() && u.food.iter().chain(&u.drinks).any(Option::is_some)
-                }));
+                alive.extend((0..self.n).filter(|&i| self.units[i].alive() && holds(&self.units[i])));
                 for &i in &alive {
                     if self.check_triggers_for_unit(i)? {
                         triggered = true;
@@ -1592,8 +1614,7 @@ impl<'a> Sim<'a> {
         // Found on first need: no consumable changes who is alive on the other side.
         let mut target: Option<Option<usize>> = None;
         let now = self.simulation_time;
-        let key = self.units[i].consumable_key();
-        let quiet = self.units[i].consumable_quiet.is_some_and(|(k, until)| k == key && now < until);
+        let quiet = self.units[i].consumable_quiet.as_ref().is_some_and(|q| q.holds(&self.units[i], now));
         // Under test the pass runs anyway, to check that a quiet unit indeed fires nothing.
         if quiet && !cfg!(test) {
             return Ok(false);
@@ -1628,8 +1649,31 @@ impl<'a> Sim<'a> {
         }
         #[cfg(test)]
         assert!(!(quiet && any_due), "a quiet unit fired a consumable");
-        self.units[i].consumable_quiet = (own_only && !any_due && now < until).then_some((key, until));
+        self.units[i].consumable_quiet = (own_only && !any_due && now < until).then(|| self.quiet_of(i, until));
         Ok(triggered)
+    }
+
+    /// The HP and MP over which unit `i`'s trigger pass keeps firing nothing, after one that
+    /// fired nothing with every ready slot waiting on the unit's own HP/MP. A ready slot with
+    /// one >= or <= trigger is false on a range of that value, found on the trigger itself;
+    /// any other ready slot pins both to their present values.
+    fn quiet_of(&self, i: usize, until: f64) -> Quiet {
+        let u = &self.units[i];
+        let now = self.simulation_time;
+        let (hp, mp) = (u.cd.current_hitpoints, u.cd.current_manapoints);
+        let mut q = Quiet { rest: u.consumable_rest(), until, hp: (0.0, f64::MAX), mp: (0.0, f64::MAX) };
+        let narrow = |r: &mut (f64, f64), (lo, hi): (f64, f64)| *r = (js::max(r.0, lo), js::min(r.1, hi));
+        for c in u.food.iter().chain(&u.drinks).flatten().filter(|c| c.ready(now, u)) {
+            match c.triggers.as_slice() {
+                [t] if t.own_threshold() == Some(true) => narrow(&mut q.hp, false_range(|x| t.holds_at(x, u.cd.max_hitpoints), hp)),
+                [t] if t.own_threshold() == Some(false) => narrow(&mut q.mp, false_range(|x| t.holds_at(x, u.cd.max_manapoints), mp)),
+                _ => {
+                    narrow(&mut q.hp, (hp, hp));
+                    narrow(&mut q.mp, (mp, mp));
+                }
+            }
+        }
+        q
     }
 
     fn try_use_consumable(&mut self, i: usize, drink: bool, k: usize) -> bool {

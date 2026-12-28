@@ -127,6 +127,23 @@ impl Trigger {
             && !matches!(self.cmp, Cmp::Unknown)
     }
 
+    /// For a trigger on the source's own HP or MP that compares with >= or <=: whether it reads
+    /// HP (else MP). Its outcome is then `holds_at`, which is monotone in the current value.
+    pub fn own_threshold(&self) -> Option<bool> {
+        (self.is_own_hp_mp() && matches!(self.cmp, Cmp::Ge | Cmp::Le)).then_some(matches!(self.kind, CondKind::CurrentHp | CondKind::MissingHp))
+    }
+
+    /// What an `own_threshold` trigger answers when its unit has `cur` of `max` HP (or MP):
+    /// `dependency_value` then `compare`, on those two numbers.
+    pub fn holds_at(&self, cur: f64, max: f64) -> bool {
+        let v = if matches!(self.kind, CondKind::MissingHp | CondKind::MissingMp) { max - cur } else { cur };
+        if matches!(self.cmp, Cmp::Ge) {
+            v >= self.value
+        } else {
+            v <= self.value
+        }
+    }
+
     /// Whether this is a buff condition on one exact buff (the only kind `own` affects).
     pub fn is_exact_buff(&self) -> bool {
         self.kind == CondKind::ExactBuff
@@ -254,6 +271,34 @@ impl Trigger {
             Cmp::Unknown => Err(format!("Unknown comparatorHrid in trigger: {}", self.comparator_hrid)),
         }
     }
+}
+
+/// The values around `at`, within [0, f64::MAX], over which `holds` stays false, given that it
+/// is false at `at` and monotone. Anything else gives `at` alone.
+pub fn false_range(holds: impl Fn(f64) -> bool, at: f64) -> (f64, f64) {
+    if !(at >= 0.0 && at.is_finite()) || holds(at) {
+        return (at, at);
+    }
+    let at = at.abs(); // -0 is 0 to `holds`, but not in its bits
+    // Non-negative floats order as their bits do: halve the gap between a true and a false one.
+    let edge = |mut t: u64, mut f: u64| {
+        while t.abs_diff(f) > 1 {
+            let m = t / 2 + f / 2 + (t & f & 1);
+            if holds(f64::from_bits(m)) {
+                t = m;
+            } else {
+                f = m;
+            }
+        }
+        f64::from_bits(f)
+    };
+    let (below, above) = (holds(0.0), holds(f64::MAX));
+    if below && above {
+        return (at, at);
+    }
+    let lo = if below { edge(0, at.to_bits()) } else { 0.0 };
+    let hi = if above { edge(f64::MAX.to_bits(), at.to_bits()) } else { f64::MAX };
+    (lo, hi)
 }
 
 /// Every trigger is evaluated (no short-circuit), as in shouldTrigger's loop.
@@ -445,5 +490,66 @@ mod tests {
         assert!(!all_active(&[yes.clone(), no.clone()], &u, None, None, None, 0.0, &[]).unwrap());
         assert!(!all_active(&[no.clone(), yes], &u, None, None, None, 0.0, &[]).unwrap());
         assert!(all_active(&[no, bad], &u, None, None, None, 0.0, &[]).is_err(), "no short-circuit past a false trigger");
+    }
+
+    // The remembered range of a trigger pass: exactly the values, around the present one, at which the real trigger stays false.
+    #[test]
+    fn a_false_range_is_where_the_trigger_itself_stays_false() {
+        let c = |k: &str| format!("/combat_trigger_conditions/{k}");
+        let cmp = |k: &str| format!("/combat_trigger_comparators/{k}");
+        let mut u = with_buffs(&[]);
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let actual = |t: &Trigger, u: &Unit| t.is_active_for(u, None, None, None, 0.0, &[]).unwrap();
+        for case in 0..4000 {
+            let is_hp = case % 2 == 0;
+            let kind = ["current", "missing"][(case / 2) % 2];
+            let max = (rnd() * 5000.0).floor() + 1.0;
+            // Whole and fractional thresholds, some out of reach.
+            let value = if case % 3 == 0 { rnd() * 6000.0 - 500.0 } else { (rnd() * 6000.0 - 500.0).floor() };
+            let t = trig("/combat_trigger_dependencies/self", &c(&format!("{kind}_{}", if is_hp { "hp" } else { "mp" })), &cmp(["greater_than_equal", "less_than_equal"][(case / 4) % 2]), value);
+            assert_eq!(t.own_threshold(), Some(is_hp));
+            let set = |u: &mut Unit, cur: f64| {
+                if is_hp {
+                    (u.cd.max_hitpoints, u.cd.current_hitpoints) = (max, cur);
+                } else {
+                    (u.cd.max_manapoints, u.cd.current_manapoints) = (max, cur);
+                }
+            };
+            let at = if case % 5 == 0 { 0.0 } else { (rnd() * max).floor() };
+            set(&mut u, at);
+            assert_eq!(t.holds_at(at, max), actual(&t, &u), "holds_at is the trigger");
+            let (lo, hi) = false_range(|x| t.holds_at(x, max), at);
+            if actual(&t, &u) {
+                assert_eq!((lo, hi), (at, at));
+                continue;
+            }
+            // False at both ends and at points between; true just outside each end that is not the limit.
+            for x in [lo, hi, at, lo + (hi.min(1e9) - lo) * rnd()] {
+                set(&mut u, x);
+                assert!(!actual(&t, &u), "{kind} {value} of {max}: fires at {x} inside [{lo}, {hi}]");
+            }
+            if lo > 0.0 {
+                set(&mut u, f64::from_bits(lo.to_bits() - 1));
+                assert!(actual(&t, &u), "{kind} {value} of {max}: the range could start below {lo}");
+            }
+            if hi < f64::MAX {
+                set(&mut u, f64::from_bits(hi.to_bits() + 1));
+                assert!(actual(&t, &u), "{kind} {value} of {max}: the range could end above {hi}");
+            }
+        }
+        // Not a threshold: is_active, another unit's HP, a buff.
+        assert_eq!(own(&c("current_hp")).own_threshold(), None);
+        assert_eq!(trig("/combat_trigger_dependencies/targeted_enemy", &c("current_hp"), &cmp("less_than_equal"), 5.0).own_threshold(), None);
+        // A value that fires, a negative or a non-finite one: itself alone.
+        assert_eq!(false_range(|x| x >= 3.0, 7.0), (7.0, 7.0));
+        assert_eq!(false_range(|x| x >= 3.0, -1.0), (-1.0, -1.0));
+        assert_eq!(false_range(|x| x <= 3.0, -0.0), (-0.0, -0.0));
+        assert_eq!(false_range(|x| x >= 3.0, -0.0), (0.0, f64::from_bits(3f64.to_bits() - 1)));
     }
 }

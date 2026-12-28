@@ -556,7 +556,7 @@ fn doomed_caster() -> Sim<'static> {
 
 fn hits_by(sim: &Sim, source: &str, ability: &str) -> f64 {
     let Some(by_target) = sim.sim_result.attacks.get(source) else { return 0.0 };
-    by_target.0.iter().filter_map(|(_, m)| m.get(ability)).flat_map(|h| h.m.0.iter().map(|(_, n)| *n)).sum()
+    by_target.0.iter().filter_map(|(_, m)| m.get(ability)).flat_map(|h| h.tally().map(|(_, n)| n)).sum()
 }
 
 // deadAttacker.test.mjs, audit-5: an area cast stops at the target whose reflect kills the caster.

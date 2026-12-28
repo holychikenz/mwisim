@@ -197,6 +197,8 @@ pub struct CombatDetails {
     pub total_threat: f64,
     /// Dragon patch: flat, from Dragon Scale Coffee; added to Overall Resistance against Dragonbreath [U].
     pub dragonbreath_resistance: f64,
+    /// The summed `expose` ratio of the unit's buffs (Provoke), as of the last update.
+    pub expose: f64,
     pub cs: CombatStats,
 }
 
@@ -226,6 +228,7 @@ impl Default for CombatDetails {
             ability_haste: 0.0,
             tenacity: 0.0,
             dragonbreath_resistance: 0.0,
+            expose: 0.0,
             total_threat: 100.0,
             cs: CombatStats::default(),
         }
@@ -257,6 +260,24 @@ pub fn style_index(hrid: &str) -> Option<usize> {
         "/combat_styles/ranged" => Some(RANGED_STYLE),
         "/combat_styles/magic" => Some(MAGIC_STYLE),
         _ => None,
+    }
+}
+
+/// When a unit's trigger pass fires nothing: its `consumable_rest` is this one, the time is
+/// before `until` (the first slot on cooldown coming ready), and its current HP and MP are within
+/// these bounds, inclusive.
+#[derive(Clone, Copy, Debug)]
+pub struct Quiet {
+    pub rest: [f64; 5],
+    pub until: f64,
+    pub hp: (f64, f64),
+    pub mp: (f64, f64),
+}
+
+impl Quiet {
+    pub fn holds(&self, u: &Unit, now: f64) -> bool {
+        let (hp, mp) = (u.cd.current_hitpoints, u.cd.current_manapoints);
+        self.rest == u.consumable_rest() && now < self.until && hp >= self.hp.0 && hp <= self.hp.1 && mp >= self.mp.0 && mp <= self.mp.1
     }
 }
 
@@ -318,13 +339,18 @@ pub struct Unit {
     pub abilities: Vec<Option<Ability>>,
     pub food: Vec<Option<Consumable>>,
     pub drinks: Vec<Option<Consumable>>,
-    /// The last trigger pass that fired nothing and could be remembered: its `consumable_key`,
-    /// and when the first slot on cooldown comes ready. While both hold, the pass is still a no-op.
-    pub consumable_quiet: Option<([f64; 7], f64)>,
+    /// The last trigger pass that fired nothing and could be remembered. While it holds, the
+    /// pass is still a no-op.
+    pub consumable_quiet: Option<Quiet>,
     /// base_update's record list, kept between calls for its capacity only.
     boost_scratch: Vec<(u16, f64, f64)>,
+    /// No buff instance expires before this (a lower bound; `remove_expired_buffs` makes it exact).
+    earliest_expiry: f64,
     /// A player's stats as its first pre-update left them; every later one copies this back.
     player_pre: Option<Box<CombatStats>>,
+    /// A monster's first pre-update: what it depended on, then its base levels, experience and stats.
+    #[allow(clippy::type_complexity)]
+    monster_pre: Option<([u64; 5], [f64; 7], f64, Box<CombatStats>)>,
     /// Each house room's buffs (actionBuffs then globalBuffs), in DTO entry order.
     pub house_rooms: Vec<(S, Vec<Buff>)>,
     /// `achievements.buffs`; None for monsters (`achievements = null`).
@@ -372,6 +398,7 @@ const LISTED: [bool; BUFF_TYPE_NAMES.len()] = {
 };
 
 /// `Unit::boosts` over the field alone, for a caller that holds `cd` mutably meanwhile.
+#[cfg(test)]
 fn boosts_in(buffs: &[(S, BuffEntry)], ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
     buffs.iter().filter(move |(_, b)| b.type_ord == ord).map(|(_, b)| (b.ratio_boost, b.flat_boost))
 }
@@ -405,7 +432,9 @@ impl Unit {
             drinks: Vec::new(),
             consumable_quiet: None,
             boost_scratch: Vec::new(),
+            earliest_expiry: f64::INFINITY,
             player_pre: None,
+            monster_pre: None,
             house_rooms: Vec::new(),
             achievement_buffs: None,
             ability_mana_costs: Vec::new(),
@@ -441,6 +470,7 @@ impl Unit {
     // ---- buff boost queries (the index/epoch cache in JS is memoisation only) ----
 
     /// `_buffBoostsFor`: the (ratio, flat) records of one type, in order.
+    #[cfg(test)]
     pub(crate) fn boosts(&self, ord: u16) -> impl Iterator<Item = (f64, f64)> + '_ {
         boosts_in(&self.combat_buffs, ord)
     }
@@ -512,8 +542,32 @@ impl Unit {
         }
     }
 
+    /// A monster's pre-update depends only on its static data and the five numbers of `key`:
+    /// while those stand, its first result is every later one, kept and copied back.
     fn monster_pre_update(&mut self) {
         let UnitKind::Monster(m) = &self.kind else { return };
+        let key = [m.difficulty_tier, m.room_level, m.trial_attack_speed_bonus, m.trial_cast_speed_bonus, m.trial_ability_haste_bonus].map(f64::to_bits);
+        match &self.monster_pre {
+            Some((k, base, experience, cs)) if *k == key => {
+                #[cfg(test)]
+                {
+                    let mut fresh = (self.base, self.experience, self.cd.cs.clone());
+                    Self::write_monster_pre(&mut fresh.0, &mut fresh.1, &mut fresh.2, m);
+                    let same = fresh.0.map(f64::to_bits) == base.map(f64::to_bits) && fresh.1.to_bits() == experience.to_bits() && fresh.2.same_as(cs);
+                    assert!(same, "a monster's pre-update is not what it first was");
+                }
+                self.base = *base;
+                self.experience = *experience;
+                self.cd.cs.clone_from(cs);
+            }
+            _ => {
+                Self::write_monster_pre(&mut self.base, &mut self.experience, &mut self.cd.cs, m);
+                self.monster_pre = Some((key, self.base, self.experience, Box::new(self.cd.cs.clone())));
+            }
+        }
+    }
+
+    fn write_monster_pre(base: &mut [f64; 7], experience: &mut f64, cs: &mut CombatStats, m: &MonsterPart) {
         let st = m.st.clone();
         let d = &st.data.combat_details;
         let tier = m.difficulty_tier;
@@ -525,19 +579,18 @@ impl Unit {
         let lsf = m.room_level / 100.0;
         let (asb, csb, ahb) = (m.trial_attack_speed_bonus, m.trial_cast_speed_bonus, m.trial_ability_haste_bonus);
 
-        self.base[STAMINA] = stamina_multiplier * (d.stamina_level + level_bonus) * lsf;
-        self.base[INTELLIGENCE] = level_multiplier * (d.intelligence_level + level_bonus) * lsf;
-        self.base[ATTACK] = level_multiplier * (d.attack_level + level_bonus) * lsf;
-        self.base[MELEE] = level_multiplier * (d.melee_level + level_bonus) * lsf;
-        self.base[DEFENSE] = def_level_multiplier * (d.defense_level + level_bonus) * lsf;
-        self.base[RANGED] = level_multiplier * (d.ranged_level + level_bonus) * lsf;
-        self.base[MAGIC] = level_multiplier * (d.magic_level + level_bonus) * lsf;
+        base[STAMINA] = stamina_multiplier * (d.stamina_level + level_bonus) * lsf;
+        base[INTELLIGENCE] = level_multiplier * (d.intelligence_level + level_bonus) * lsf;
+        base[ATTACK] = level_multiplier * (d.attack_level + level_bonus) * lsf;
+        base[MELEE] = level_multiplier * (d.melee_level + level_bonus) * lsf;
+        base[DEFENSE] = def_level_multiplier * (d.defense_level + level_bonus) * lsf;
+        base[RANGED] = level_multiplier * (d.ranged_level + level_bonus) * lsf;
+        base[MAGIC] = level_multiplier * (d.magic_level + level_bonus) * lsf;
 
         let exp_multiplier = tier_exp_multiplier(tier);
         let exp_bonus = 5.0 * tier;
-        self.experience = exp_multiplier * (st.data.experience + exp_bonus);
+        *experience = exp_multiplier * (st.data.experience + exp_bonus);
 
-        let cs = &mut self.cd.cs;
         cs.combat_style_hrid = st.style0.clone();
         for (i, v) in &st.zeroed {
             *cs.by_index_mut(*i) = *v;
@@ -798,6 +851,7 @@ impl Unit {
         cd.cs.retaliation += retaliation;
         cd.cs.tenacity += tenacity;
         cd.dragonbreath_resistance = dragonbreath_resistance;
+        cd.expose = bst(bt!("/buff_types/expose")).0;
         self.boost_scratch = listed;
     }
 
@@ -869,32 +923,43 @@ impl Unit {
     }
 
     fn apply_buff(&mut self, buff: &Buff, now: Option<f64>, source: u32) -> bool {
-        let hrid = &buff.unique_hrid;
-        let mut next = Vec::new();
-        if let Some((_, arr)) = self.buff_instances.iter().find(|(k, _)| k == hrid) {
-            for inst in arr {
-                if inst.source == source {
-                    continue;
-                }
-                if let Some(t) = now {
-                    if !Self::is_active(inst, t) {
-                        continue;
-                    }
-                }
-                next.push(inst.clone());
+        self.apply_parts(&buff.unique_hrid, buff.type_ord, buff.ratio_boost, buff.flat_boost, buff.duration, now, source)
+    }
+
+    /// `_applyBuff` then `_commitInstances`, on the lists as they stand: the unique's other
+    /// live instances stay in their order, this source's new one goes last.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_parts(&mut self, hrid: &S, type_ord: u16, ratio_boost: f64, flat_boost: f64, duration: f64, now: Option<f64>, source: u32) -> bool {
+        let expire_time = match now {
+            Some(t) => t + duration,
+            None => f64::NAN,
+        };
+        let entry = BuffEntry { type_ord, ratio_boost, flat_boost, expire_time, source };
+        self.earliest_expiry = self.earliest_expiry.min(expire_time);
+        let at = match self.buff_instances.iter().position(|(k, _)| k == hrid) {
+            Some(i) => {
+                let arr = &mut self.buff_instances[i].1;
+                arr.retain(|inst| inst.source != source && now.is_none_or(|t| Self::is_active(inst, t)));
+                arr.push(entry);
+                i
+            }
+            None => {
+                self.buff_instances.push((hrid.clone(), vec![entry]));
+                self.buff_instances.len() - 1
+            }
+        };
+        let effective = Self::effective(&self.buff_instances[at].1);
+        match self.combat_buffs.iter_mut().find(|(k, _)| k == hrid) {
+            None => {
+                self.combat_buffs.push((hrid.clone(), effective));
+                true
+            }
+            Some((_, prev)) => {
+                let changed = prev.ratio_boost != effective.ratio_boost || prev.flat_boost != effective.flat_boost;
+                *prev = effective;
+                changed
             }
         }
-        next.push(BuffEntry {
-            type_ord: buff.type_ord,
-            ratio_boost: buff.ratio_boost,
-            flat_boost: buff.flat_boost,
-            expire_time: match now {
-                Some(t) => t + buff.duration,
-                None => f64::NAN,
-            },
-            source,
-        });
-        self.commit(&hrid.clone(), next)
     }
 
     fn remove_buff_instance(&mut self, buff: &Buff, source: u32) -> bool {
@@ -969,21 +1034,53 @@ impl Unit {
     }
 
     pub fn remove_expired_buffs(&mut self, now: f64) {
-        // Nothing expired (the common case): the loop below would only `continue`, so skip its allocations.
-        if !self.buff_instances.iter().any(|(_, arr)| arr.iter().any(|i| !Self::is_active(i, now))) {
+        // No instance ends before `earliest_expiry`, so before it nothing has expired.
+        if now < self.earliest_expiry {
+            #[cfg(test)]
+            assert!(!self.buff_instances.iter().any(|(_, arr)| arr.iter().any(|i| !Self::is_active(i, now))), "an instance expired before the earliest expiry");
             return;
         }
-        let keys: Vec<S> = self.buff_instances.iter().map(|(k, _)| k.clone()).collect();
+        // From here on the bound is the true earliest expiry of what is left.
+        self.earliest_expiry = f64::INFINITY;
+        self.remove_expired(now);
+        let live = self.buff_instances.iter().flat_map(|(_, arr)| arr.iter().map(|i| i.expire_time));
+        self.earliest_expiry = live.fold(f64::INFINITY, f64::min);
+    }
+
+    /// Each unique's expired instances dropped and the rest committed (`_commitInstances`), in
+    /// list order, on the lists as they stand.
+    fn remove_expired(&mut self, now: f64) {
         let mut changed = false;
-        for hrid in keys {
-            let Some((_, arr)) = self.buff_instances.iter().find(|(k, _)| *k == hrid) else { continue };
-            if !arr.iter().any(|i| !Self::is_active(i, now)) {
+        let mut i = 0;
+        while i < self.buff_instances.len() {
+            let (hrid, arr) = &mut self.buff_instances[i];
+            if !arr.iter().any(|x| !Self::is_active(x, now)) {
+                i += 1;
                 continue;
             }
-            let filtered: Vec<BuffEntry> = arr.iter().filter(|i| Self::is_active(i, now)).cloned().collect();
-            if self.commit(&hrid, filtered) {
-                changed = true;
+            arr.retain(|x| Self::is_active(x, now));
+            let pos = self.combat_buffs.iter().position(|(k, _)| k == hrid);
+            if arr.is_empty() {
+                self.buff_instances.remove(i);
+                if let Some(p) = pos {
+                    self.combat_buffs.remove(p);
+                    changed = true;
+                }
+                continue;
             }
+            let effective = Self::effective(arr);
+            match pos {
+                None => {
+                    self.combat_buffs.push((hrid.clone(), effective));
+                    changed = true;
+                }
+                Some(p) => {
+                    let prev = &mut self.combat_buffs[p].1;
+                    changed |= prev.ratio_boost != effective.ratio_boost || prev.flat_boost != effective.flat_boost;
+                    *prev = effective;
+                }
+            }
+            i += 1;
         }
         if changed {
             self.update_combat_details();
@@ -1036,18 +1133,11 @@ impl Unit {
         self.cd.current_manapoints = self.cd.max_manapoints;
     }
 
-    /// All that a ready consumable with own-HP/MP triggers, or a slot's cooldown, depends on.
-    pub fn consumable_key(&self) -> [f64; 7] {
+    /// What a trigger pass depends on besides the unit's current HP and MP, when every ready
+    /// consumable waits on its own HP/MP: the maxima, the hastes of the cooldowns, and stun.
+    pub fn consumable_rest(&self) -> [f64; 5] {
         let cd = &self.cd;
-        [
-            cd.current_hitpoints,
-            cd.max_hitpoints,
-            cd.current_manapoints,
-            cd.max_manapoints,
-            cd.cs.food_haste,
-            cd.cs.drink_concentration,
-            self.is_stunned as u8 as f64,
-        ]
+        [cd.max_hitpoints, cd.max_manapoints, cd.cs.food_haste, cd.cs.drink_concentration, self.is_stunned as u8 as f64]
     }
 
     pub fn reset_cooldowns(&mut self, now: f64, rng: &mut Mulberry32) {
