@@ -1021,23 +1021,35 @@ impl<'a> Sim<'a> {
     /// min(cap, expose x Overall Resistance / 100) of its armor and resistances for 6 s.
     /// Hit or miss [U]; a ratio cut of the base value, like other ratio buffs [U]; refreshed, not stacked [U].
     fn apply_expose(&mut self, source: usize, target: usize) {
-        let expose: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
+        // The sum of the target's expose records is kept by its stat update: a buff list that
+        // changes its sums is always followed by one.
+        let expose = self.units[target].cd.expose;
+        #[cfg(test)]
+        {
+            let fresh: f64 = self.units[target].boosts(crate::bt!("/buff_types/expose")).map(|(r, _)| r).sum();
+            assert!(fresh.to_bits() == expose.to_bits() || (fresh == 0.0 && expose == 0.0), "a stale expose sum: {expose} for {fresh}");
+        }
         if expose <= 0.0 {
             return;
+        }
+        thread_local! {
+            static EXPOSED: [Buff; 4] = [
+                ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
+                ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
+                ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
+                ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
+            ]
+            .map(|(u, t)| Buff::synth(u, t, 0.0, 0.0, EXPOSE_DURATION));
         }
         let cut = js::min(EXPOSE_CAP, expose * self.units[target].cd.overall_resistance() / 100.0);
         let now = self.simulation_time;
         let from = self.units[target].uid;
-        let buffs: Vec<Buff> = [
-            ("/buff_uniques/provoke_expose_armor", "/buff_types/armor"),
-            ("/buff_uniques/provoke_expose_water_resistance", "/buff_types/water_resistance"),
-            ("/buff_uniques/provoke_expose_nature_resistance", "/buff_types/nature_resistance"),
-            ("/buff_uniques/provoke_expose_fire_resistance", "/buff_types/fire_resistance"),
-        ]
-        .iter()
-        .map(|(u, t)| Buff::synth(u, t, -cut, 0.0, EXPOSE_DURATION))
-        .collect();
-        self.units[source].add_buffs(&buffs, Some(now), Some(from));
+        let u = &mut self.units[source];
+        // addBuffs: every buff is applied, then one update if any changed the effective view.
+        let need = EXPOSED.with(|bs| bs.iter().fold(false, |need, b| u.apply_parts(&b.unique_hrid, b.type_ord, -cut, 0.0, EXPOSE_DURATION, Some(now), from) || need));
+        if need {
+            u.update_combat_details();
+        }
         let r = self.uref(source);
         self.add(now + EXPOSE_DURATION, Kind::CheckBuffExpiration { src: r });
     }
