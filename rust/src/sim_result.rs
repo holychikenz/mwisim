@@ -84,6 +84,9 @@ pub struct OMap<V>(pub Vec<(String, V)>, crate::js::FastMap<String, usize>);
 
 const SCAN_MAX: usize = 8;
 
+/// `add_attack` remembers 2^CELL_HINT_BITS cells.
+const CELL_HINT_BITS: u32 = 9;
+
 impl<V> Default for OMap<V> {
     fn default() -> Self {
         OMap(Vec::new(), Default::default())
@@ -113,14 +116,18 @@ impl<V> OMap<V> {
         let i = if self.0.len() <= SCAN_MAX { self.scan(k) } else { self.hinted(k).or_else(|| self.scan(k)) };
         i.map(|i| &self.0[i].1)
     }
-    pub fn entry(&mut self, k: &str, init: impl FnOnce() -> V) -> &mut V {
-        let i = match self.find(k) {
+    /// The slot of `k`, added at the end when it is new.
+    pub fn slot(&mut self, k: &str, init: impl FnOnce() -> V) -> usize {
+        match self.find(k) {
             Some(i) => i,
             None => {
                 self.0.push((k.to_string(), init()));
                 self.0.len() - 1
             }
-        };
+        }
+    }
+    pub fn entry(&mut self, k: &str, init: impl FnOnce() -> V) -> &mut V {
+        let i = self.slot(k, init);
         &mut self.0[i].1
     }
     pub fn to_j(&self, f: impl Fn(&V) -> J) -> J {
@@ -146,16 +153,34 @@ fn bump(m: &mut OMap<f64>, k: &str, amount: f64) {
     *v += amount;
 }
 
-/// One ability's hit-value tally (`attacks[src][tgt][ability]`). The map is what is
-/// emitted; `idx` finds a damage value's slot without building and scanning its key.
+/// Whole damage values below this are counted in pages; a hit is nearly always one of them.
+const PAGED_MAX: usize = 1 << 20;
+const PAGE: usize = 256;
+
+/// One ability's hit-value tally (`attacks[src][tgt][ability]`): a count per key, emitted in
+/// the order the keys were first seen.
 #[derive(Clone, Debug, Default)]
 pub struct HitCounts {
-    pub m: OMap<f64>,
-    idx: crate::js::FastMap<u64, usize>,
-    /// attackDetail "summary": the tally as its readers reduce it, kept instead of `m`.
+    /// Keys in first-seen order: a damage value's bits, with -0 folded into 0 and every NaN
+    /// into one key as `num_key` does, or `MISS`.
+    order: Vec<u64>,
+    /// Counts of whole damage values below `PAGED_MAX`, indexed by value; a page exists once
+    /// one of its values is seen, so the memory follows the values seen, not the largest.
+    pages: Vec<Option<Box<[f64; PAGE]>>>,
+    /// Every other key's count: a miss, NaN, a fractional, negative or huge value.
+    rest: crate::js::FastMap<u64, f64>,
+    /// attackDetail "summary": the tally as its readers reduce it, kept instead of the counts.
     damage: f64,
     hits: f64,
     misses: f64,
+}
+
+const MISS: u64 = u64::MAX - 1;
+const NAN: u64 = u64::MAX;
+
+/// The page index of a damage value counted in pages.
+fn paged(x: f64) -> Option<usize> {
+    (x >= 0.0 && x < PAGED_MAX as f64 && x == x.trunc()).then_some(x as usize)
 }
 
 impl HitCounts {
@@ -173,27 +198,42 @@ impl HitCounts {
             }
             return;
         }
-        // num_key folds -0 into "0" and every NaN into "NaN"; fold the bit keys the same way.
-        let k = match hit {
-            Hit::Miss => u64::MAX - 1,
-            Hit::Dmg(x) if x.is_nan() => u64::MAX,
-            Hit::Dmg(x) if x == 0.0 => 0,
-            Hit::Dmg(x) => x.to_bits(),
+        let (k, at) = match hit {
+            Hit::Miss => (MISS, None),
+            Hit::Dmg(x) if x.is_nan() => (NAN, None),
+            Hit::Dmg(x) if x == 0.0 => (0, Some(0)),
+            Hit::Dmg(x) => (x.to_bits(), paged(x)),
         };
-        let m = &mut self.m;
-        let i = *self.idx.entry(k).or_insert_with(|| {
-            let key = match hit {
-                Hit::Miss => "miss".to_string(),
-                Hit::Dmg(x) => num_key(x),
-            };
-            m.0.push((key, 0.0));
-            m.0.len() - 1
-        });
-        let v = &mut m.0[i].1;
-        if !truthy(*v) {
-            *v = 0.0;
+        let count = match at {
+            Some(d) => {
+                if self.pages.len() <= d / PAGE {
+                    self.pages.resize(d / PAGE + 1, None);
+                }
+                &mut self.pages[d / PAGE].get_or_insert_with(|| Box::new([0.0; PAGE]))[d % PAGE]
+            }
+            None => self.rest.entry(k).or_insert(0.0),
+        };
+        // A key that has been seen has a count of at least one.
+        if *count == 0.0 {
+            self.order.push(k);
         }
-        *v += 1.0;
+        *count += 1.0;
+    }
+
+    /// Each key as the JS object names it, with its count, in first-seen order.
+    pub fn tally(&self) -> impl Iterator<Item = (String, f64)> + '_ {
+        self.order.iter().map(|&k| {
+            let (key, x) = match k {
+                MISS => ("miss".to_string(), f64::NAN),
+                NAN => ("NaN".to_string(), f64::NAN),
+                _ => (num_key(f64::from_bits(k)), f64::from_bits(k)),
+            };
+            let count = match paged(x) {
+                Some(d) => self.pages[d / PAGE].as_ref().map_or(0.0, |p| p[d % PAGE]),
+                None => self.rest.get(&k).copied().unwrap_or(0.0),
+            };
+            (key, count)
+        })
     }
 }
 
@@ -257,6 +297,8 @@ pub struct SimResult {
     /// Request `attackDetail: "summary"`: each `attacks` cell is {damage, hits, misses}, not a
     /// count per damage value.
     pub attack_summary: bool,
+    /// `add_attack`'s remembered cells: (source, target, ability) slots in `attacks`.
+    cell_hint: Vec<(u32, u32, u32)>,
     pub consumables_used: OMap<OMap<f64>>,
     pub hitpoints_gained: OMap<OMap<f64>>,
     pub healing_done: OMap<OMap<f64>>,
@@ -316,6 +358,7 @@ impl SimResult {
             encounters: 0.0,
             attacks: OMap::default(),
             attack_summary: false,
+            cell_hint: vec![(0, 0, 0); 1 << CELL_HINT_BITS],
             consumables_used: OMap::default(),
             hitpoints_gained: OMap::default(),
             healing_done: OMap::default(),
@@ -454,7 +497,32 @@ impl SimResult {
 
     pub fn add_attack(&mut self, source: &str, target: &str, ability: &str, hit: Hit) {
         let summary = self.attack_summary;
-        self.attacks.entry(source, OMap::default).entry(target, OMap::default).entry(ability, HitCounts::default).add(hit, summary);
+        // Where this (source, target, ability) was last found. The three strings' addresses pick
+        // the hint; it is checked against the keys, so a wrong or stale one only costs the lookup.
+        let h = (source.as_ptr() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            ^ (target.as_ptr() as u64).wrapping_mul(0xc2b2_ae3d_27d4_eb4f)
+            ^ (ability.as_ptr() as u64).wrapping_mul(0x1656_67b1_9e37_79f9);
+        let slot = (h.wrapping_mul(0xff51_afd7_ed55_8ccd) >> (64 - CELL_HINT_BITS)) as usize;
+        let (i, j, k) = self.cell_hint[slot];
+        let hinted = self
+            .attacks
+            .0
+            .get_mut(i as usize)
+            .filter(|e| e.0 == source)
+            .and_then(|e| e.1 .0.get_mut(j as usize))
+            .filter(|e| e.0 == target)
+            .and_then(|e| e.1 .0.get_mut(k as usize))
+            .filter(|e| e.0 == ability);
+        if let Some(cell) = hinted {
+            return cell.1.add(hit, summary);
+        }
+        let i = self.attacks.slot(source, OMap::default);
+        let by_target = &mut self.attacks.0[i].1;
+        let j = by_target.slot(target, OMap::default);
+        let by_ability = &mut by_target.0[j].1;
+        let k = by_ability.slot(ability, HitCounts::default);
+        by_ability.0[k].1.add(hit, summary);
+        self.cell_hint[slot] = (i as u32, j as u32, k as u32);
     }
 
     pub fn add_consumable_use(&mut self, unit: &str, consumable: &str) {
@@ -597,7 +665,7 @@ impl SimResult {
             if summary {
                 J::Obj(vec![("damage".into(), J::Num(c.damage)), ("hits".into(), J::Num(c.hits)), ("misses".into(), J::Num(c.misses))])
             } else {
-                n(&c.m)
+                J::Obj(c.tally().map(|(k, v)| (k, J::Num(v))).collect())
             }
         };
         let mut o: Vec<(String, J)> = vec![
@@ -778,4 +846,38 @@ fn buff_sources_j(data: &GameData, u: &Unit) -> J {
     add("Community / pass / lab-shop".into(), &mut u.extra_buffs.iter().filter(|b| !is_guild(b)));
     add("Guild shrines / buildings".into(), &mut u.extra_buffs.iter().filter(is_guild));
     J::Arr(sources)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tally_counts_each_key_in_first_seen_order() {
+        let mut h = HitCounts::default();
+        let big = (PAGED_MAX * 4) as f64;
+        for x in [300.0, 7.0, f64::NAN, 300.0, -0.0, 2.5, big, 0.0, 7.0, f64::NAN, -3.0, 300.0, big] {
+            h.add(Hit::Dmg(x), false);
+        }
+        h.add(Hit::Miss, false);
+        h.add(Hit::Miss, false);
+        let got: Vec<(String, f64)> = h.tally().collect();
+        let want = [("300", 3.0), ("7", 2.0), ("NaN", 2.0), ("0", 2.0), ("2.5", 1.0), ("4194304", 2.0), ("-3", 1.0), ("miss", 2.0)];
+        assert_eq!(got, want.map(|(k, n)| (k.to_string(), n)));
+    }
+
+    #[test]
+    fn an_attack_finds_its_cell_again() {
+        let mut r = SimResult::new(None, None, 1);
+        let (a, b) = ("player1".to_string(), "/monsters/fly".to_string());
+        for (s, t, ab) in [(&a, &b, "autoAttack"), (&b, &a, "autoAttack"), (&a, &b, "autoAttack"), (&a, &b, "parry")] {
+            r.add_attack(s, t, ab, Hit::Dmg(5.0));
+        }
+        // An equal key at another address is the same cell.
+        r.add_attack(&a.clone(), &b.clone(), "autoAttack", Hit::Miss);
+        let cell = |s: &str, t: &str, ab: &str| r.attacks.get(s).and_then(|m| m.get(t)).and_then(|m| m.get(ab)).map(|h| h.tally().collect::<Vec<_>>());
+        assert_eq!(cell(&a, &b, "autoAttack"), Some(vec![("5".to_string(), 2.0), ("miss".to_string(), 1.0)]));
+        assert_eq!(cell(&b, &a, "autoAttack"), Some(vec![("5".to_string(), 1.0)]));
+        assert_eq!(cell(&a, &b, "parry"), Some(vec![("5".to_string(), 1.0)]));
+    }
 }

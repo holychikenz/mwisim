@@ -1558,15 +1558,14 @@ impl<'a> Sim<'a> {
         loop {
             let mut triggered = false;
             let mut alive = std::mem::take(&mut self.alive_scratch);
-            for side in [Side::Players, Side::Enemies] {
-                // Each side's range and snapshot are taken after the previous side's triggers ran, as before.
-                let Some(r) = self.list(side) else { continue };
+            // A unit with no food or drink answers false, so only the others are visited: never a
+            // monster, which is given neither.
+            let holds = |u: &Unit| u.food.iter().chain(&u.drinks).any(Option::is_some);
+            #[cfg(test)]
+            assert!(!self.units[self.n..].iter().any(holds), "a monster holds a consumable");
+            {
                 alive.clear();
-                // A unit with no food or drink answers false, so only the others are visited.
-                alive.extend(r.filter(|&i| {
-                    let u = &self.units[i];
-                    u.alive() && u.food.iter().chain(&u.drinks).any(Option::is_some)
-                }));
+                alive.extend((0..self.n).filter(|&i| self.units[i].alive() && holds(&self.units[i])));
                 for &i in &alive {
                     if self.check_triggers_for_unit(i)? {
                         triggered = true;
