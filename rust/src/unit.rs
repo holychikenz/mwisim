@@ -263,6 +263,24 @@ pub fn style_index(hrid: &str) -> Option<usize> {
     }
 }
 
+/// When a unit's trigger pass fires nothing: its `consumable_rest` is this one, the time is
+/// before `until` (the first slot on cooldown coming ready), and its current HP and MP are within
+/// these bounds, inclusive.
+#[derive(Clone, Copy, Debug)]
+pub struct Quiet {
+    pub rest: [f64; 5],
+    pub until: f64,
+    pub hp: (f64, f64),
+    pub mp: (f64, f64),
+}
+
+impl Quiet {
+    pub fn holds(&self, u: &Unit, now: f64) -> bool {
+        let (hp, mp) = (u.cd.current_hitpoints, u.cd.current_manapoints);
+        self.rest == u.consumable_rest() && now < self.until && hp >= self.hp.0 && hp <= self.hp.1 && mp >= self.mp.0 && mp <= self.mp.1
+    }
+}
+
 pub struct PlayerPart {
     /// Object.values(this.equipment) order: the 10 default slots, then DTO-only slots (H16).
     pub equipment: Vec<(S, Option<Equipment>)>,
@@ -321,9 +339,9 @@ pub struct Unit {
     pub abilities: Vec<Option<Ability>>,
     pub food: Vec<Option<Consumable>>,
     pub drinks: Vec<Option<Consumable>>,
-    /// The last trigger pass that fired nothing and could be remembered: its `consumable_key`,
-    /// and when the first slot on cooldown comes ready. While both hold, the pass is still a no-op.
-    pub consumable_quiet: Option<([f64; 7], f64)>,
+    /// The last trigger pass that fired nothing and could be remembered. While it holds, the
+    /// pass is still a no-op.
+    pub consumable_quiet: Option<Quiet>,
     /// base_update's record list, kept between calls for its capacity only.
     boost_scratch: Vec<(u16, f64, f64)>,
     /// No buff instance expires before this (a lower bound; `remove_expired_buffs` makes it exact).
@@ -1115,18 +1133,11 @@ impl Unit {
         self.cd.current_manapoints = self.cd.max_manapoints;
     }
 
-    /// All that a ready consumable with own-HP/MP triggers, or a slot's cooldown, depends on.
-    pub fn consumable_key(&self) -> [f64; 7] {
+    /// What a trigger pass depends on besides the unit's current HP and MP, when every ready
+    /// consumable waits on its own HP/MP: the maxima, the hastes of the cooldowns, and stun.
+    pub fn consumable_rest(&self) -> [f64; 5] {
         let cd = &self.cd;
-        [
-            cd.current_hitpoints,
-            cd.max_hitpoints,
-            cd.current_manapoints,
-            cd.max_manapoints,
-            cd.cs.food_haste,
-            cd.cs.drink_concentration,
-            self.is_stunned as u8 as f64,
-        ]
+        [cd.max_hitpoints, cd.max_manapoints, cd.cs.food_haste, cd.cs.drink_concentration, self.is_stunned as u8 as f64]
     }
 
     pub fn reset_cooldowns(&mut self, now: f64, rng: &mut Mulberry32) {

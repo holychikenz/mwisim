@@ -12,8 +12,8 @@ use crate::js::{self, S};
 use crate::monster::{create_monster, AbilityCache};
 use crate::rng::Mulberry32;
 use crate::sim_result::{Hit, SimResult};
-use crate::trigger::all_active;
-use crate::unit::{Unit, UnitKind, LEVEL_NAMES};
+use crate::trigger::{all_active, false_range};
+use crate::unit::{Quiet, Unit, UnitKind, LEVEL_NAMES};
 use crate::utilities::{self, calculate_tick_value, heal_roll, process_attack, AttackResult};
 use crate::zone::{Spawned, Zone};
 use std::rc::Rc;
@@ -1567,6 +1567,17 @@ impl<'a> Sim<'a> {
         if self.trial.is_some() {
             return Ok(());
         }
+        // The usual case, after nearly every event: each player is dead, holds nothing, or is
+        // quiet, so the pass below would visit them in turn and change nothing. (Under test it
+        // runs anyway: check_triggers_for_unit then checks that a quiet unit fires nothing.)
+        let now = self.simulation_time;
+        let still = |u: &Unit| match &u.consumable_quiet {
+            Some(q) => q.holds(u, now),
+            None => !u.alive() || !u.food.iter().chain(&u.drinks).any(Option::is_some),
+        };
+        if !cfg!(test) && self.units[..self.n].iter().all(still) {
+            return Ok(());
+        }
         loop {
             let mut triggered = false;
             let mut alive = std::mem::take(&mut self.alive_scratch);
@@ -1603,8 +1614,7 @@ impl<'a> Sim<'a> {
         // Found on first need: no consumable changes who is alive on the other side.
         let mut target: Option<Option<usize>> = None;
         let now = self.simulation_time;
-        let key = self.units[i].consumable_key();
-        let quiet = self.units[i].consumable_quiet.is_some_and(|(k, until)| k == key && now < until);
+        let quiet = self.units[i].consumable_quiet.as_ref().is_some_and(|q| q.holds(&self.units[i], now));
         // Under test the pass runs anyway, to check that a quiet unit indeed fires nothing.
         if quiet && !cfg!(test) {
             return Ok(false);
@@ -1639,8 +1649,31 @@ impl<'a> Sim<'a> {
         }
         #[cfg(test)]
         assert!(!(quiet && any_due), "a quiet unit fired a consumable");
-        self.units[i].consumable_quiet = (own_only && !any_due && now < until).then_some((key, until));
+        self.units[i].consumable_quiet = (own_only && !any_due && now < until).then(|| self.quiet_of(i, until));
         Ok(triggered)
+    }
+
+    /// The HP and MP over which unit `i`'s trigger pass keeps firing nothing, after one that
+    /// fired nothing with every ready slot waiting on the unit's own HP/MP. A ready slot with
+    /// one >= or <= trigger is false on a range of that value, found on the trigger itself;
+    /// any other ready slot pins both to their present values.
+    fn quiet_of(&self, i: usize, until: f64) -> Quiet {
+        let u = &self.units[i];
+        let now = self.simulation_time;
+        let (hp, mp) = (u.cd.current_hitpoints, u.cd.current_manapoints);
+        let mut q = Quiet { rest: u.consumable_rest(), until, hp: (0.0, f64::MAX), mp: (0.0, f64::MAX) };
+        let narrow = |r: &mut (f64, f64), (lo, hi): (f64, f64)| *r = (js::max(r.0, lo), js::min(r.1, hi));
+        for c in u.food.iter().chain(&u.drinks).flatten().filter(|c| c.ready(now, u)) {
+            match c.triggers.as_slice() {
+                [t] if t.own_threshold() == Some(true) => narrow(&mut q.hp, false_range(|x| t.holds_at(x, u.cd.max_hitpoints), hp)),
+                [t] if t.own_threshold() == Some(false) => narrow(&mut q.mp, false_range(|x| t.holds_at(x, u.cd.max_manapoints), mp)),
+                _ => {
+                    narrow(&mut q.hp, (hp, hp));
+                    narrow(&mut q.mp, (mp, mp));
+                }
+            }
+        }
+        q
     }
 
     fn try_use_consumable(&mut self, i: usize, drink: bool, k: usize) -> bool {
