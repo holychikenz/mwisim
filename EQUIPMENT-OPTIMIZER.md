@@ -58,9 +58,9 @@ nor means anything.
 Three reasons, in increasing subtlety:
 
 1. **Already at the cap.** There is no +21 to measure.
-2. **No enhancement bonuses at all.** All eleven skilling-tool types and ~60 of
-   the 102 charms are in this class. Simulating them would spend real time
-   proving zero.
+2. **No enhancement bonuses at all.** All eleven skilling-tool types are in this
+   class, and all charms are treated so: a combat charm's bonuses are experience
+   only. Simulating them would spend real time proving zero.
 3. **Bonuses, but none on a stat the item actually carries.** This one falls out
    of `Equipment.getCombatStat`, which gates on the truthiness of the **base**
    stat before consulting the bonus:
@@ -223,9 +223,8 @@ a small gain.
 
 **The charm is exactly zero, with a zero margin.** Its only enhancement bonus is
 `rangedExperience`, which is an XP multiplier and does not touch throughput — so
-every replicate returned bit-identical numbers. It is right to *scan* it rather
-than skip it: the same row would move under an `experiencePerHour` objective. Note
-its XP/h column is the highest in the table.
+every replicate returned bit-identical numbers. Charms are
+therefore no longer scanned (§3); this row predates that.
 
 **Earrings and Ring report identical figures** (+0.008%, ±0.008%). Philosopher's
 Earrings and Philosopher's Ring have byte-identical combat stats and enhancement

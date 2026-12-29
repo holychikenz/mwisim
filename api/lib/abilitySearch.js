@@ -21,8 +21,8 @@
 import { descentWorkload } from './descent.js';
 import { isPlayerAbility } from '../../shared/monsterAbilities.js';
 
-const { abilityDetailMap, abilitySlotsLevelRequirementList } =
-  await import('../../shared/dataProvider.js');
+const { abilityDetailMap, abilitySlotsLevelRequirementList, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
+  combatTriggerDependencyDetailMap } = await import('../../shared/dataProvider.js');
 
 /** What the tool can vary: each slot by DTO index, and the cast order. */
 export const COORDINATES = ['s0', 's1', 's2', 's3', 's4', 'order'];
@@ -127,14 +127,25 @@ export function estimateDescent(ctx, coordinates, passes, { hours, replicates })
 const triggersKey = (list) => JSON.stringify(Array.isArray(list) ? list.map((t) => Object.entries(t ?? {}).sort()) : null);
 /** Same ability with the same triggers. A descent can end on the starting abilities with other triggers (one swapped out
  *  and back in comes back with its remembered or default ones), and that is a change worth offering. */
-export const sameSlot = (a, b) => (a?.hrid ?? null) === (b?.hrid ?? null) && triggersKey(a?.triggers) === triggersKey(b?.triggers);
+const sameSlot = (a, b) => (a?.hrid ?? null) === (b?.hrid ?? null) && triggersKey(a?.triggers) === triggersKey(b?.triggers);
+
+/** An ability's triggers in the game's words, all of which must hold: "My Missing HP >= 500 and My Toughness Is Inactive". */
+export function triggersText(ability) {
+  const list = ability?.triggers ?? abilityDetailMap[ability?.hrid]?.defaultCombatTriggers ?? [];
+  return list.map((t) => {
+    const comparator = combatTriggerComparatorDetailMap[t.comparatorHrid];
+    return [combatTriggerDependencyDetailMap[t.dependencyHrid]?.name ?? t.dependencyHrid, combatTriggerConditionDetailMap[t.conditionHrid]?.name ?? t.conditionHrid,
+      comparator?.name ?? t.comparatorHrid, ...(comparator?.allowValue ? [t.value ?? 0] : [])].join(' ');
+  }).join(' and ') || 'whenever ready';
+}
+export const otherTriggers = (was, is) => `${nameOf(is.hrid)}, other triggers: ${triggersText(was)} → ${triggersText(is)}`;
 
 /** The descent's answer as one candidate against the true start (ctx.abilities), or null when it ended exactly there. */
 export function bestCandidate(ctx, abilities) {
   const changes = [0, 1, 2, 3, 4]
     .filter((i) => !sameSlot(abilities[i], ctx.abilities[i]))
     .map((i) => (abilities[i]?.hrid === ctx.abilities[i]?.hrid
-      ? `${SLOT_LABELS[i]}: ${nameOf(abilities[i]?.hrid)}, other triggers`
+      ? `${SLOT_LABELS[i]}: ${otherTriggers(ctx.abilities[i], abilities[i])}`
       : `${SLOT_LABELS[i]}: ${nameOf(ctx.abilities[i]?.hrid)} → ${nameOf(abilities[i]?.hrid)}`));
   return changes.length ? { id: 'best', label: changes.join(', '), abilities } : null;
 }

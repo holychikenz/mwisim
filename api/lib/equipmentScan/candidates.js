@@ -17,10 +17,10 @@
 //      means anything. Clamping is not a nicety.
 //
 //   2. The item has no enhancement bonuses at all. Trinkets (task badges) carry
-//      combat stats but no combatEnhancementBonuses; ~60 of the 102 charms are
-//      skilling charms with no combat stats whatever, as are all eleven skilling
-//      tool types. Enhancing these is a guaranteed no-op and simulating them
-//      would spend real time proving zero.
+//      combat stats but no combatEnhancementBonuses; all eleven skilling tool
+//      types have no combat stats whatever. Charms belong here too: a combat
+//      charm's bonuses are experience only, which no ranking here counts.
+//      Simulating these would spend real time proving zero.
 //
 //   3. The item has bonuses, but none on a stat it actually carries. This falls
 //      out of Equipment.getCombatStat, which gates on the truthiness of the BASE
@@ -75,6 +75,7 @@ export const DEFAULT_STEP = 6;
  * a guaranteed zero.
  */
 const UNSIMULATED_STATS = new Set(['taskDamage']);
+const CHARM = '/equipment_types/charm';
 
 /** Pretty-print `/equipment_types/main_hand` as `Main hand`. */
 function slotLabel(slotKey) {
@@ -87,14 +88,15 @@ function slotLabel(slotKey) {
  * Does enhancing this item change any stat the engine will read?
  *
  * Mirrors Equipment.getCombatStat: a stat contributes only when its BASE value
- * is truthy and its enhancement bonus is non-zero.
+ * is truthy and its enhancement bonus is non-zero. A charm never does: its
+ * bonuses only move experience.
  *
  * @param {object} gameItem  an itemDetailMap entry
  * @returns {boolean}
  */
 export function liveEnhancementStats(gameItem) {
   const detail = gameItem?.equipmentDetail;
-  if (!detail) return [];
+  if (!detail || detail.type === CHARM) return [];
   const stats = detail.combatStats || {};
   const bonuses = detail.combatEnhancementBonuses || {};
   return Object.keys(bonuses).filter((stat) => bonuses[stat] && stats[stat] && !UNSIMULATED_STATS.has(stat));

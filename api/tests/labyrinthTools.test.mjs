@@ -175,6 +175,21 @@ test('Lab Builds: the changes are from the assigned loadout, also when the searc
   assert.deepEqual(build.steps, [{ label: `Main Hand: ${items[SWORD].name} +0 → ${items[BETTER].name} +0` }]);
 });
 
+test('Lab Builds: a build keeps the assigned loadout\'s charm and never lists one as a change', async () => {
+  const CHARM = '/equipment_types/charm';
+  const kit = (name, weapon, charm) => {
+    const dto = playerDTO(weapon);
+    return { name, triggerMemory: {}, dto: { ...dto, equipment: { ...dto.equipment, ...(charm && { [CHARM]: { hrid: `/items/expert_${charm}_charm`, enhancementLevel: 3 } }) } } };
+  };
+  const evaluate = fakePool((job) => job.labyrinthConfig.roomLevel / (job.playerDTOs[0].equipment['/equipment_types/main_hand']?.hrid === BETTER ? 2 : 1));
+  for (const mine of ['defense', null]) {
+    const kits = { A: kit('A', SWORD, mine), B: kit('B', BETTER, 'attack') };
+    const build = await bestBuild({ id: 'x', monster: '/monsters/siren', low: 20, high: 500, kits, assigned: 'A', owned: [], ownedAbilities: {}, ...search, evaluate });
+    assert.deepEqual(build.kit.equipment[CHARM], kits.A.dto.equipment[CHARM]);
+    assert.deepEqual(build.steps, [{ label: `Main Hand: ${items[SWORD].name} +0 → ${items[BETTER].name} +0` }]);
+  }
+});
+
 test('changesFrom: swaps, a new cast order and triggers, and nothing between equals', () => {
   const dto = (...names) => ({ equipment: {}, abilities: names.map((n) => n && { hrid: `/abilities/${n}`, level: 1, triggers: [] }) });
   const labels = (a, b) => changesFrom(a, b).map((s) => s.label);
@@ -184,8 +199,13 @@ test('changesFrom: swaps, a new cast order and triggers, and nothing between equ
   assert.deepEqual(labels(a, dto('insanity', 'precision', 'berserk', 'puncture', 'frenzy')), ['Cast order: Precision → Berserk → Puncture → Frenzy']);
   assert.deepEqual(labels(a, dto('insanity', 'berserk', 'precision', 'puncture')), ['Ability: Frenzy → empty']);
   const other = structuredClone(a);
-  other.abilities[1].triggers = [{ value: 1 }];
-  assert.deepEqual(labels(a, other), ['Ability: Berserk, other triggers']);
+  const trigger = (condition, comparator, value) => ({ dependencyHrid: '/combat_trigger_dependencies/self', conditionHrid: `/combat_trigger_conditions/${condition}`,
+    comparatorHrid: `/combat_trigger_comparators/${comparator}`, value });
+  other.abilities[1].triggers = [trigger('missing_hp', 'greater_than_equal', 500), trigger('berserk', 'is_inactive', 0)];
+  assert.deepEqual(labels(a, other), ['Ability: Berserk, other triggers: whenever ready → My Missing Hp >= 500 and My Berserk Is Inactive']);
+  const same = structuredClone(other);
+  delete same.abilities[1].triggers[1].value; // not read by Is Inactive
+  assert.deepEqual(labels(other, same), []);
 });
 
 test('Lab Builds refuses with no monster ticked, and previews that as nothing to build', () => {

@@ -165,14 +165,12 @@ test('enumerateEquipment skips an item already at the cap', () => {
   assert.match(rows[0].reason, /already at \+20/);
 });
 
-test('enumerateEquipment skips an item with no combat stat gains from enhancing', () => {
-  const rows = enumerateEquipment(
-    playerWith({
-      '/equipment_types/charm': { hrid: '/items/advanced_alchemy_charm', enhancementLevel: 0 },
-    })
-  );
-  assert.equal(rows[0].scannable, false);
-  assert.match(rows[0].reason, /no simulated combat stat gains/);
+test('enumerateEquipment skips charms, skilling and combat: they only move experience', () => {
+  for (const hrid of ['/items/advanced_alchemy_charm', '/items/expert_attack_charm']) {
+    const rows = enumerateEquipment(playerWith({ '/equipment_types/charm': { hrid, enhancementLevel: 0 } }));
+    assert.equal(rows[0].scannable, false);
+    assert.match(rows[0].reason, /no simulated combat stat gains/);
+  }
 });
 
 test('enumerateEquipment reports an unknown hrid rather than throwing', () => {

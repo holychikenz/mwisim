@@ -118,6 +118,12 @@ const limitSeconds = (found) => secondsAtLevel(found, found.limit);
 const deeperFirst = (a, b) => b.limit - a.limit || limitSeconds(a) - limitSeconds(b) || 0;
 
 const GEAR = swaps.COORDINATES.filter((key) => key.startsWith('/equipment_types/'));
+const CHARM = '/equipment_types/charm';
+/** `dto` in another loadout's charm (or none): a charm only moves experience, so it is never part of a build's answer. */
+const withCharmOf = (dto, { equipment } = {}) => {
+  const { [CHARM]: _own, ...rest } = dto.equipment || {};
+  return { ...dto, equipment: equipment?.[CHARM] ? { ...rest, [CHARM]: equipment[CHARM] } : rest };
+};
 const WEAPONS = ['two_hand', 'main_hand'].map((slot) => `/equipment_types/${slot}`);
 const styleOf = (dto) => {
   const weapon = WEAPONS.map((slot) => dto.equipment?.[slot]?.hrid).find(Boolean);
@@ -140,7 +146,7 @@ export function changesFrom(a, b) {
     for (let i = 0; i < Math.max(lost.length, gained.length); i += 1) labels.push(`${kind}: ${spell(lost[i])} → ${spell(gained[i])}`);
     for (const x of is) {
       const old = was.find((y) => y.hrid === x.hrid);
-      if (old && !skills.sameSlot(old, x)) labels.push(`${kind}: ${spell(x)}, other triggers`);
+      if (old && skills.triggersText(old) !== skills.triggersText(x)) labels.push(`${kind}: ${skills.otherTriggers(old, x)}`);
     }
     // The old order with each lost ability's place taken by the one listed against it.
     const swapped = was.map((x) => (lost.includes(x) ? gained[lost.indexOf(x)] : x)).filter(Boolean).concat(gained.slice(lost.length));
@@ -162,14 +168,17 @@ const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
  * the target — where a change shows most — every owned piece in each gear slot, then every owned ability in each slot
  * and every cast order, keeping what helps; then the new limit, and again until a round changes nothing. A search per
  * style, because one slot at a time never walks from a bow to a staff.
+ * Every loadout is tried in the assigned one's charm, which the build keeps.
  * A change is screened on few attempts, and the best few confirmed on many with fresh seeds.
  * shortcut: a weapon and its off hand change one at a time, so a pair good only together is found only if a saved
  * loadout wears it; try pairs if that ever hides a build.
  * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned);
  *   `steps`: the changes from `from`, the assigned loadout (none assigned: the saved loadout the search started at)
  */
-export async function bestBuild({ id, monster, low, high, kits, assigned, owned, ownedAbilities, starts = 2,
+export async function bestBuild({ id, monster, low, high, kits: saved, assigned, owned, ownedAbilities, starts = 2,
   target, attempts, crates, evaluate, seed, signal, onStep }) {
+  const kits = !assigned ? saved
+    : Object.fromEntries(Object.entries(saved).map(([name, kit]) => [name, { ...kit, dto: withCharmOf(kit.dto, saved[assigned].dto) }]));
   let salt = 0;
   const fresh = () => { salt += 1000; return seed + salt; };
   // The search may look under the range's own levels: a build that cannot yet hold floor 10 is improved where it can stand.
