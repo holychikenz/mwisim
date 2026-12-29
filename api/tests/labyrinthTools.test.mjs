@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const lab = await import('../../shared/labyrinth.js');
-const { depthRanges, findLimits, secondsAtLevel, bestBuild } = await import('../lib/labSearch.js');
+const { depthRanges, findLimits, secondsAtLevel, bestBuild, changesFrom } = await import('../lib/labSearch.js');
 const { combatXp, prepareLabRun, runLab } = await import('../lib/tools/labRun.js');
 const { default: labBuild } = await import('../lib/tools/labBuild.js');
 const plan = await import('../../ui/src/utils/labPlan.js');
@@ -164,6 +164,28 @@ test('Lab Builds: owned gear that helps is worn, and a build no better than the 
   assert.equal(same.unchanged, true);
   assert.equal(same.after.limit, same.before.limit);
   assert.equal(same.kit.equipment['/equipment_types/main_hand'].hrid, SWORD);
+});
+
+test('Lab Builds: the changes are from the assigned loadout, also when the search began at another', async () => {
+  const kits = { A: { name: 'A', dto: playerDTO(SWORD), triggerMemory: {} }, B: { name: 'B', dto: playerDTO(BETTER), triggerMemory: {} } };
+  const evaluate = fakePool((job) => job.labyrinthConfig.roomLevel / (job.playerDTOs[0].equipment['/equipment_types/main_hand']?.hrid === BETTER ? 2 : 1));
+  const build = await bestBuild({ id: 'x', monster: '/monsters/siren', low: 20, high: 500, kits, assigned: 'A', owned: [], ownedAbilities: {}, ...search, evaluate });
+  assert.equal(build.from, 'A');
+  assert.equal(build.unchanged, false);
+  assert.deepEqual(build.steps, [{ label: `Main Hand: ${items[SWORD].name} +0 → ${items[BETTER].name} +0` }]);
+});
+
+test('changesFrom: swaps, a new cast order and triggers, and nothing between equals', () => {
+  const dto = (...names) => ({ equipment: {}, abilities: names.map((n) => n && { hrid: `/abilities/${n}`, level: 1, triggers: [] }) });
+  const labels = (a, b) => changesFrom(a, b).map((s) => s.label);
+  const a = dto('insanity', 'berserk', 'precision', 'puncture', 'frenzy');
+  assert.deepEqual(labels(a, a), []);
+  assert.deepEqual(labels(a, dto('invincible', 'berserk', 'toughness', 'puncture', 'frenzy')), ['Aura: Insanity → Invincible', 'Ability: Precision → Toughness']);
+  assert.deepEqual(labels(a, dto('insanity', 'precision', 'berserk', 'puncture', 'frenzy')), ['Cast order: Precision → Berserk → Puncture → Frenzy']);
+  assert.deepEqual(labels(a, dto('insanity', 'berserk', 'precision', 'puncture')), ['Ability: Frenzy → empty']);
+  const other = structuredClone(a);
+  other.abilities[1].triggers = [{ value: 1 }];
+  assert.deepEqual(labels(a, other), ['Ability: Berserk, other triggers']);
 });
 
 test('Lab Builds refuses with no monster ticked, and previews that as nothing to build', () => {

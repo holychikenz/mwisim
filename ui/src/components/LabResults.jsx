@@ -189,7 +189,7 @@ function BuildCard({ row, name, swapFloor, items, abilities, onSave }) {
             </Button>
             <Collapse expanded={open}>
               {row.steps.map((s, i) => (
-                <Text key={i} size="xs" c="dimmed">Level {s.level} · {s.label}{s.deltaPct == null ? '' : ` · +${(s.deltaPct * 100).toFixed(1)}%`}</Text>
+                <Text key={i} size="xs" c="dimmed">{s.level == null ? '' : `Level ${s.level} · `}{s.label}{s.deltaPct == null ? '' : ` · +${(s.deltaPct * 100).toFixed(1)}%`}</Text>
               ))}
             </Collapse>
           </>

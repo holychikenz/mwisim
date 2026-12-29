@@ -14,7 +14,7 @@ import { descend } from './descent.js';
 import * as swaps from './swapSearch.js';
 import * as skills from './abilitySearch.js';
 
-const { itemDetailMap } = await import('../../shared/dataProvider.js');
+const { abilityDetailMap, itemDetailMap } = await import('../../shared/dataProvider.js');
 
 export const clamp = (value, fallback, min, max) => {
   const n = Number(value);
@@ -124,6 +124,32 @@ const styleOf = (dto) => {
   return itemDetailMap[weapon]?.equipmentDetail?.combatStats?.combatStyleHrids?.[0] ?? 'none';
 };
 
+/** What to change in loadout `a` to get `b`, one step ({ label }) per gear slot, ability, cast order and talisman set. */
+export function changesFrom(a, b) {
+  const piece = (p) => (p?.hrid ? `${itemDetailMap[p.hrid]?.name ?? p.hrid} +${p.enhancementLevel ?? 0}` : 'empty');
+  const spell = (x) => (x?.hrid ? abilityDetailMap[x.hrid]?.name ?? x.hrid : 'empty');
+  const slotName = (slot) => slot.split('/').pop().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+  const labels = [...new Set([...Object.keys(a.equipment || {}), ...Object.keys(b.equipment || {})])]
+    .map((slot) => [slot, piece(a.equipment?.[slot]), piece(b.equipment?.[slot])])
+    .filter(([, was, is]) => was !== is).map(([slot, was, is]) => `${slotName(slot)}: ${was} → ${is}`);
+  // The aura apart: it only ever swaps with another aura.
+  for (const [kind, from, to] of [['Aura', 0, 1], ['Ability', 1, 5]]) {
+    const [was, is] = [a, b].map((dto) => (dto.abilities || []).slice(from, to).filter((x) => x?.hrid));
+    const lost = was.filter((x) => !is.some((y) => y.hrid === x.hrid));
+    const gained = is.filter((x) => !was.some((y) => y.hrid === x.hrid));
+    for (let i = 0; i < Math.max(lost.length, gained.length); i += 1) labels.push(`${kind}: ${spell(lost[i])} → ${spell(gained[i])}`);
+    for (const x of is) {
+      const old = was.find((y) => y.hrid === x.hrid);
+      if (old && !skills.sameSlot(old, x)) labels.push(`${kind}: ${spell(x)}, other triggers`);
+    }
+    // The old order with each lost ability's place taken by the one listed against it.
+    const swapped = was.map((x) => (lost.includes(x) ? gained[lost.indexOf(x)] : x)).filter(Boolean).concat(gained.slice(lost.length));
+    if (swapped.some((x, i) => x.hrid !== is[i].hrid)) labels.push(`Cast order: ${is.map(spell).join(' → ')}`);
+  }
+  if (JSON.stringify(a.talismans || []) !== JSON.stringify(b.talismans || [])) labels.push('Talismans: another set');
+  return labels.map((label) => ({ label }));
+}
+
 export const MAX_ROUNDS = 5;
 const FINALISTS = 4;
 const SCREEN_REPLICATES = 2;
@@ -139,7 +165,8 @@ const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
  * A change is screened on few attempts, and the best few confirmed on many with fresh seeds.
  * shortcut: a weapon and its off hand change one at a time, so a pair good only together is found only if a saved
  * loadout wears it; try pairs if that ever hides a build.
- * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned)
+ * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned);
+ *   `steps`: the changes from `from`, the assigned loadout (none assigned: the saved loadout the search started at)
  */
 export async function bestBuild({ id, monster, low, high, kits, assigned, owned, ownedAbilities, starts = 2,
   target, attempts, crates, evaluate, seed, signal, onStep }) {
@@ -201,7 +228,9 @@ export async function bestBuild({ id, monster, low, high, kits, assigned, owned,
   const before = confirmed.find((c) => c.kit.now) ?? null;
   const winner = confirmed.toSorted(deeperFirst)[0];
   const brief = (found) => found && { limit: found.limit, seconds: limitSeconds(found), capped: found.limit === found.high };
-  return { kit: { equipment: winner.dto.equipment, abilities: winner.dto.abilities, talismans: winner.dto.talismans }, from: winner.kit.name,
-    // Also when the search ended where it began: the same loadout under its own name.
-    unchanged: !!winner.kit.now || (winner.kit.name === assigned && !winner.kit.steps.length), steps: winner.kit.steps, before: brief(before), after: brief(winner), low, high };
+  // A search that began at another loadout has steps from there, not from the assigned one.
+  const steps = now && winner.kit.name !== assigned ? changesFrom(now.dto, winner.dto) : winner.kit.steps;
+  return { kit: { equipment: winner.dto.equipment, abilities: winner.dto.abilities, talismans: winner.dto.talismans }, from: now ? assigned : winner.kit.name,
+    // Also when the search ended where it began, or at the same loadout under another name.
+    unchanged: !!now && !steps.length, steps, before: brief(before), after: brief(winner), low, high };
 }
