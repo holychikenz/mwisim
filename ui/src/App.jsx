@@ -90,6 +90,7 @@ import {
   loadCharacters,
   mainCharacter,
   mainSlotRef,
+  ownMainRef,
   mergeImportedCharacter,
   resolveRef,
   saveCharacters,
@@ -750,8 +751,9 @@ function App() {
   }, [characters, setKnownIds]);
   // An unset main means "the only character", which a second imported one would silently undo.
   useEffect(() => {
-    if (autoImportOn && !mainRef && main) setMainRef({ id: main.id, gameId: main.game?.id ?? null });
-  }, [autoImportOn, mainRef, main, setMainRef]);
+    const own = autoImportOn && !mainRef && ownMainRef(characters, snapshots);
+    if (own) setMainRef(own);
+  }, [autoImportOn, mainRef, characters, snapshots, setMainRef]);
   useEffect(() => {
     // A build at a /test/ path without its own storage (serverStorage.js) shares the live character store.
     if (!autoImportOn || !gameData || loadedCharacters.status === 'incompatible' || SNAPSHOTS_KEY.endsWith(':test')) return;

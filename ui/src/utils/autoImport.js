@@ -20,12 +20,18 @@ const canonical = (_key, v) => (isObject(v)
   ? Object.fromEntries(Object.entries(v).filter(([, x]) => x != null).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 const hash = (v) => hashText(JSON.stringify(v, canonical));
 
+/** The triggers a loadout remembers for the abilities it slots, or for the others: those a sheet edit leaves behind. */
+const triggersOf = (loadout, slotted) => Object.fromEntries(Object.entries(loadout?.triggerMemory || {})
+  .filter(([hrid]) => Boolean(loadout.abilities?.some((a) => a?.hrid === hrid)) === slotted));
+
 /** { piece: hash } of what `character` carries: 'attackLevel', 'houseRooms:/house_rooms/…', 'loadouts:Tank'. */
 export function piecesOf(character) {
   const pieces = {};
   for (const field of LEVEL_FIELDS) if (character[field] != null) pieces[field] = hash(character[field]);
   for (const map of MAPS) {
-    for (const [key, value] of Object.entries(character[map] || {})) pieces[`${map}:${key}`] = hash(value);
+    for (const [key, value] of Object.entries(character[map] || {})) {
+      pieces[`${map}:${key}`] = hash(map === 'loadouts' ? { ...value, triggerMemory: triggersOf(value, true) } : value);
+    }
   }
   return pieces;
 }
@@ -37,31 +43,48 @@ export function gameCharacter(snapshot, gameData, name) {
   return result;
 }
 
-/** mergeImportedCharacter, leaving out every piece that was changed here. */
-function mergeUntouched(store, incoming) {
+/** mergeImportedCharacter, leaving out every piece that was changed here and, from an `older` snapshot, every one already here. */
+function mergeUntouched(store, incoming, gameData, older) {
   const all = mergeImportedCharacter(store, incoming);
   if (all.created) return all.store;
   const stored = store.characters[all.id];
   const [now, base, game] = [piecesOf(stored), stored.imported?.pieces || {}, incoming.imported.pieces];
-  const kept = Object.keys(game).filter((piece) => now[piece] !== game[piece] && now[piece] !== base[piece]);
+  // Level 1 on an ability the game had not listed is the sheet's default for one tried early, not a typed level.
+  const triedEarly = (piece) => piece.startsWith('abilityLevels:') && now[piece] === hash(1) && !(piece in base)
+    && stored.imported?.kept?.includes(piece) === false;
+  // Triggers set here on an ability that was then unslotted: an edit once the game slots it, unless they are only its defaults.
+  const retriggered = (piece) => {
+    const name = piece.startsWith('loadouts:') && piece.slice('loadouts:'.length);
+    return Object.entries(name ? triggersOf(stored.loadouts[name], false) : {}).some(([hrid, triggers]) => {
+      const slot = incoming.loadouts[name].abilities.find((a) => a?.hrid === hrid);
+      return slot && ![slot.triggers, gameData?.abilities?.[hrid]?.defaultCombatTriggers || []].some((t) => hash(t) === hash(triggers));
+    });
+  };
+  const edited = (piece) => (now[piece] !== base[piece] && !triedEarly(piece)) || retriggered(piece);
+  const left = Object.keys(game).filter((piece) => now[piece] !== game[piece] && (edited(piece) || (older && piece in now)));
+  const kept = left.filter(edited);
 
   const take = { ...incoming };
+  if (older) take.game = stored.game; // its name may be from before a rename
   delete take.debuffOnLevelGap; // a setting made here: the import only carries a blank default
-  for (const field of LEVEL_FIELDS) if (kept.includes(field)) delete take[field];
+  for (const field of LEVEL_FIELDS) if (left.includes(field)) delete take[field];
   for (const map of MAPS) {
     if (!incoming[map]) continue;
-    take[map] = { ...stored[map], ...Object.fromEntries(Object.entries(incoming[map]).filter(([key]) => !kept.includes(`${map}:${key}`))) };
+    take[map] = { ...stored[map], ...Object.fromEntries(Object.entries(incoming[map]).filter(([key]) => !left.includes(`${map}:${key}`))) };
+  }
+  for (const [name, loadout] of Object.entries(take.loadouts)) {
+    if (loadout !== stored.loadouts[name]) take.loadouts[name] = { ...loadout, triggerMemory: { ...triggersOf(stored.loadouts[name], false), ...loadout.triggerMemory } };
   }
   // A kept piece keeps its old hash, so undoing the edit makes it follow the game again.
-  const pieces = { ...base, ...Object.fromEntries(Object.entries(game).filter(([piece]) => !kept.includes(piece))) };
+  const pieces = { ...base, ...Object.fromEntries(Object.entries(game).filter(([piece]) => !left.includes(piece))) };
   // A present shrine map is the whole answer (characterToStore.js): one it no longer lists is gone, unless set here.
-  for (const key of Object.keys(incoming.guildShrines ? stored.guildShrines || {} : {})) {
+  for (const key of Object.keys(incoming.guildShrines && !older ? stored.guildShrines || {} : {})) {
     const piece = `guildShrines:${key}`;
     if (key in incoming.guildShrines || now[piece] !== base[piece]) continue;
     delete take.guildShrines[key];
     delete pieces[piece];
   }
-  take.imported = { ...incoming.imported, pieces, kept };
+  take.imported = { savedAt: older ? stored.imported.savedAt : incoming.imported.savedAt, pieces, kept };
   return mergeImportedCharacter(store, take).store;
 }
 
@@ -75,10 +98,12 @@ export function autoImport(store, snapshots, gameData, known = []) {
     try {
       const record = Object.values(next.characters).find((c) => String(c?.game?.id) === gameId);
       // Not `===`: another tab may hold an older snapshot than the one the store already took.
-      if (record ? record.imported?.savedAt >= (snapshot.savedAt ?? 0) : known.includes(gameId)) continue;
+      const older = record?.imported?.savedAt >= (snapshot.savedAt ?? 0);
+      // No `kept` yet: only "Open in csim" has filed this character (mergeBridged), so an older snapshot fills in the rest.
+      if (record ? older && record.imported.kept : known.includes(gameId)) continue;
       // Missing skills would read as level 1 throughout.
       if (!snapshot.characterSkills?.length) throw new Error('no skills in the snapshot');
-      next = mergeUntouched(next, gameCharacter(snapshot, gameData, snapshot.character.name).character);
+      next = mergeUntouched(next, gameCharacter(snapshot, gameData, snapshot.character.name).character, gameData, older);
     } catch (e) {
       console.warn(`[csim-import] character ${gameId} not auto-imported:`, e);
     }

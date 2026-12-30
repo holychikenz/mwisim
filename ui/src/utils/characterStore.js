@@ -538,6 +538,12 @@ export function mainCharacter(store, ref) {
     || (all.length === 1 ? all[0] : null);
 }
 
+/** The main to remember when none was chosen: the only character, if a game snapshot (`snapshots`, by game id) says it is the user's. */
+export function ownMainRef(store, snapshots) {
+  const only = mainCharacter(store, null);
+  return only?.game?.id != null && has(snapshots, only.game.id) ? { id: only.id, gameId: only.game.id } : null;
+}
+
 /** P1 for a session with nothing stored: main in its first loadout, else null. */
 export function mainSlotRef(store, ref) {
   const main = mainCharacter(store, ref);

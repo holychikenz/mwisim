@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { autoImport, gameCharacter, pieceLabel } = await import('../../ui/src/utils/autoImport.js');
-const { emptyStore, mergeImportedCharacter, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter } = await import('../../ui/src/utils/characterStore.js');
+const { emptyStore, mergeImportedCharacter, ownMainRef, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter, withAbilities } = await import('../../ui/src/utils/characterStore.js');
 const { GUILD_COMBAT_BUFFS } = await import('../../ui/src/utils/guildBuffs.js');
 const { mergeBridged } = await import('../../ui/src/utils/mwixBridge.js');
 
@@ -86,10 +86,71 @@ test('MWIX values are the game\'s, a shared link\'s are not', () => {
   const player = { ...resolvePlayer(only(store), only(store).loadouts.Tank), attackLevel: 60 };
   const after = (source, savedAt = Date.now() + 60_000) => only(autoImport(mergeBridged(store, { gameId: 1, name: 'Test Cow', legacyName: 'x', loadoutName: 'Tank',
     player: { ...player, houseRooms: {} }, source }).store, { 1: snap(savedAt, { level: 61 }) }, null));
-  assert.equal(after('mwix').attackLevel, 61);
-  assert.equal(after('mwix').houseRooms['/house_rooms/dairy_barn'], 3, 'left out by MWIX is not deleted here');
-  assert.equal(after('mwix', Date.now()).attackLevel, 60, 'the snapshot of the last game load is older');
-  assert.equal(after('csim share link').attackLevel, 60);
+  assert.equal(after('mwix-sim-launch').attackLevel, 61);
+  assert.equal(after('mwix-sim-launch').houseRooms['/house_rooms/dairy_barn'], 3, 'left out by MWIX is not deleted here');
+  assert.equal(after('mwix-sim-launch', Date.now()).attackLevel, 60, 'the snapshot of the last game load is older');
+  assert.equal(after('mwix-party-sim-launch').attackLevel, 61);
+  for (const source of ['csim share link', 'cow-server simulate_zone', undefined]) {
+    const c = after(source, 20);
+    assert.deepEqual([c.attackLevel, c.magicLevel, c.imported.savedAt], [60, 61, 20], `${source}: a newer snapshot is taken`);
+    assert.deepEqual(c.imported.kept, ['attackLevel', 'houseRooms:/house_rooms/dairy_barn'], 'and what differs is named');
+  }
+});
+
+test('"Open in csim" for a character with no import yet: an older snapshot only fills in the rest', () => {
+  const sent = only(autoImport(emptyStore(), { 1: snap(10, { level: 60, barn: 5 }) }, null));
+  const player = resolvePlayer(sent, sent.loadouts.Tank);
+  const bridged = mergeBridged(emptyStore(), { gameId: 1, name: 'New Name', legacyName: 'x', loadoutName: 'Tank', player, source: 'mwix-sim-launch' }).store;
+  const filled = autoImport(bridged, { 1: snap(Date.now(), { level: 50, sword: 7 }) }, null);
+  const c = only(filled);
+  assert.deepEqual([c.name, c.attackLevel, c.abilityLevels['/abilities/smack'], c.houseRooms['/house_rooms/dairy_barn'], sword(c, 'Tank'), sword(c, 'Mage')],
+    ['New Name', 60, 60, 5, 1, 7]);
+  assert.deepEqual(c.imported.kept, [], 'nothing was edited here');
+  assert.equal(autoImport(filled, { 1: snap(Date.now(), { level: 50 }) }, null), filled, 'once');
+  const next = only(autoImport(filled, { 1: snap(Date.now() + 60_000, { level: 61, sword: 8 }) }, null));
+  assert.deepEqual([next.name, next.attackLevel, sword(next, 'Tank'), next.imported.kept], ['Test Cow', 61, 8, []]);
+});
+
+const slot = (hrid, triggers = [], level = 1) => (p) => withAbilities(p, p.abilities.map((a, i) => (i === 1 ? { hrid, triggers, level } : a)));
+const TRIGGER = [{ conditionHrid: '/combat_trigger_conditions/current_hp', value: 5 }];
+
+test('swapping an ability out and back is no edit; its triggers are remembered, and a trigger edit is one', () => {
+  const gameData = { abilities: { '/abilities/smack': {}, '/abilities/poke': { defaultCombatTriggers: TRIGGER } } };
+  const first = autoImport(emptyStore(), { 1: snap(10) }, gameData);
+  const back = (triggers) => edit(edit(first, 'Tank', slot('/abilities/poke', triggers)), 'Tank', slot('/abilities/smack', [], 50));
+  const poke = snap(20, { sword: 2 });
+  poke.characterLoadoutMap.a.abilityMap = { 2: '/abilities/poke' };
+
+  let c = only(autoImport(back(TRIGGER), { 1: snap(20, { sword: 2 }) }, gameData));
+  assert.deepEqual([sword(c, 'Tank'), c.imported.kept], [2, []]);
+  assert.deepEqual(c.loadouts.Tank.triggerMemory['/abilities/poke'], TRIGGER, 'still remembered');
+  c = only(autoImport(back(TRIGGER), { 1: poke }, gameData));
+  assert.deepEqual([c.loadouts.Tank.abilities[1].hrid, c.imported.kept], ['/abilities/poke', []], 'defaults left behind are no edit either');
+
+  c = only(autoImport(edit(first, 'Tank', slot('/abilities/smack', TRIGGER, 50)), { 1: snap(20, { sword: 2 }) }, gameData));
+  assert.deepEqual([sword(c, 'Tank'), c.imported.kept], [1, ['loadouts:Tank']]);
+  const mine = [{ ...TRIGGER[0], value: 9 }];
+  c = only(autoImport(back(mine), { 1: poke }, gameData));
+  assert.deepEqual([c.loadouts.Tank.triggerMemory['/abilities/poke'], c.imported.kept], [mine, ['loadouts:Tank']], 'an edit on the ability the game now slots');
+});
+
+test('an ability tried before it was learned follows the game once learned; a typed level is kept', () => {
+  const learned = (savedAt, level) => { const s = snap(savedAt); s.characterAbilities.push({ abilityHrid: '/abilities/poke', level }); return { 1: s }; };
+  const first = autoImport(emptyStore(), { 1: snap(10) }, null);
+  const level = (store, savedAt = 20) => { const c = only(autoImport(store, learned(savedAt, 5), null)); return [c.abilityLevels['/abilities/poke'], c.imported.kept.filter((p) => p.startsWith('ability'))]; };
+  assert.deepEqual(level(edit(first, 'Tank', slot('/abilities/poke'))), [5, []]);
+  assert.deepEqual(level(edit(first, 'Tank', slot('/abilities/poke', [], 20))), [20, ['abilityLevels:/abilities/poke']]);
+  const taken = autoImport(first, learned(15, 4), null);
+  assert.deepEqual(level(edit(taken, 'Tank', slot('/abilities/poke', [], 1))), [1, ['abilityLevels:/abilities/poke']], 'typed over the game\'s level');
+});
+
+test('the only character is saved as main only when a game snapshot says it is the user\'s', () => {
+  const store = autoImport(emptyStore(), { 1: snap(10) }, null);
+  const id = only(store).id;
+  assert.deepEqual(ownMainRef(store, { 1: snap(10) }), { id, gameId: 1 });
+  assert.equal(ownMainRef(store, { 2: snap(10, { id: 2 }) }), null, 'from someone else\'s link');
+  assert.equal(ownMainRef(upsertCharacter(emptyStore(), { id: 'typed', name: 'Typed' }), { 1: snap(10) }), null, 'no game id');
+  assert.equal(ownMainRef(autoImport(store, { 2: snap(10, { id: 2, name: 'Alt' }) }, null), { 1: snap(10), 2: snap(10, { id: 2 }) }), null, 'two: no guess');
 });
 
 test('a shrine the game no longer lists is gone, unless it was set here', () => {

@@ -45,6 +45,8 @@ const PARAM = 'mwiLabBridge';
 export const SHARE_URL = 'https://holychikenz.github.io/mwisim/';
 const SNAPSHOT_GRACE_MS = 10_000;
 const SHARE_SOURCE = 'csim share link';
+/** MWIX's own launchers (kernel/sim-launch.js, modules/party-sim-launch). cow-server's links may hold old or estimated values. */
+const MWIX_SOURCES = ['mwix-sim-launch', 'mwix-party-sim-launch'];
 
 function getRawHashValue() {
   // Parse the hash manually rather than via URLSearchParams: the latter
@@ -156,14 +158,13 @@ export function mergeBridged(store, { gameId, name, legacyName, loadoutName, pla
   };
   if (importSet && Object.hasOwn(importSet, 'personalBuffs')) incoming.personalBuffs = personalBuffs;
   if (known) incoming.game = { id: Number(gameId), name };
-  // The game's values, so the auto-import must not take them for edits made here. A shared link's may be edits.
-  if (known && source !== SHARE_SOURCE) {
+  // The game's values, so the auto-import must not take them for edits made here. Any other link's may be edits or guesses.
+  if (known && MWIX_SOURCES.includes(source)) {
     const imported = chars[landing]?.imported;
     // Maps this import replaces whole: what it left out was not deleted here.
     const old = Object.entries(imported?.pieces || {}).filter(([piece]) => !/^(houseRooms|achievements|guildShrines):/.test(piece));
-    incoming.imported = { ...imported, pieces: { ...Object.fromEntries(old), ...piecesOf({ ...carried, loadouts: incoming.loadouts }) } };
     // MWIX sends the character as it is now; the snapshot the userscript answers this page load with is from the last game load.
-    if (imported?.savedAt != null) incoming.imported.savedAt = Date.now() + SNAPSHOT_GRACE_MS;
+    incoming.imported = { ...imported, savedAt: Date.now() + SNAPSHOT_GRACE_MS, pieces: { ...Object.fromEntries(old), ...piecesOf({ ...carried, loadouts: incoming.loadouts }) } };
   }
   return mergeImportedCharacter(store, incoming, { id: landing });
 }

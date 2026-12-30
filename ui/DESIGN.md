@@ -24,7 +24,9 @@ Decisions for the React UI redesign (agreed 2026-10-09). Theme tokens live in
   none stored it is a muted "Import character" that opens P1's sheet. Main is
   remembered by store id and game characterId (`csim_ui_main_character`), so a
   rename plus re-import keeps it; a choice whose character is gone falls back
-  to the only character, else none, and is not written back. It seeds P1 when
+  to the only character, else none, and is not written back. With auto-import
+  on and none chosen, the only character is saved as main once a game snapshot
+  shows it is the user's own. It seeds P1 when
   no session is stored (the slot Triggers, Gear and Costs read). Iron time
   follows it: fetched once per session, never over its own cached times, and
   quietly.
