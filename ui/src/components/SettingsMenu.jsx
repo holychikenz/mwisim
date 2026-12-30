@@ -1,8 +1,8 @@
-import { Popover, ActionIcon, Stack, Text, SegmentedControl, useMantineColorScheme } from '@mantine/core';
+import { Popover, ActionIcon, Stack, Switch, Text, SegmentedControl, useMantineColorScheme } from '@mantine/core';
 import { useImages } from '../hooks/useImages';
 
 /** The settings cog in the header. */
-export function SettingsMenu() {
+export function SettingsMenu({ autoImport, onAutoImportChange }) {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const { images, setImages } = useImages();
 
@@ -39,6 +39,14 @@ export function SettingsMenu() {
               { value: 'images', label: 'Images' },
               { value: 'text', label: 'Text' }
             ]}
+          />
+          <Text size="sm" fw={600}>Characters</Text>
+          <Switch
+            size="xs"
+            label="Import characters automatically"
+            description="Updates them when the game delivers new data. What you changed here is kept."
+            checked={autoImport}
+            onChange={(e) => onAutoImportChange(e.currentTarget.checked)}
           />
         </Stack>
       </Popover.Dropdown>

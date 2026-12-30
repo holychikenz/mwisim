@@ -14,6 +14,11 @@ export const isLabPlan = (v) => !!v && Object.entries(DEFAULT_LAB_PLAN).every(([
 export const isLabPicks = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
   && Object.values(v).every((rooms) => !!rooms && typeof rooms === 'object' && Object.values(rooms).every(Array.isArray));
 
+/** { [characterId]: { [skillHrid]: { [slot]: [itemHrid, level], or null for emptied } } }: skilling gear changed here, over the game's loadout. */
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export const isLabGear = (v) => isMap(v) && Object.values(v).every((skills) => isMap(skills) && Object.values(skills).every((edits) => isMap(edits)
+  && Object.values(edits).every((p) => p === null || (Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1])))));
+
 const pascal = (hrid) => hrid.split('/').pop().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
 const list = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => Number(v) || 0;
@@ -83,6 +88,23 @@ function wornWith(snapshot, loadout) {
   return { ...worn, ...own };
 }
 
+/** What a skilling room is done in: `loadoutId` as the game puts it on, then the changes made here (unowned gear included). */
+export function skillGear(snapshot, loadoutId, edits = {}) {
+  const gear = wornWith(snapshot, Object.values(snapshot.characterLoadoutMap || {}).find((l) => String(l?.id) === loadoutId));
+  if (edits[TWO_HAND]) ONE_HANDS.forEach((slot) => delete gear[slot]);
+  if (ONE_HANDS.some((slot) => edits[slot])) delete gear[TWO_HAND];
+  return Object.fromEntries(Object.entries({ ...gear, ...edits }).filter(([, piece]) => piece));
+}
+
+/** `edits` with `piece` ([itemHrid, level], null: emptied) in `slot`. Set back to `game`'s own, the slot follows the game again. */
+export function editGear(game, edits, slot, piece) {
+  const next = { ...edits, [slot]: piece };
+  if (piece && slot === TWO_HAND) ONE_HANDS.forEach((s) => delete next[s]);
+  if (piece && ONE_HANDS.includes(slot)) delete next[TWO_HAND];
+  if (String(piece ?? '') === String(game[slot] ?? '')) delete next[slot];
+  return next;
+}
+
 const BUFF_MAPS = ['guild', 'house', 'community', 'mooPass', 'achievement'].map((m) => `${m}ActionTypeBuffsMap`);
 const GATHERING = LAB_SKILLS.slice(0, 3);
 /** The experience a character's standing buffs and the lab-shop upgrade add; personal scrolls do nothing in the maze. */
@@ -96,18 +118,18 @@ const crateXp = (crates, crateBuffs, kind) => crates.flatMap((c) => crateBuffs?.
  * loadout's gear, the character's standing buffs, the crates and the lab-shop skilling upgrades. No tea: the game takes
  * it at the door. The model is cowstuff's labyrinth.rs (mods_from_items, build_run_config).
  */
-export function skillStats(snapshot, skill, loadoutId, { crates, items, crateBuffs, multipliers }) {
+export function skillStats(snapshot, skill, loadoutId, { crates, items, crateBuffs, multipliers, edits }) {
   const base = list(snapshot?.characterSkills).find((s) => s?.skillHrid === skill)?.level;
   if (!base) return null;
   const name = skill.split('/').pop();
   const loadout = Object.values(snapshot.characterLoadoutMap || {}).find((l) => String(l?.id) === loadoutId);
   const gathering = GATHERING.includes(skill);
   const upgrade = (key) => num(snapshot.characterInfo?.[`labyrinth${key}Level`]) / 100;
-  const out = { name: loadout?.name ?? 'worn gear', level: num(base), efficiency: upgrade('SkillingEfficiency'), speed: upgrade('SkillActionSpeed'),
+  const out = { name: `${loadout?.name ?? 'worn gear'}${Object.keys(edits || {}).length ? ' (edited)' : ''}`, level: num(base), efficiency: upgrade('SkillingEfficiency'), speed: upgrade('SkillActionSpeed'),
     success: upgrade('SkillingSuccess') / 2, double: upgrade('SkillingDoubleProgress') };
   let wisdom = standingXp(snapshot, name) + crateXp(crates, crateBuffs, 'skilling');
 
-  for (const [hrid, level] of Object.values(wornWith(snapshot, loadout))) {
+  for (const [hrid, level] of Object.values(skillGear(snapshot, loadoutId, edits))) {
     const gear = items?.[hrid]?.equipmentDetail;
     const stat = (key) => {
       const [flat, per] = [num(gear?.noncombatStats?.[key]), num(gear?.noncombatEnhancementBonuses?.[key])];
@@ -162,7 +184,7 @@ export function runDrops({ tokens, runes, chests, boxes, combatBoxes }, lootMap)
 }
 
 /** What both tools are sent. `buffsOf(player)` gives the shrine buffs a labyrinth fight keeps. */
-export function labPayload({ character, snapshot, picks, plan, labConfig, extra, buffsOf, gameData }) {
+export function labPayload({ character, snapshot, picks, gearEdits, plan, labConfig, extra, buffsOf, gameData }) {
   if (!character) return null;
   const kits = Object.fromEntries(Object.entries(character.loadouts || {}).map(([name, loadout]) => {
     const player = resolvePlayer(character, loadout);
@@ -175,7 +197,7 @@ export function labPayload({ character, snapshot, picks, plan, labConfig, extra,
     crates, upgrades: labConfig.upgrades, extra, attempts: plan.attempts, supplies: labSupplies(snapshot, plan),
     combatXpBonus: snapshot ? standingXp(snapshot, 'combat') + crateXp(crates, gameData.labCrates, 'combat') : undefined, // gear apart: each loadout has its own
     skills: Object.fromEntries(LAB_SKILLS.map((skill) => [skill, snapshot
-      ? skillStats(snapshot, skill, skillLoadoutId(snapshot, skill, picks), { crates, items: gameData.items, crateBuffs: gameData.labCrates, multipliers: gameData.enhancementMultipliers })
+      ? skillStats(snapshot, skill, skillLoadoutId(snapshot, skill, picks), { crates, items: gameData.items, crateBuffs: gameData.labCrates, multipliers: gameData.enhancementMultipliers, edits: gearEdits?.[skill] })
       : null]))
   };
 }

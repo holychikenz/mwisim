@@ -23,6 +23,7 @@ Under the Lab target, on top of the single-room tools:
   monster with a swap floor.
 
 Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later; talismans need 0.6.0.
+In Full Run, a skill's name opens its gear, which can be changed for the lab only.
 The maze and skilling odds are `shared/labyrinth.js`; the searches are `api/lib/labSearch.js`.
 
 ## Refreshing game data

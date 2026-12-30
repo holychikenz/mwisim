@@ -37,11 +37,13 @@ import { exportFormatToPlayer, playerToExportFormat } from './importSet.js';
 import { shrineLevelsFrom } from './characterToStore.js';
 import { makeCharacterId, mergeImportedCharacter, splitPlayer } from './characterStore.js';
 import { decodeRosterLinkValue } from './rosterBridge.js';
+import { piecesOf } from './autoImport.js';
 
 const PARAM = 'mwiLabBridge';
 
 /** The public csim, where a shared party link opens for someone else. */
 export const SHARE_URL = 'https://holychikenz.github.io/mwisim/';
+const SHARE_SOURCE = 'csim share link';
 
 function getRawHashValue() {
   // Parse the hash manually rather than via URLSearchParams: the latter
@@ -130,10 +132,11 @@ export function mwixStoreId(gameCharacterId, fallbackName) {
  * MWIX never sends personal buffs, the level-gap setting or unslotted ability
  * levels, so the stored ones stand rather than the import's blank defaults.
  *
- * @param {object} b { gameId, name, legacyName (mwixStoreId's old fallback), loadoutName, player, importSet }
+ * @param {object} b { gameId, name, legacyName (mwixStoreId's old fallback), loadoutName, player, importSet,
+ *   source (the payload's) }
  * @returns mergeImportedCharacter's { store, id, … }
  */
-export function mergeBridged(store, { gameId, name, legacyName, loadoutName, player, importSet }) {
+export function mergeBridged(store, { gameId, name, legacyName, loadoutName, player, importSet, source }) {
   const chars = store?.characters || {};
   const { character, loadout } = splitPlayer(player);
   // exportFormatToPlayer always says debuffOnLevelGap 0, so it is not the payload's to say.
@@ -152,6 +155,11 @@ export function mergeBridged(store, { gameId, name, legacyName, loadoutName, pla
   };
   if (importSet && Object.hasOwn(importSet, 'personalBuffs')) incoming.personalBuffs = personalBuffs;
   if (known) incoming.game = { id: Number(gameId), name };
+  // The game's values, so the auto-import must not take them for edits made here. A shared link's may be edits.
+  if (known && source !== SHARE_SOURCE) {
+    const imported = chars[landing]?.imported;
+    incoming.imported = { ...imported, pieces: { ...imported?.pieces, ...piecesOf({ ...carried, loadouts: incoming.loadouts }) } };
+  }
   return mergeImportedCharacter(store, incoming, { id: landing });
 }
 
@@ -196,7 +204,7 @@ export async function partyBridgeLink(base, members, { zone, difficultyTier, dur
     importSet: playerToExportFormat(m.player, zone, difficultyTier, duration),
     mwixContext: { guildShrines: m.player.guildShrines || {} }
   }));
-  const payload = { source: 'csim share link', version: 1, importSet: party[0]?.importSet, party };
+  const payload = { source: SHARE_SOURCE, version: 1, importSet: party[0]?.importSet, party };
   return `${base}#${PARAM}=${await gzValue(JSON.stringify(payload))}`;
 }
 

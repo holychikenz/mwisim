@@ -80,6 +80,9 @@ export function HeaderControls({
   // controls.
   optTarget = 'zone',
   onOptTargetChange,
+  // The settings menu's auto-import switch (header).
+  autoImport,
+  onAutoImportChange,
   zones,
   zone,
   onZoneChange,
@@ -260,7 +263,7 @@ export function HeaderControls({
                 </svg>
               </ActionIcon>
             </Tooltip>
-            <SettingsMenu />
+            <SettingsMenu autoImport={autoImport} onAutoImportChange={onAutoImportChange} />
             {characterChip}
           </Group>
         </Group>

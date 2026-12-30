@@ -274,6 +274,31 @@ test('skilling stats: the best held copy unless the loadout is exact, plus crate
   assert.equal(plan.gameLabConfig(snapshot).upgrades.combatDamage, 12);
 });
 
+test('skilling gear changed here: unowned pieces count, a slot can be emptied, and hands displace each other', () => {
+  const [tool, main, off, two] = ['milking_tool', 'main_hand', 'off_hand', 'two_hand'].map((s) => `/item_locations/${s}`);
+  const game = plan.skillGear(snapshot, '9');
+  const [brush, level] = game[tool];
+  const better = plan.editGear(game, undefined, tool, ['/items/celestial_brush', 20]);
+  assert.deepEqual(plan.skillGear(snapshot, '9', better), { ...game, [tool]: ['/items/celestial_brush', 20] });
+  assert.equal(plan.skillGear(snapshot, '9', plan.editGear(game, {}, tool, null))[tool], undefined);
+  assert.deepEqual(plan.editGear(game, better, tool, [brush, level]), {}, 'the game\'s own piece is no change');
+
+  const oneHanded = { ...snapshot, characterItems: [{ itemHrid: SWORD, enhancementLevel: 0, itemLocationHrid: main }, { itemHrid: '/items/eye_watch', enhancementLevel: 0, itemLocationHrid: off }] };
+  const worn = plan.skillGear(oneHanded, null);
+  const bow = plan.editGear(worn, {}, two, ['/items/cursed_bow', 0]);
+  assert.deepEqual(plan.skillGear(oneHanded, null, bow), { [two]: ['/items/cursed_bow', 0] });
+  assert.deepEqual(plan.editGear(worn, bow, main, [BETTER, 3]), { [main]: [BETTER, 3] });
+  assert.deepEqual(plan.skillGear(oneHanded, null, plan.editGear(worn, bow, two, null)), worn, 'taken off again, the game\'s are back');
+
+  const run = (gearEdits) => plan.labPayload({ character: { loadouts: {} }, snapshot, picks: { '/skills/milking': ['9'] }, gearEdits, plan: plan.DEFAULT_LAB_PLAN, labConfig: {}, buffsOf: () => [],
+    gameData: { items, labCrates: crateBuffs, enhancementMultipliers: multipliers } }).skills['/skills/milking'];
+  assert.ok(run({ '/skills/milking': better }).speed > run().speed, 'the run gets it');
+  assert.deepEqual(run({ '/skills/foraging': better }), run(), 'only that skill');
+
+  assert.ok(plan.isLabGear({ me: { '/skills/milking': { ...better, [off]: null } } }));
+  for (const bad of [[], { me: null }, { me: { s: { slot: 'x' } } }, { me: { s: { slot: ['x'] } } }]) assert.ok(!plan.isLabGear(bad));
+});
+
 test('experience: standing buffs, the right crate for each kind of room, and the 30/70 split', () => {
   // 0.38 standing, 0.12 lab shop, 0.15 crate.
   const wisdom = [{ typeHrid: '/buff_types/wisdom', flatBoost: 0.38 }];

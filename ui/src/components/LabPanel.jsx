@@ -1,14 +1,17 @@
-import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Table, Text } from '@mantine/core';
+import { useMemo, useState } from 'react';
+import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Table, Text, UnstyledButton } from '@mantine/core';
 import { Select } from './SearchSelect';
 import { EntityIcon } from './EntityIcon';
-import { gameKits, gameLabConfig, labSupplies, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
+import { GearPicker, GearTile } from './PlayerConfig';
+import { editGear, gameKits, gameLabConfig, labSupplies, skillGear, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
 import { LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
 
 // =============================================================================
 // LabPanel — the settings of the labyrinth tools: whose run, what counts as
 // clearing a room, one loadout per monster or two with a swap floor, and which
 // loadout each room gets. `builds` switches it to Lab Builds' own options: the
-// monsters to search, not the skills. Presentational; the state lives in App.
+// monsters to search, not the skills. A skill's name opens its gear, which can be
+// changed here for the lab only. Presentational; the state lives in App.
 // =============================================================================
 
 const titled = (hrid) => hrid.split('/').pop().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
@@ -16,8 +19,50 @@ const RoomName = ({ hrid, name }) => (
   <Group gap={6} wrap="nowrap"><EntityIcon hrid={hrid} /><Text size="xs">{name}</Text></Group>
 );
 
+const GEAR_SLOTS = ['head', 'neck', 'earrings', 'body', 'back', 'ring', 'legs', 'hands', 'charm', 'feet', 'pouch', 'belt', 'main_hand', 'two_hand', 'off_hand', 'trinket'];
+const percent = (v) => `${v >= 0 ? '+' : ''}${Number((v * 100).toFixed(2))}%`;
+
+/** One skill's gear in the maze, each slot editable, with the totals the run gets from it (labPlan.js skillStats). */
+function SkillGear({ skill, snapshot, loadoutId, edits, stats, items, disabled, onChange, onClose }) {
+  const [slot, setSlot] = useState(null);
+  const keys = useMemo(() => [`/equipment_types/${slot}`], [slot]);
+  const game = skillGear(snapshot, loadoutId);
+  // GearPicker's shape: the slots as equipment types.
+  const equipment = Object.fromEntries(Object.entries(skillGear(snapshot, loadoutId, edits))
+    .map(([at, [itemHrid, enhancementLevel]]) => [at.replace('/item_locations/', '/equipment_types/'), { itemHrid, enhancementLevel }]));
+  const totals = stats && [['Level', Number(stats.level.toFixed(1))], ['Speed', percent(stats.speed)], ['Efficiency', percent(stats.efficiency)],
+    ['Success', percent(stats.success)], ['Double progress', percent(stats.double)]];
+  return (
+    <Stack gap="xs" role="group" aria-label={`${titled(skill)} gear`}>
+      <Group justify="space-between" gap="xs">
+        <RoomName hrid={skill} name={`${titled(skill)} gear, for the lab only`} />
+        <Group gap="xs">
+          <Button size="compact-xs" variant="light" onClick={() => onChange({})} disabled={disabled || !Object.keys(edits || {}).length}>Reset to game</Button>
+          <Button size="compact-xs" variant="default" onClick={onClose}>Close</Button>
+        </Group>
+      </Group>
+      <Group gap="md">
+        {totals ? totals.map(([label, value]) => <Text key={label} size="xs"><Text span size="xs" c="dimmed">{label}</Text> {value}</Text>)
+          : <Text size="xs" c="dimmed">This snapshot has no {titled(skill)} level.</Text>}
+      </Group>
+      <div className="gear-doll">
+        {[`${skill.split('/').pop()}_tool`, ...GEAR_SLOTS].map((name) => {
+          const { itemHrid, enhancementLevel } = equipment[`/equipment_types/${name}`] || {};
+          return <GearTile key={name} label={titled(name)} item={items?.[itemHrid]} hrid={itemHrid} enhancementLevel={enhancementLevel}
+            icon={<EntityIcon hrid={itemHrid} />} open={slot === name} onClick={() => setSlot(slot === name ? null : name)} />;
+        })}
+      </div>
+      {slot && !disabled && (
+        <GearPicker items={items} equipment={equipment} label={titled(slot)} keys={keys} onClose={() => setSlot(null)}
+          onChange={(key, itemHrid, level) => onChange(editGear(game, edits, key.replace('/equipment_types/', '/item_locations/'), itemHrid ? [itemHrid, level] : null))} />
+      )}
+    </Stack>
+  );
+}
+
 export function LabPanel({ builds = false, plan, onPlanChange, loading, character, snapshot, rooms, picks, onPick, subjectOptions, subject, onSubjectChange,
-  monsters, labConfig, onLabConfigChange, ticked, onTickedChange, error }) {
+  monsters, labConfig, onLabConfigChange, ticked, onTickedChange, error, items, skills, gearEdits, onGearEdit }) {
+  const [openSkill, setOpenSkill] = useState(null);
   const set = (patch) => onPlanChange({ ...plan, ...patch });
   const number = (key, props, value = plan[key], save = (n) => set({ [key]: n })) => (
     <NumberInput size="xs" allowDecimal={false} value={value} disabled={loading} {...props}
@@ -128,11 +173,23 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
         {!builds && snapshot && (
           <SimpleGrid cols={{ base: 2, md: 3 }} spacing="xs" verticalSpacing="xs">
             {LAB_SKILLS.map((hrid) => (
-              <Select key={hrid} size="xs" label={<RoomName hrid={hrid} name={titled(hrid)} />} placeholder="Worn gear" disabled={loading} searchable
-                aria-label={`${titled(hrid)} loadout`} data={skillLoadouts(snapshot, hrid).map((l) => ({ value: l.id, label: l.name }))}
-                value={skillLoadoutId(snapshot, hrid, picks)} onChange={(v) => onPick(hrid, 0, v)} />
+              <Stack key={hrid} gap={2}>
+                <UnstyledButton onClick={() => setOpenSkill(openSkill === hrid ? null : hrid)} aria-expanded={openSkill === hrid} aria-label={`${titled(hrid)} gear`}>
+                  <Group justify="space-between" gap={4} wrap="nowrap">
+                    <RoomName hrid={hrid} name={titled(hrid)} />
+                    <Text size="xs" c="dimmed">{Object.keys(gearEdits?.[hrid] || {}).length ? 'gear, edited' : 'gear'} {openSkill === hrid ? '▴' : '▾'}</Text>
+                  </Group>
+                </UnstyledButton>
+                <Select size="xs" placeholder="Worn gear" disabled={loading} searchable
+                  aria-label={`${titled(hrid)} loadout`} data={skillLoadouts(snapshot, hrid).map((l) => ({ value: l.id, label: l.name }))}
+                  value={skillLoadoutId(snapshot, hrid, picks)} onChange={(v) => onPick(hrid, 0, v)} />
+              </Stack>
             ))}
           </SimpleGrid>
+        )}
+        {!builds && snapshot && openSkill && (
+          <SkillGear key={openSkill} skill={openSkill} snapshot={snapshot} loadoutId={skillLoadoutId(snapshot, openSkill, picks)} edits={gearEdits?.[openSkill]}
+            stats={skills?.[openSkill]} items={items} disabled={loading} onChange={(edits) => onGearEdit(openSkill, edits)} onClose={() => setOpenSkill(null)} />
         )}
         {builds && <Text size="xs" c="dimmed">The loadouts here are what each build is compared with; a build is kept only if it goes deeper, or as deep and faster.</Text>}
     </Stack>
