@@ -5,25 +5,18 @@
 // torches and shrouds, what it finds, and the experience. Monsters are simulated (labSearch.js findLimits); skilling rooms are exact
 // (shared/labyrinth.js), from the stats the page resolved for each skill.
 // =============================================================================
-import { clamp, depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
+import { depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
 import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
 import { MAX_ROOM_LEVEL } from '../target.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { DEFAULT_SUPPLIES, floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, meetsTarget, runDepth, skillingRoom, TORCH_PRESERVE, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
+import { floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, meetsTarget, runDepth, skillingRoom, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
 
 const { combatStyleDetailMap } = await import('../../../shared/dataProvider.js');
 
 const CANCELLED = 'Full run cancelled';
 const LOWEST = floorLevels(1)[0];
 const STATS = ['level', 'efficiency', 'speed', 'success', 'double'];
-
-/** The request's supplies, checked; anything missing is DEFAULT_SUPPLIES. */
-function readSupplies(raw) {
-  const whole = (key, max) => Math.floor(clamp(raw?.[key], DEFAULT_SUPPLIES[key], 0, max));
-  return { rushFloor: whole('rushFloor', MAX_FLOOR), torches: whole('torches', 5000), shrouds: whole('shrouds', 1000),
-    torch: Object.hasOwn(TORCH_PRESERVE, raw?.torch) ? raw.torch : DEFAULT_SUPPLIES.torch };
-}
 
 function prepare(body) {
   const setup = labSetup(body);
@@ -37,7 +30,7 @@ function prepare(body) {
   const skills = LAB_SKILLS.filter((s) => STATS.every((key) => Number.isFinite(body.skills?.[s]?.[key])) && body.skills[s].speed > -1)
     .map((hrid) => ({ hrid, name: body.skills[hrid].name, stats: body.skills[hrid] }));
   const missing = [...LAB_SKILLS.filter((s) => !skills.some((k) => k.hrid === s)), ...LAB_MONSTERS.filter((m) => !setup.rooms[m][0])];
-  return { setup, ranges, skills, xpBonus: body.combatXpBonus, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, supplies: readSupplies(body.supplies), rooms: ranges.length + skills.length,
+  return { setup, ranges, skills, xpBonus: body.combatXpBonus, echo: { target: setup.target, swapFloor: setup.swapFloor, attempts: setup.attempts, missing, supplies: setup.supplies, rooms: ranges.length + skills.length,
     workload: { total: ranges.length * 9 } } }; // about nine levels a range
 }
 

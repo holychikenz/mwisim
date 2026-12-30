@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const lab = await import('../../shared/labyrinth.js');
-const { depthRanges, findLimits, secondsAtLevel, bestBuild, changesFrom } = await import('../lib/labSearch.js');
+const { averageSeconds, depthRanges, findLimits, levelsToAverage, secondsAtLevel, bestBuild, changesFrom } = await import('../lib/labSearch.js');
 const { combatXp, prepareLabRun, runLab } = await import('../lib/tools/labRun.js');
 const { default: labBuild } = await import('../lib/tools/labBuild.js');
 const plan = await import('../../ui/src/utils/labPlan.js');
@@ -189,6 +189,81 @@ test('Lab Builds: a build keeps the assigned loadout\'s charm and never lists on
     assert.deepEqual(build.kit.equipment[CHARM], kits.A.dto.equipment[CHARM]);
     assert.deepEqual(build.steps, [{ label: `Main Hand: ${items[SWORD].name} +0 → ${items[BETTER].name} +0` }]);
   }
+});
+
+test('rooms a run clears: the way between the corners up to the rush floor, every room but the treasure after it', () => {
+  assert.deepEqual([20, 39, 80, 100, 199].map((level) => lab.roomsAtLevel(level, 4)), [5, 5, 11, 57, 56]);
+  assert.equal(lab.roomsAtLevel(20, 0), 13);
+  // Two bands of 20 levels, 5 and 7 rooms: the average of the level itself, up to the limit.
+  const itself = (limit) => ({ limit, samples: [20, limit].map((level) => ({ level, seconds: level })) });
+  assert.ok(Math.abs(averageSeconds(itself(59), 20, 4) - (5 * 29.5 + 7 * 49.5) / 12) < 1e-9);
+  assert.ok(Math.abs(averageSeconds(itself(39), 20, 4) - 29.5) < 1e-9);
+  assert.equal(averageSeconds({ limit: 19, samples: [] }, 20, 4), Infinity);
+  for (const [high, rushFloor] of [[39, 4], [199, 0], [199, 4], [199, 24], [479, 4]]) {
+    const levels = levelsToAverage(20, high, rushFloor);
+    assert.equal(levels.length, 5);
+    const mean = levels.reduce((a, b) => a + b) / 5;
+    assert.ok(Math.abs(mean - averageSeconds(itself(high), 20, rushFloor)) < 1 + (high - 20) / 40, `${levels} to ${high}, rushing to ${rushFloor}`);
+  }
+});
+
+const weaponOf = (job) => job.playerDTOs[0].equipment['/equipment_types/main_hand']?.hrid;
+/** The best build when the sword takes `sword(level)` seconds and the owned (or saved) better one `other(level)`. */
+const swordOr = (sword, other, { saved = false, log = [], ...rest } = {}) => bestBuild({ id: 'x', monster: '/monsters/siren', low: 20, high: 199, belowSwap: true,
+  kits: { A: { name: 'A', dto: playerDTO(SWORD), triggerMemory: {} }, ...(saved && { B: { name: 'B', dto: playerDTO(BETTER), triggerMemory: {} } }) },
+  assigned: 'A', owned: saved ? [] : [{ itemHrid: BETTER, enhancementLevel: 0 }], ownedAbilities: {}, ...search, ...rest,
+  evaluate: fakePool((job) => ({ [SWORD]: sword, [BETTER]: other }[weaponOf(job)]?.(job.labyrinthConfig.roomLevel) ?? 1000) * (1 + (job.seed % 7) / 1000), log) });
+
+test('Lab Builds below the swap floor: faster on average wins though slower at the top level', async () => {
+  for (const saved of [false, true]) {
+    const build = await swordOr(() => 50, (level) => (level <= 180 ? 20 : 100), { saved });
+    assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, BETTER);
+    assert.deepEqual([build.before.limit, build.after.limit], [199, 199]);
+    assert.ok(Math.abs(build.before.average - 50) < 0.5);
+    assert.ok(build.after.average < 40 && build.after.seconds > 99);
+    if (!saved) assert.ok(build.steps[0].level === null && build.steps[0].deltaPct > 0.2);
+  }
+});
+
+test('Lab Builds below the swap floor: a faster build that does not cover the range loses', async () => {
+  for (const saved of [false, true]) {
+    const build = await swordOr(() => 50, (level) => (level <= 190 ? 10 : 200), { saved });
+    assert.equal(build.unchanged, true);
+    assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, SWORD);
+  }
+  // When neither covers it, the deeper, however slow.
+  const build = await swordOr((level) => (level <= 100 ? 10 : 200), (level) => (level <= 150 ? 90 : 200), { saved: true });
+  assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, BETTER);
+  assert.ok(Math.abs(build.before.average - 10) < 0.5, 'averaged up to its own limit');
+});
+
+test('Lab Builds below the swap floor: a build that never clears a room loses to one that does', async () => {
+  const build = await swordOr(() => 50, (level) => (level > 90 && level < 199 ? Infinity : 1));
+  assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, SWORD);
+});
+
+test('Lab Builds from the swap floor on, or without one: the time at the top level decides, as before', async () => {
+  for (const range of [{ low: 200, high: 500 }, { low: 20, high: 500 }]) {
+    const log = [];
+    const build = await swordOr(() => 50, (level) => (level <= 480 ? 20 : 100), { ...range, belowSwap: undefined, log });
+    assert.equal(build.unchanged, true);
+    assert.deepEqual(build.after, { limit: 500, seconds: build.after.seconds, capped: true });
+    assert.ok(log.filter((job) => job.id.includes('#')).every((job) => job.labyrinthConfig.roomLevel === 500), 'changes are scored at one level');
+  }
+});
+
+test('Lab Builds: the request\'s rush floor weighs the floors, and only below the swap floor', async () => {
+  // Quicker up to floor 5, slower after it: worth it only when the later floors are rushed too.
+  const seconds = { [SWORD]: () => 48, [BETTER]: (level) => (level < 120 ? 10 : 70) };
+  const rows = async (rushFloor) => {
+    const { run } = labBuild.plan({ kits: { A: { player: playerDTO(SWORD) } }, rooms: allRooms('A', 'A'), monsters: ['/monsters/siren'], swapFloor: 10,
+      owned: [{ itemHrid: BETTER, enhancementLevel: 0 }], supplies: { rushFloor } });
+    return (await run({ evaluate: fakePool((job) => seconds[weaponOf(job)]?.(job.labyrinthConfig.roomLevel) ?? 1000), onProgress() {} })).rows;
+  };
+  const weapons = async (rushFloor) => (await rows(rushFloor)).map((row) => row.kit.equipment['/equipment_types/main_hand'].hrid);
+  assert.deepEqual(await weapons(4), [SWORD, SWORD]);
+  assert.deepEqual(await weapons(9), [BETTER, SWORD]);
+  assert.deepEqual((await rows(4)).map((row) => 'average' in row.after), [true, false]);
 });
 
 test('changesFrom: swaps, a new cast order and triggers, and nothing between equals', () => {

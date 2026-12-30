@@ -20,7 +20,7 @@ Under the Lab target, on top of the single-room tools:
   (average clear time or clear chance), and how deep that carries a run on its torches and shrouds, rushing for the exit up
   to a set floor, with the chests it finds.
 - **Lab Builds** (`api/lib/tools/labBuild.js`): the best build per monster from owned gear and abilities, one or two per
-  monster with a swap floor.
+  monster with a swap floor: below it the fastest on average over the rooms a run clears, from it on the deepest.
 
 Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later; talismans need 0.6.0.
 In Full Run, a skill's name opens its gear, which can be changed for the lab only, and the community buff levels can be set.

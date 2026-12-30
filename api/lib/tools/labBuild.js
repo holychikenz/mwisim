@@ -1,9 +1,10 @@
 // =============================================================================
 // lab-build — the best build for each ticked labyrinth monster from what the
 // character owns (optimizerTool.js): one build per monster, or two with a swap
-// floor, the first for speed up to it and the second for depth beyond. The
-// search per build is labSearch.js bestBuild; a few run side by side, since one
-// build's batches are smaller than the pool.
+// floor: the first the fastest on average over the rooms below it, of those that
+// meet the target in all of them, and the second for depth beyond. The search
+// per build is labSearch.js bestBuild; a few run side by side, since one build's
+// batches are smaller than the pool.
 // =============================================================================
 import { bestBuild, depthRanges, labSetup, MAX_ROUNDS } from '../labSearch.js';
 import { Refusal } from '../optimizerTool.js';

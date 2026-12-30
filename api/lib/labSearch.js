@@ -8,7 +8,7 @@
 import { Refusal } from './optimizerTool.js';
 import { buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, stripConsumables } from './target.js';
 import { buildCommunityBuffs } from '../../shared/communityBuffs.js';
-import { floorLevels, LAB_MONSTERS, meetsTarget, ROOM_SECONDS } from '../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, floorLevels, LAB_MONSTERS, MAX_FLOOR, meetsTarget, ROOM_SECONDS, roomsAtLevel, TORCH_PRESERVE } from '../../shared/labyrinth.js';
 import { rankCandidates } from './equipmentScan/scan.js';
 import { descend } from './descent.js';
 import * as swaps from './swapSearch.js';
@@ -22,6 +22,13 @@ export const clamp = (value, fallback, min, max) => {
 };
 const hoursFor = (attempts) => (attempts * ROOM_SECONDS) / 3600; // at least this many: a quick clear leaves room for more
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** The request's supplies, checked; anything missing is DEFAULT_SUPPLIES. */
+function readSupplies(raw) {
+  const whole = (key, max) => Math.floor(clamp(raw?.[key], DEFAULT_SUPPLIES[key], 0, max));
+  return { rushFloor: whole('rushFloor', MAX_FLOOR), torches: whole('torches', 5000), shrouds: whole('shrouds', 1000),
+    torch: Object.hasOwn(TORCH_PRESERVE, raw?.torch) ? raw.torch : DEFAULT_SUPPLIES.torch };
+}
 
 /** Both tools' request, checked: `kits` { loadout name: { player, triggerMemory } }, `rooms` { monster: [name, name from swapFloor on] }. */
 export function labSetup(body) {
@@ -38,16 +45,17 @@ export function labSetup(body) {
     rooms: Object.fromEntries(LAB_MONSTERS.map((m) => [m, [0, 1].map((i) => (Object.hasOwn(kits, body.rooms?.[m]?.[i]) ? body.rooms[m][i] : null))])),
     target: { mode, value: mode === 'clear' ? clamp(body.target?.value, 70, 1, 100) : clamp(body.target?.value, 120, 5, 3600) },
     attempts: Math.floor(clamp(body.attempts, 300, 50, 5000)),
+    supplies: readSupplies(body.supplies),
     evaluator: { extraBuffs: buildCommunityBuffs(body.extra || {}).concat(buildLabUpgradeBuffs(room.upgrades)) },
   };
 }
 
-/** The level ranges a monster is fought over: one, or two split at the swap floor. */
+/** The level ranges a monster is fought over: one, or two split at the swap floor (`belowSwap`: the first of the two). */
 export function depthRanges(swapFloor) {
   const [low, high] = [floorLevels(1)[0], MAX_ROOM_LEVEL];
   if (swapFloor == null) return [{ depth: 0, low, high }];
   const split = floorLevels(swapFloor)[0];
-  return [{ depth: 0, low, high: split - 1 }, { depth: 1, low: split, high }];
+  return [{ depth: 0, low, high: split - 1, belowSwap: true }, { depth: 1, low: split, high }];
 }
 
 const outcome = (metrics) => ({ chance: metrics.clearRatePercent / 100, seconds: metrics.clearsPerHour > 0 ? 3600 / metrics.clearsPerHour : Infinity });
@@ -57,7 +65,7 @@ const outcome = (metrics) => ({ chance: metrics.clearRatePercent / 100, seconds:
  * answer adds `limit` (low - 1 when even `low` fails) and `samples` ([{ level, chance, seconds, ok }] by level).
  * Every round asks one level of every unfinished range, so the pool stays busy: up from the hint in doubling steps
  * until one fails (or down until one passes), then halving the gap to PRECISION levels. `fill` also samples below the
- * limit, for the clear times on the way there.
+ * limit, for the clear times on the way there: every FILL_STEP levels, or at the levels it lists.
  */
 const PRECISION = 2;
 const FIRST_STEP = 16;
@@ -93,9 +101,9 @@ export async function findLimits(ranges, { target, attempts, crates, evaluate, s
   }
   if (fill) {
     await measure(states.flatMap((state) => {
-      const levels = [];
-      for (let level = state.low; level < state.pass; level += FILL_STEP) if (!state.samples.has(level)) levels.push(level);
-      return levels.map((level) => ({ state, level }));
+      const levels = Array.isArray(fill) ? fill : [];
+      if (fill === true) for (let level = state.low; level < state.pass; level += FILL_STEP) levels.push(level);
+      return levels.filter((level) => level >= state.low && level < state.pass && !state.samples.has(level)).map((level) => ({ state, level }));
     }));
   }
   return states.map(({ step: _STEP, fail: _FAIL, pass, samples, ...range }) =>
@@ -116,6 +124,49 @@ export function secondsAtLevel({ limit, samples }, level) {
 const limitSeconds = (found) => secondsAtLevel(found, found.limit);
 /** Deeper first; at the same depth (two builds that both reach the end of the range, say) the quicker. */
 const deeperFirst = (a, b) => b.limit - a.limit || limitSeconds(a) - limitSeconds(b) || 0;
+
+/** Average seconds a clear over the rooms a run clears from `low` to the build's limit (roomsAtLevel); Infinity when it clears none. */
+export function averageSeconds(found, low, rushFloor) {
+  let [time, rooms] = [0, 0];
+  for (let level = low; level <= found.limit; level += 1) {
+    const count = roomsAtLevel(level, rushFloor);
+    time += count * secondsAtLevel(found, level);
+    rooms += count;
+  }
+  return rooms ? time / rooms : Infinity;
+}
+
+const AVERAGE_LEVELS = 5;
+/** AVERAGE_LEVELS levels, each in the middle of an equal share of the rooms cleared from `low` to `high`: their plain mean stands for the average. */
+export function levelsToAverage(low, high, rushFloor) {
+  const levels = Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  const total = levels.reduce((sum, level) => sum + roomsAtLevel(level, rushFloor), 0);
+  const picked = [];
+  let rooms = 0;
+  for (const level of levels) {
+    rooms += roomsAtLevel(level, rushFloor);
+    if (rooms / total >= (picked.length + 0.5) / AVERAGE_LEVELS) picked.push(level);
+  }
+  return picked;
+}
+
+/**
+ * `evaluate` for rankCandidates over several levels: a job's time is split evenly between `levels`, and its one metric is
+ * `minusSeconds`, minus their mean seconds a clear (rankCandidates wants more to be better). One figure a seed, so the
+ * seeds stay the independent pairs its t-test counts.
+ */
+const overLevels = (evaluate, levels, room) => async (jobs) => {
+  const results = await evaluate(jobs.flatMap((job) => levels.map((level) => ({ ...job, id: `${job.id}@${level}`,
+    simulationTimeLimit: job.simulationTimeLimit / levels.length, labyrinthConfig: { ...room, roomLevel: level } }))));
+  return jobs.map((job, i) => {
+    const own = results.slice(i * levels.length, (i + 1) * levels.length);
+    const error = own.find((result) => result.error)?.error;
+    if (error) return { id: job.id, error };
+    // No clear counts as one when the time ran out: an endless time would drop the pair, and with it the failure.
+    const longest = job.simulationTimeLimit / levels.length / 1e9;
+    return { id: job.id, metrics: { minusSeconds: -own.reduce((sum, { metrics }) => sum + Math.min(longest, outcome(metrics).seconds), 0) / levels.length } };
+  });
+};
 
 const GEAR = swaps.COORDINATES.filter((key) => key.startsWith('/equipment_types/'));
 const CHARM = '/equipment_types/charm';
@@ -170,23 +221,29 @@ const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
  * style, because one slot at a time never walks from a bow to a staff.
  * Every loadout is tried in the assigned one's charm, which the build keeps.
  * A change is screened on few attempts, and the best few confirmed on many with fresh seeds.
+ * `belowSwap` (another build takes over above `high`): builds that meet the target up to `high` are told apart by their
+ * average clear time over the rooms a run clears there, not the time at `high`. Once the best one does, changes are scored
+ * on that average too, and kept only if the target is still met at `high`.
  * shortcut: a weapon and its off hand change one at a time, so a pair good only together is found only if a saved
  * loadout wears it; try pairs if that ever hides a build.
- * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned);
+ * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned), with `average` when `belowSwap`;
  *   `steps`: the changes from `from`, the assigned loadout (none assigned: the saved loadout the search started at)
  */
-export async function bestBuild({ id, monster, low, high, kits: saved, assigned, owned, ownedAbilities, starts = 2,
-  target, attempts, crates, evaluate, seed, signal, onStep }) {
+export async function bestBuild({ id, monster, low, high, kits: saved, assigned, owned, ownedAbilities, starts = 2, belowSwap = false,
+  supplies = DEFAULT_SUPPLIES, target, attempts, crates, evaluate, seed, signal, onStep }) {
   const kits = !assigned ? saved
     : Object.fromEntries(Object.entries(saved).map(([name, kit]) => [name, { ...kit, dto: withCharmOf(kit.dto, saved[assigned].dto) }]));
   let salt = 0;
   const fresh = () => { salt += 1000; return seed + salt; };
   // The search may look under the range's own levels: a build that cannot yet hold floor 10 is improved where it can stand.
-  const limitsOf = (list, times, hint) => findLimits(list.map((kit, i) => ({ id: `${id}:${i}`, monster, low: 1, high, hint, kit, dto: kit.dto })),
-    { target, attempts: attempts * times, crates, evaluate, seed: fresh() });
+  const averaged = belowSwap ? levelsToAverage(low, high, supplies.rushFloor) : [];
+  const limitsOf = (list, times, hint, from = 1) => findLimits(list.map((kit, i) => ({ id: `${id}:${i}`, monster, low: from, high, hint, kit, dto: kit.dto })),
+    { target, attempts: attempts * times, crates, evaluate, seed: fresh(), fill: belowSwap && [low, ...averaged] });
+  const average = (found) => averageSeconds(found, low, supplies.rushFloor);
+  const better = (a, b) => (belowSwap && a.limit === high && b.limit === high ? average(a) - average(b) || 0 : deeperFirst(a, b));
 
   onStep?.('trying every saved loadout');
-  const tried = (await limitsOf(Object.values(kits), 1, Math.min(high, 200))).sort(deeperFirst);
+  const tried = (await limitsOf(Object.values(kits), 1, Math.min(high, 200))).sort(better);
   const styles = new Set();
   const begin = tried.filter(({ dto }) => !styles.has(styleOf(dto)) && styles.add(styleOf(dto))).slice(0, starts);
 
@@ -201,16 +258,23 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
       const level = Math.min(high, Math.max(1, best.limit));
       // A build that clears the whole range on odds alone still has time to win.
       const objective = target.mode === 'clear' && best.limit < high ? 'clearRatePercent' : 'clearsPerHour';
+      const speed = belowSwap && best.limit === high;
       const room = { labyrinthHrid: monster, roomLevel: level, crates };
-      const say = (label) => onStep?.(`start ${s + 1}/${begin.length} · round ${round} · level ${level} · ${label}`);
-      const shared = { objective, signal, applyCandidate: (_dtos, row) => [row.dto],
-        evaluate: (jobs) => evaluate(jobs.map((job) => ({ ...job, labyrinthConfig: room }))) };
+      const say = (label) => onStep?.(`start ${s + 1}/${begin.length} · round ${round} · ${speed ? 'average' : `level ${level}`} · ${label}`);
+      const shared = { objective: speed ? 'minusSeconds' : objective, signal, applyCandidate: (_dtos, row) => [row.dto],
+        evaluate: speed ? overLevels(evaluate, averaged, room) : (jobs) => evaluate(jobs.map((job) => ({ ...job, labyrinthConfig: room }))) };
       const rank = async (dto, candidates, label) => {
         say(label);
         const screened = await rankCandidates({ ...shared, playerDTOs: [dto], candidates, hours: hoursFor(attempts), replicates: SCREEN_REPLICATES, seedBase: fresh() });
         const finalists = screened.rows.filter((row) => row.delta > 0).slice(0, FINALISTS);
         if (!finalists.length) return screened;
-        return rankCandidates({ ...shared, playerDTOs: [dto], candidates: finalists, hours: hoursFor(attempts * CONFIRM_ATTEMPTS), replicates: CONFIRM_REPLICATES, seedBase: fresh() });
+        const ranked = await rankCandidates({ ...shared, playerDTOs: [dto], candidates: finalists, hours: hoursFor(attempts * CONFIRM_ATTEMPTS), replicates: CONFIRM_REPLICATES, seedBase: fresh() });
+        const faster = speed ? ranked.rows.filter((row) => row.significant && row.delta > 0) : [];
+        if (!faster.length) return ranked;
+        const tops = await limitsOf(faster, 4, high, high);
+        const holding = faster.filter((_, i) => tops[i].limit === high);
+        // None of them still meets the target at the top: the build stays as it is.
+        return { rows: holding.length ? holding : [{ ...faster[0], significant: false }] };
       };
       const common = { passes: 1, rank, stateOf: (row) => row.dto, accept: (row) => row.significant };
       const geared = await descend({ ...common, start: best.dto, coordinates: GEAR, labelOf: swaps.labelOf,
@@ -223,7 +287,8 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
       if (!taken.length) break;
       say('how deep now');
       const [found] = await limitsOf([{ ...start.kit, dto: both.state }], 4, level);
-      steps.push(...taken.map((step) => ({ round, level, label: step.best, deltaPct: step.deltaPct })));
+      if (speed && found.limit < high) break; // on fresh seeds it no longer holds the range: the last build that does stays
+      steps.push(...taken.map((step) => ({ round, level: speed ? null : level, label: step.best, deltaPct: step.deltaPct })));
       best = found;
     }
     finals.push({ ...best, steps, from: start.kit.name });
@@ -235,8 +300,8 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
   const field = [...finals.map((f) => ({ name: f.from, dto: f.dto, steps: f.steps })), ...(now ? [{ name: assigned, dto: now.dto, steps: [], now: true }] : [])];
   const confirmed = await limitsOf(field, 8, Math.max(...finals.map((f) => f.limit), 1));
   const before = confirmed.find((c) => c.kit.now) ?? null;
-  const winner = confirmed.toSorted(deeperFirst)[0];
-  const brief = (found) => found && { limit: found.limit, seconds: limitSeconds(found), capped: found.limit === found.high };
+  const winner = confirmed.toSorted(better)[0];
+  const brief = (found) => found && { limit: found.limit, seconds: limitSeconds(found), capped: found.limit === found.high, ...(belowSwap && { average: average(found) }) };
   // A search that began at another loadout has steps from there, not from the assigned one.
   const steps = now && winner.kit.name !== assigned ? changesFrom(now.dto, winner.dto) : winner.kit.steps;
   return { kit: { equipment: winner.dto.equipment, abilities: winner.dto.abilities, talismans: winner.dto.talismans }, from: now ? assigned : winner.kit.name,

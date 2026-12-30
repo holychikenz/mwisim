@@ -16,6 +16,7 @@ import openableLootDropMap from '../../../src/combatsimulator/data/openableLootD
 const titled = (hrid) => (hrid || '').split('/').pop().split('_').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 const pct = (x) => `${(x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0)}%`;
 const seconds = (s) => (Number.isFinite(s) ? `${s.toFixed(0)} s` : 'never');
+const averageTime = (s) => (Number.isFinite(s) ? `${s.toFixed(1)} s` : 'never');
 const targetText = (t) => (t.mode === 'clear' ? `at least ${t.value}% of attempts cleared` : `at most ${t.value} s per clear on average`);
 
 const LODESTONES = ['pathbreaker', 'pathfinder', 'pathseeker'].map((n) => `/items/${n}_lodestone`);
@@ -164,7 +165,10 @@ export function LabRunResults({ results: r, monsters, items, onClear }) {
   );
 }
 
-const limitText = (x) => (x ? `level ${x.limit}${x.capped ? ' (all)' : ''} · ${seconds(x.seconds)}` : 'nothing assigned');
+// A build below the swap floor carries its `average` over the rooms it clears there; the others their time at the limit.
+const limitText = (x) => (x ? `level ${x.limit}${x.capped ? ' (all)' : ''} · ${x.average === undefined ? seconds(x.seconds) : `${averageTime(x.average)} on average${x.capped ? '' : ' up to it'}`}` : 'nothing assigned');
+// A step without a level was scored on the average clear time, where less is better.
+const gainText = ({ level, deltaPct }) => (deltaPct == null ? '' : level == null ? ` · ${(deltaPct * 100).toFixed(1)}% less time on average` : ` · +${(deltaPct * 100).toFixed(1)}%`);
 
 function BuildCard({ row, name, swapFloor, items, abilities, onSave }) {
   const [open, setOpen] = useState(false);
@@ -190,7 +194,7 @@ function BuildCard({ row, name, swapFloor, items, abilities, onSave }) {
             </Button>
             <Collapse expanded={open}>
               {row.steps.map((s, i) => (
-                <Text key={i} size="xs" c="dimmed">{s.level == null ? '' : `Level ${s.level} · `}{s.label}{s.deltaPct == null ? '' : ` · +${(s.deltaPct * 100).toFixed(1)}%`}</Text>
+                <Text key={i} size="xs" c="dimmed">{s.level == null ? '' : `Level ${s.level} · `}{s.label}{gainText(s)}</Text>
               ))}
             </Collapse>
           </>
