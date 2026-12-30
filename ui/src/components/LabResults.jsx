@@ -97,6 +97,7 @@ export function LabRunResults({ results: r, monsters, items, onClear }) {
         <Text size="xs" c="dimmed" mb={6}><Text span inherit tt="uppercase" style={{ letterSpacing: '0.06em' }}>Rewards a run, boxes opened</Text> · click for every drop</Text>
         <Group gap="md" align="flex-start">
           <Reward icons={['/items/labyrinth_token']} label="tokens" value={drops['/items/labyrinth_token'].toFixed(0)} />
+          <Reward icons={['/items/purity_rune']} label="purity runes" value={drops['/items/purity_rune'].toFixed(1)} />
           <Reward icons={LODESTONES} label="of each lodestone" value={drops[LODESTONES[0]].toFixed(2)} />
           <Reward icons={['/items/explorers_compass']} label="compasses" value={drops['/items/explorers_compass'].toFixed(2)} />
           <Reward icons={SKILLING_SCROLLS} label="of each skilling scroll" {...scrolls(SKILLING_SCROLLS)} />

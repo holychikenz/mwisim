@@ -40,7 +40,7 @@ import { useSwapOptimizer } from './hooks/useSwapOptimizer';
 import { useLabBuild, useLabRun } from './hooks/useLabTools';
 import { useSnapshots } from './hooks/useSnapshots';
 import { SNAPSHOTS_KEY } from './utils/characterSnapshots';
-import { autoImport, gameChanges, gameVersion, takeGame } from './utils/autoImport';
+import { autoImport, gameChanges, gameVersion, pieceLabel, takeGame } from './utils/autoImport';
 import { usePrices } from './hooks/usePrices';
 import { usePersistentState, isBool } from './hooks/usePersistentState';
 import { exportFormatToPlayer } from './utils/importSet';
@@ -762,7 +762,12 @@ function App() {
 
   // Records from before the auto-import: an old value and an edit look the same there, so both were kept. Said on that page load only.
   const olderRecords = useMemo(() => Object.values(restored.store.characters).filter(c => c.game?.id != null && !c.imported).map(c => c.id), [restored]);
-  const heldBack = olderRecords.map(id => characters.characters[id]).filter(c => c?.imported?.kept?.length);
+  // Each character as its snapshot has it. Test-server snapshots are never compared with live characters.
+  const gameVersions = useMemo(() => Object.fromEntries(Object.entries(SNAPSHOTS_KEY.endsWith(':test') || !gameData ? {} : snapshots)
+    .map(([gameId, snapshot]) => [gameId, gameVersion(snapshot, gameData)])), [snapshots, gameData]);
+  const heldBack = useMemo(() => olderRecords.map(id => characters.characters[id])
+    .map(c => ({ character: c, changes: gameChanges(c, gameVersions[c?.game?.id]) })).filter(({ changes }) => changes.length), [olderRecords, characters, gameVersions]);
+  const takeGameVersion = (character, pieces) => setCharacters(prev => takeGame(prev, character.id, gameVersions[character.game.id], pieces));
 
   // The five slots as flat players, manufactured on demand. This is THE view
   // every DTO site, panel and optimiser payload reads; nothing downstream knows
@@ -2211,10 +2216,9 @@ function App() {
       .sort((a, b) => a.label.localeCompare(b.label)),
     [characters]
   );
-  // What the member sheet's character has edited over the game. Test-server snapshots are never compared with live characters.
+  // What the member sheet's character has edited over the game.
   const activeCharacter = characters.characters?.[party[activeTab]?.characterId];
-  const activeSnapshot = SNAPSHOTS_KEY.endsWith(':test') ? undefined : snapshots[activeCharacter?.game?.id];
-  const activeGame = useMemo(() => gameVersion(activeSnapshot, gameData), [activeSnapshot, gameData]);
+  const activeGame = gameVersions[activeCharacter?.game?.id];
   const activeChanges = useMemo(() => gameChanges(activeCharacter, activeGame), [activeCharacter, activeGame]);
   const activeLoadoutOptions = useMemo(() => Object.keys(activeCharacter?.loadouts || {})
     .map(name => ({ value: name, label: activeChanges.includes(`loadouts:${name}`) ? `${name} · edited` : name })), [activeCharacter, activeChanges]);
@@ -2562,7 +2566,7 @@ function App() {
                   onDeleteCharacter={handleDeleteCharacter}
                   onRenameCharacter={handleRenameCharacter}
                   changes={activeChanges}
-                  onTakeGame={(pieces) => setCharacters(prev => takeGame(prev, activeCharacter.id, activeGame, pieces))}
+                  onTakeGame={(pieces) => takeGameVersion(activeCharacter, pieces)}
                 />
 
                 <Divider />
@@ -2662,8 +2666,14 @@ function App() {
           )}
           {heldBack.length > 0 && (
             <Alert role="status" color="yellow" variant="light">
-              Characters now follow the game by themselves, but {heldBack.map(c => c.name).join(', ')} differed from it, by edits
-              or by age, and those values were kept. Press Update all from game in the member sheet to take the game&apos;s.
+              <Text size="sm" mb={6}>Some saved characters are out of date, or were edited in csim. Update them here to match your latest game data.</Text>
+              <Group gap={6}>
+                {heldBack.map(({ character, changes }) => (
+                  <Button key={character.id} size="compact-sm" variant="light" onClick={() => {
+                    if (confirm(`Update ${character.name} in csim? This replaces: ${changes.map(pieceLabel).join(', ')}. Edits made in csim to these are lost.`)) takeGameVersion(character, changes);
+                  }}>Update {character.name}</Button>
+                ))}
+              </Group>
             </Alert>
           )}
 

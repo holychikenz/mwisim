@@ -75,10 +75,10 @@ export function LoadoutManager({
   const labels = changes.map((piece) => pieceLabel(piece)
     + (piece.startsWith('loadouts:') && !loadoutNames.includes(pieceLabel(piece)) ? ' (deleted here)' : ''));
   const takeLoadout = (name) => {
-    if (confirm(`Replace loadout "${name}" with the game's? Your edits to it are lost.`)) onTakeGame([`loadouts:${name}`]);
+    if (confirm(`Update loadout "${name}" in csim to match your game data? Edits made in csim to it are lost.`)) onTakeGame([`loadouts:${name}`]);
   };
   const takeAll = () => {
-    if (confirm(`Take the game's version of: ${labels.join(', ')}? Your edits are lost.`)) onTakeGame(changes);
+    if (confirm(`Update ${character.name} in csim? This replaces: ${labels.join(', ')}. Edits made in csim to these are lost.`)) onTakeGame(changes);
   };
 
   if (!character) {
@@ -94,13 +94,13 @@ export function LoadoutManager({
       {changes.length > 0 && (
         <Alert role="status" color="yellow" variant="light" p="xs">
           <Text size="xs" mb={6} lineClamp={4} title={labels.join(', ')}>
-            Differs from the game, so not updated from it: {labels.join(', ')}.
+            Edited in csim or out of date, so not updated by itself: {labels.join(', ')}.
           </Text>
           <Group gap={6}>
             {edited(slotRef.loadoutName) && (
-              <Button size="compact-xs" variant="light" onClick={() => takeLoadout(slotRef.loadoutName)}>Update {slotRef.loadoutName} from game</Button>
+              <Button size="compact-xs" variant="light" onClick={() => takeLoadout(slotRef.loadoutName)}>Update {slotRef.loadoutName}</Button>
             )}
-            <Button size="compact-xs" variant="default" onClick={takeAll}>Update all from game</Button>
+            <Button size="compact-xs" variant="default" onClick={takeAll}>Update all</Button>
           </Group>
         </Alert>
       )}
@@ -174,7 +174,7 @@ export function LoadoutManager({
                     </div>
                     <Group gap={4} wrap="nowrap">
                       {edited(name) && (
-                        <Button size="compact-xs" variant="light" onClick={() => takeLoadout(name)}>Update from game</Button>
+                        <Button size="compact-xs" variant="light" onClick={() => takeLoadout(name)}>Update</Button>
                       )}
                       <Button size="compact-xs" variant="light" onClick={() => handleLoad(name)}>
                         Load
