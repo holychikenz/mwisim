@@ -538,10 +538,11 @@ export function mainCharacter(store, ref) {
     || (all.length === 1 ? all[0] : null);
 }
 
-/** The main to remember when none was chosen: the only character, if a game snapshot (`snapshots`, by game id) says it is the user's. */
+/** The main to remember when none was chosen: the only character, if a game snapshot says it is the
+ *  user's: one in `snapshots` (by game id), or one already imported (only that writes `imported.kept`). */
 export function ownMainRef(store, snapshots) {
   const only = mainCharacter(store, null);
-  return only?.game?.id != null && has(snapshots, only.game.id) ? { id: only.id, gameId: only.game.id } : null;
+  return only?.game?.id != null && (has(snapshots, only.game.id) || only.imported?.kept) ? { id: only.id, gameId: only.game.id } : null;
 }
 
 /** P1 for a session with nothing stored: main in its first loadout, else null. */

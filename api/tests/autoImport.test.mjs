@@ -90,7 +90,10 @@ test('MWIX values are the game\'s, a shared link\'s are not', () => {
   assert.equal(after('mwix-sim-launch').houseRooms['/house_rooms/dairy_barn'], 3, 'left out by MWIX is not deleted here');
   assert.equal(after('mwix-sim-launch', Date.now()).attackLevel, 60, 'the snapshot of the last game load is older');
   assert.equal(after('mwix-party-sim-launch').attackLevel, 61);
-  for (const source of ['csim share link', 'cow-server simulate_zone', undefined]) {
+  const cow = after('cow-server simulate_zone', 20);
+  assert.deepEqual([cow.attackLevel, cow.houseRooms['/house_rooms/dairy_barn'], cow.imported.kept], [61, 3, []], 'maybe old, but no edit: a newer snapshot replaces it');
+  assert.equal(after('cow-server simulate_zone', 10).attackLevel, 60, 'the snapshot already taken does not');
+  for (const source of ['csim share link', undefined]) {
     const c = after(source, 20);
     assert.deepEqual([c.attackLevel, c.magicLevel, c.imported.savedAt], [60, 61, 20], `${source}: a newer snapshot is taken`);
     assert.deepEqual(c.imported.kept, ['attackLevel', 'houseRooms:/house_rooms/dairy_barn'], 'and what differs is named');
@@ -107,6 +110,9 @@ test('"Open in csim" for a character with no import yet: an older snapshot only 
     ['New Name', 60, 60, 5, 1, 7]);
   assert.deepEqual(c.imported.kept, [], 'nothing was edited here');
   assert.equal(autoImport(filled, { 1: snap(Date.now(), { level: 50 }) }, null), filled, 'once');
+  // A party's other members are sent from captures of any age, and csim cannot tell which one is logged in.
+  const party = mergeBridged(emptyStore(), { gameId: 1, name: 'Test Cow', legacyName: 'x', loadoutName: 'Tank', player, source: 'mwix-party-sim-launch' }).store;
+  assert.equal(only(autoImport(party, { 1: snap(10, { level: 65 }) }, null)).attackLevel, 65);
   const next = only(autoImport(filled, { 1: snap(Date.now() + 60_000, { level: 61, sword: 8 }) }, null));
   assert.deepEqual([next.name, next.attackLevel, sword(next, 'Tank'), next.imported.kept], ['Test Cow', 61, 8, []]);
 });
@@ -148,7 +154,9 @@ test('the only character is saved as main only when a game snapshot says it is t
   const store = autoImport(emptyStore(), { 1: snap(10) }, null);
   const id = only(store).id;
   assert.deepEqual(ownMainRef(store, { 1: snap(10) }), { id, gameId: 1 });
-  assert.equal(ownMainRef(store, { 2: snap(10, { id: 2 }) }), null, 'from someone else\'s link');
+  assert.deepEqual(ownMainRef(store, {}), { id, gameId: 1 }, 'the record of an import says so too');
+  const { imported: _IMPORTED, ...linked } = only(store);
+  assert.equal(ownMainRef(upsertCharacter(emptyStore(), linked), { 2: snap(10, { id: 2 }) }), null, 'from someone else\'s link');
   assert.equal(ownMainRef(upsertCharacter(emptyStore(), { id: 'typed', name: 'Typed' }), { 1: snap(10) }), null, 'no game id');
   assert.equal(ownMainRef(autoImport(store, { 2: snap(10, { id: 2, name: 'Alt' }) }, null), { 1: snap(10), 2: snap(10, { id: 2 }) }), null, 'two: no guess');
 });
