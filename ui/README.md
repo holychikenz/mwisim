@@ -29,7 +29,7 @@ ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim
 - **"Load my character"** re-imports a stored character from its game snapshot
   (`src/utils/characterSnapshots.js`, written by the csim-import userscript). Snapshots are also imported by
   themselves (`src/utils/autoImport.js`; off in the settings menu): what was edited or deleted here is kept, and
-  party slots are not touched.
+  party slots are not touched. The member sheet marks each edited loadout and has a button to take the game's version.
 - **Iron item times** are computed locally: the snapshot goes through the Rust valuation
   (`rust/crates/mwi-econ`, wasm `item_values`) in a `src/worker.js` job. Needs `./build.sh wasm`.
 

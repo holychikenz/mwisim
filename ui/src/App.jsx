@@ -40,7 +40,7 @@ import { useSwapOptimizer } from './hooks/useSwapOptimizer';
 import { useLabBuild, useLabRun } from './hooks/useLabTools';
 import { useSnapshots } from './hooks/useSnapshots';
 import { SNAPSHOTS_KEY } from './utils/characterSnapshots';
-import { autoImport } from './utils/autoImport';
+import { autoImport, gameChanges, gameVersion, takeGame } from './utils/autoImport';
 import { usePrices } from './hooks/usePrices';
 import { usePersistentState, isBool } from './hooks/usePersistentState';
 import { exportFormatToPlayer } from './utils/importSet';
@@ -2211,10 +2211,13 @@ function App() {
       .sort((a, b) => a.label.localeCompare(b.label)),
     [characters]
   );
-  const activeLoadoutOptions = useMemo(() => {
-    const id = party[activeTab]?.characterId;
-    return Object.keys(characters.characters?.[id]?.loadouts || {});
-  }, [characters, party, activeTab]);
+  // What the member sheet's character has edited over the game. Test-server snapshots are never compared with live characters.
+  const activeCharacter = characters.characters?.[party[activeTab]?.characterId];
+  const activeSnapshot = SNAPSHOTS_KEY.endsWith(':test') ? undefined : snapshots[activeCharacter?.game?.id];
+  const activeGame = useMemo(() => gameVersion(activeSnapshot, gameData), [activeSnapshot, gameData]);
+  const activeChanges = useMemo(() => gameChanges(activeCharacter, activeGame), [activeCharacter, activeGame]);
+  const activeLoadoutOptions = useMemo(() => Object.keys(activeCharacter?.loadouts || {})
+    .map(name => ({ value: name, label: activeChanges.includes(`loadouts:${name}`) ? `${name} · edited` : name })), [activeCharacter, activeChanges]);
   // Rail card labels: character name and loadout, read from the store.
   const railLabels = useMemo(() => {
     const out = {};
@@ -2545,7 +2548,6 @@ function App() {
 
                 <CharacterImport
                   activeTab={activeTab}
-                  characters={characters}
                   onLoadCharacter={(character, defaultLoadoutName) =>
                     handleImportCharacter(activeTab, character, defaultLoadoutName)}
                 />
@@ -2559,6 +2561,8 @@ function App() {
                   onDeleteLoadout={handleDeleteLoadout}
                   onDeleteCharacter={handleDeleteCharacter}
                   onRenameCharacter={handleRenameCharacter}
+                  changes={activeChanges}
+                  onTakeGame={(pieces) => setCharacters(prev => takeGame(prev, activeCharacter.id, activeGame, pieces))}
                 />
 
                 <Divider />
@@ -2659,7 +2663,7 @@ function App() {
           {heldBack.length > 0 && (
             <Alert role="status" color="yellow" variant="light">
               Characters now follow the game by themselves, but {heldBack.map(c => c.name).join(', ')} differed from it, by edits
-              or by age, and those values were kept. Press Load once in the member sheet to take the game&apos;s.
+              or by age, and those values were kept. Press Update all from game in the member sheet to take the game&apos;s.
             </Alert>
           )}
 

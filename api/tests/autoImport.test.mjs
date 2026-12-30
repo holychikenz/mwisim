@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { autoImport, gameCharacter, pieceLabel } = await import('../../ui/src/utils/autoImport.js');
+const { autoImport, gameChanges, gameCharacter, gameVersion, pieceLabel, takeGame } = await import('../../ui/src/utils/autoImport.js');
 const { emptyStore, mergeImportedCharacter, ownMainRef, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter, withAbilities } = await import('../../ui/src/utils/characterStore.js');
 const { GUILD_COMBAT_BUFFS } = await import('../../ui/src/utils/guildBuffs.js');
 const { mergeBridged } = await import('../../ui/src/utils/mwixBridge.js');
@@ -60,6 +60,27 @@ test('what was edited or deleted here is kept, the rest still follows, and an un
   store = mergeImportedCharacter(store, gameCharacter(snap(30, { level: 52, sword: 3 }), null, 'Test Cow').character).store;
   c = only(autoImport(store, { 1: snap(40, { level: 53, sword: 4 }) }, null));
   assert.deepEqual([c.attackLevel, sword(c, 'Tank'), sword(c, 'Mage'), c.imported.kept], [53, 4, 4, []]);
+});
+
+test('an edit is listed at once, and one loadout or everything can be given back to the game', () => {
+  const game = gameVersion(snap(10), null);
+  let store = autoImport(emptyStore(), { 1: snap(10) }, null);
+  assert.deepEqual(gameChanges(only(store), game), []);
+  const heavy = (p) => ({ ...p, equipment: { '/equipment_types/main_hand': { itemHrid: '/items/cheese_sword', enhancementLevel: 20 } } });
+  store = edit(edit(store, 'Tank', (p) => ({ ...heavy(p), attackLevel: 99 })), 'Mage', heavy);
+  store = setLoadout(store, only(store).id, 'Mine', {});
+  assert.deepEqual(gameChanges(only(store), game), ['attackLevel', 'loadouts:Tank', 'loadouts:Mage'], 'not the one made here');
+
+  store = takeGame(store, only(store).id, game, ['loadouts:Tank']);
+  assert.deepEqual([sword(only(store), 'Tank'), sword(only(store), 'Mage'), only(store).attackLevel], [1, 20, 99]);
+  store = autoImport(store, { 1: snap(20, { level: 51, sword: 2 }) }, null);
+  assert.deepEqual([sword(only(store), 'Tank'), sword(only(store), 'Mage')], [2, 20], 'the one given back follows the game again');
+
+  const newer = gameVersion(snap(20, { level: 51, sword: 2 }), null);
+  store = takeGame(store, only(store).id, newer, gameChanges(only(store), newer));
+  assert.deepEqual([gameChanges(only(store), newer), only(store).imported.kept, only(store).attackLevel, sword(only(store), 'Mage')], [[], [], 51, 2]);
+  assert.ok(only(store).loadouts.Mine);
+  assert.deepEqual([gameVersion(null, null), gameVersion({ savedAt: 1 }, null), gameChanges(undefined, game)], [null, null, []]);
 });
 
 test('a character stored before the auto-import: what equals the game follows it, what differs is kept', () => {

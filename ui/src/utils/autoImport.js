@@ -5,10 +5,10 @@
 // remembers a hash of every piece the game last delivered (`imported.pieces`: a
 // level, a house room, an ability, a loadout …). A piece still equal to that
 // follows the game; any other was edited (or deleted) here and is kept, and named
-// in `imported.kept` for CharacterImport to show. The Load button takes them all.
+// in `imported.kept`. gameChanges lists them as they are made, for LoadoutManager to mark; takeGame gives them up.
 // Framework-free (api/tests).
 // =============================================================================
-import { LEVEL_FIELDS, mergeImportedCharacter } from './characterStore.js';
+import { LEVEL_FIELDS, mergeImportedCharacter, upsertCharacter } from './characterStore.js';
 import { characterToCharacter } from './characterToStore.js';
 import { hashText } from './characterSnapshots.js';
 
@@ -109,6 +109,37 @@ export function autoImport(store, snapshots, gameData, known = []) {
     }
   }
   return next;
+}
+
+/** The character as its snapshot has it now, or null when there is none to read. */
+export function gameVersion(snapshot, gameData) {
+  try {
+    return snapshot?.characterSkills?.length ? gameCharacter(snapshot, gameData, snapshot.character.name).character : null;
+  } catch {
+    return null; // malformed: autoImport has warned
+  }
+}
+
+/** The pieces edited or deleted here that differ from `game` (gameVersion): what the auto-import holds back. */
+export function gameChanges(character, game) {
+  if (!character || !game) return [];
+  const [now, base, theirs] = [piecesOf(character), character.imported?.pieces || {}, game.imported.pieces];
+  return Object.keys(theirs).filter((piece) => now[piece] !== theirs[piece] && (now[piece] !== base[piece] || character.imported?.kept?.includes(piece)));
+}
+
+/** `store` with the game's version of `pieces`, which then follow the game again. Nothing else, and no slot, changes. */
+export function takeGame(store, id, game, pieces) {
+  const stored = store.characters[id];
+  if (!stored) return store;
+  const next = { ...stored, imported: { ...stored.imported, pieces: { ...stored.imported?.pieces } } };
+  if (next.imported.kept) next.imported.kept = next.imported.kept.filter((piece) => !pieces.includes(piece));
+  for (const piece of pieces) {
+    const [map, key] = [piece.split(':', 1)[0], piece.slice(piece.indexOf(':') + 1)];
+    if (map === piece) next[piece] = game[piece];
+    else next[map] = { ...next[map], [key]: game[map][key] };
+    next.imported.pieces[piece] = game.imported.pieces[piece];
+  }
+  return upsertCharacter(store, next);
 }
 
 /** 'loadouts:L-Tank' → 'L-Tank', 'houseRooms:/house_rooms/dairy_barn' → 'dairy barn', 'attackLevel' → 'attack level'. */
