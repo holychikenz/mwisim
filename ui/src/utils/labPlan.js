@@ -107,6 +107,33 @@ export function editGear(game, edits, slot, piece) {
 
 const BUFF_MAPS = ['guild', 'house', 'community', 'mooPass', 'achievement'].map((m) => `${m}ActionTypeBuffsMap`);
 const GATHERING = LAB_SKILLS.slice(0, 3);
+/** The community buffs a skilling room feels, by the plan's key: the game's communityBuffTypeDetailMap (level 1, then per level). */
+const COMMUNITY_MAP = 'communityActionTypeBuffsMap';
+const COMMUNITY = {
+  gathering: { typeHrid: '/buff_types/gathering', first: 0.2, per: 0.005, actions: LAB_SKILLS.slice(0, 3) },
+  production: { typeHrid: '/buff_types/efficiency', first: 0.14, per: 0.003, actions: LAB_SKILLS.slice(3, 9) },
+  enhancing: { typeHrid: '/buff_types/action_speed', first: 0.2, per: 0.005, actions: LAB_SKILLS.slice(9) },
+  experience: { typeHrid: '/buff_types/wisdom', first: 0.2, per: 0.005, actions: [...LAB_SKILLS, '/skills/combat'] }
+};
+const actionType = (skill) => skill.replace('/skills/', '/action_types/');
+/** Community buff levels, 0 for none: as set here (`plan.community`), else as of the snapshot. */
+export function communityLevels(snapshot, plan) {
+  return Object.fromEntries(Object.entries(COMMUNITY).map(([key, { typeHrid, first, per, actions }]) => {
+    const flat = num(list(snapshot?.[COMMUNITY_MAP]?.[actionType(actions[0])]).find((b) => b?.typeHrid === typeHrid)?.flatBoost);
+    return [key, plan?.community?.[key] ?? (flat ? Math.round((flat - first) / per) + 1 : 0)];
+  }));
+}
+/** The snapshot with the community levels set here in place of the game's; the others are left as they are. */
+function withCommunity(snapshot, plan) {
+  const map = { ...snapshot?.[COMMUNITY_MAP] };
+  for (const [key, level] of Object.entries(plan.community || {})) {
+    const { typeHrid, first, per, actions } = COMMUNITY[key] || {};
+    for (const action of (actions || []).map(actionType)) {
+      map[action] = [...list(map[action]).filter((b) => b?.typeHrid !== typeHrid), ...(level > 0 ? [{ typeHrid, flatBoost: first + per * (level - 1) }] : [])];
+    }
+  }
+  return snapshot && { ...snapshot, [COMMUNITY_MAP]: map };
+}
 /** The experience a character's standing buffs and the lab-shop upgrade add; personal scrolls do nothing in the maze. */
 const standingXp = (snapshot, action) => num(snapshot.characterInfo?.labyrinthExperienceLevel) / 100
   + BUFF_MAPS.flatMap((map) => list(snapshot[map]?.[`/action_types/${action}`])).reduce((sum, b) => sum + (b?.typeHrid === '/buff_types/wisdom' ? num(b.flatBoost) : 0), 0);
@@ -184,8 +211,9 @@ export function runDrops({ tokens, runes, chests, boxes, combatBoxes }, lootMap)
 }
 
 /** What both tools are sent. `buffsOf(player)` gives the shrine buffs a labyrinth fight keeps. */
-export function labPayload({ character, snapshot, picks, gearEdits, plan, labConfig, extra, buffsOf, gameData }) {
+export function labPayload({ character, snapshot: asOfGame, picks, gearEdits, plan, labConfig, extra, buffsOf, gameData }) {
   if (!character) return null;
+  const snapshot = withCommunity(asOfGame, plan);
   const kits = Object.fromEntries(Object.entries(character.loadouts || {}).map(([name, loadout]) => {
     const player = resolvePlayer(character, loadout);
     return [name, { player: { ...toPlayerDTO(player, { hrid: 'player1' }), extraBuffs: buffsOf(player) }, triggerMemory: loadout.triggerMemory || {} }];

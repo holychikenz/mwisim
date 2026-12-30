@@ -316,6 +316,22 @@ test('experience: standing buffs, the right crate for each kind of room, and the
   assert.ok(Math.abs(xp['/skills/melee'] / 1.65 - (0.3 + 0.14)) < 1e-9 || Math.abs(xp['/skills/attack'] / 1.65 - (0.3 + 0.14)) < 1e-9, 'no charm: the rest is spread over five skills');
 });
 
+test('community buffs: the game\'s levels until set here, then in the run\'s stats and experience', () => {
+  const buff = (typeHrid, flatBoost) => ({ typeHrid, flatBoost });
+  const game = { ...snapshot, characterSkills: ['milking', 'cheesesmithing', 'enhancing'].map((s) => ({ skillHrid: `/skills/${s}`, level: 100 })), communityActionTypeBuffsMap: {
+    '/action_types/milking': [buff('/buff_types/gathering', 0.29500000000000004), buff('/buff_types/wisdom', 0.2)], '/action_types/combat': [buff('/buff_types/wisdom', 0.2)],
+    '/action_types/cheesesmithing': [buff('/buff_types/efficiency', 0.17), buff('/buff_types/wisdom', 0.2)] } };
+  assert.deepEqual(plan.communityLevels(game, {}), { gathering: 20, production: 11, enhancing: 0, experience: 1 });
+  assert.deepEqual(plan.communityLevels(game, { community: { gathering: 0 } }), { gathering: 0, production: 11, enhancing: 0, experience: 1 });
+  const run = (community) => plan.labPayload({ character: { loadouts: {} }, snapshot: game, plan: { ...plan.DEFAULT_LAB_PLAN, community }, labConfig: {}, buffsOf: () => [],
+    gameData: { items, labCrates: crateBuffs, enhancementMultipliers: multipliers } });
+  const [before, after] = [run(), run({ gathering: 0, production: 20, enhancing: 20, experience: 20 })];
+  const gain = (skill, key) => Number((after.skills[`/skills/${skill}`][key] - before.skills[`/skills/${skill}`][key]).toFixed(9));
+  assert.deepEqual([gain('milking', 'double'), gain('cheesesmithing', 'efficiency'), gain('enhancing', 'speed'), gain('milking', 'xp')], [-0.295, 0.027, 0.295, 0.095]);
+  assert.ok(Math.abs(after.combatXpBonus - before.combatXpBonus - 0.095) < 1e-9);
+  assert.deepEqual(run({ gathering: 20 }), before, 'set to the game\'s level, nothing changes');
+});
+
 test('supplies: set here, else the game\'s, else the defaults', () => {
   const game = { characterSetting: { labyrinthRushForExitFloor: 0, labyrinthTorchHrid: '/items/basic_torch' }, characterInfo: { labyrinthTorchCap: 300 } };
   assert.deepEqual(plan.labSupplies(game, { supplies: { shrouds: 3 } }), { rushFloor: 0, torches: 300, torch: '/items/basic_torch', shrouds: 3 });

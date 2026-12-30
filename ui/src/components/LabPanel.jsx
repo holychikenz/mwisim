@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, SimpleGr
 import { Select } from './SearchSelect';
 import { EntityIcon } from './EntityIcon';
 import { GearPicker, GearTile } from './PlayerConfig';
-import { editGear, gameKits, gameLabConfig, labSupplies, skillGear, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
+import { communityLevels, editGear, gameKits, gameLabConfig, labSupplies, skillGear, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
 import { LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
 
 // =============================================================================
@@ -71,6 +71,7 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
   const supplies = labSupplies(snapshot, plan);
   // Set back to the game's own value, it follows the game again.
   const supply = (key, value) => set({ supplies: { ...plan.supplies, [key]: value === labSupplies(snapshot, {})[key] ? undefined : value } });
+  const community = communityLevels(snapshot, plan);
   const loadoutNames = Object.keys(character?.loadouts || {});
   const game = gameLabConfig(snapshot);
   const differs = game && (Object.entries(game.crates).some(([k, v]) => (labConfig.crates[k] || null) !== v)
@@ -170,6 +171,19 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
             })}
           </Table.Tbody>
         </Table>
+        {!builds && snapshot && (
+          <Stack gap={4}>
+            <Group justify="space-between" gap="xs">
+              <Text size="xs" fw={600}>Community buff levels</Text>
+              <Button size="compact-xs" variant="light" onClick={() => set({ community: undefined })} disabled={loading || !Object.keys(plan.community || {}).length}>Use the game&apos;s</Button>
+            </Group>
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xs" verticalSpacing="xs">
+              {Object.entries(community).map(([key, level]) => number(key, { key, label: titled(key), min: 0, max: 20 }, level,
+                (n) => set({ community: { ...plan.community, [key]: n } })))}
+            </SimpleGrid>
+            <Text size="xs" c="dimmed">From the last game load until set here, then kept for every character. Experience changes what a run earns, not how deep it goes.</Text>
+          </Stack>
+        )}
         {!builds && snapshot && (
           <SimpleGrid cols={{ base: 2, md: 3 }} spacing="xs" verticalSpacing="xs">
             {LAB_SKILLS.map((hrid) => (
