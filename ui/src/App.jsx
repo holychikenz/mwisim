@@ -758,6 +758,10 @@ function App() {
     setCharacters(prev => autoImport(prev, snapshots, gameData, knownIds));
   }, [autoImportOn, gameData, loadedCharacters, snapshots, knownIds]);
 
+  // Records from before the auto-import: an old value and an edit look the same there, so both were kept. Said on that page load only.
+  const olderRecords = useMemo(() => Object.values(restored.store.characters).filter(c => c.game?.id != null && !c.imported).map(c => c.id), [restored]);
+  const heldBack = olderRecords.map(id => characters.characters[id]).filter(c => c?.imported?.kept?.length);
+
   // The five slots as flat players, manufactured on demand. This is THE view
   // every DTO site, panel and optimiser payload reads; nothing downstream knows
   // the model is two-level. A dangling reference resolves to null.
@@ -1150,12 +1154,13 @@ function App() {
    */
   const handleClearSaved = useCallback(() => {
     setCharacters(emptyStore());
+    setKnownIds([]); // a fresh start: the auto-import brings the game's characters in anew
     setParty(createInitialParty());
     setSelectedPlayers([1]);
     setRoster([]);
     setSelectedEntryId(null);
     setTrialConfig({ ...DEFAULT_TRIAL_CONFIG });
-  }, []);
+  }, [setKnownIds]);
 
   // WIRE FORMAT UNCHANGED, adapted on arrival. The {masterBuilds, roster}
   // payload is a two-repo protocol (utils/rosterBridge.js) and carries no
@@ -2647,6 +2652,12 @@ function App() {
               onClose={() => setBridgeMessage(null)}
             >
               {bridgeMessage}
+            </Alert>
+          )}
+          {heldBack.length > 0 && (
+            <Alert role="status" color="yellow" variant="light">
+              Characters now follow the game by themselves, but {heldBack.map(c => c.name).join(', ')} differed from it, by edits
+              or by age, and those values were kept. Press Load once in the member sheet to take the game&apos;s.
             </Alert>
           )}
 

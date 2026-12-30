@@ -54,6 +54,13 @@ function mergeUntouched(store, incoming) {
   }
   // A kept piece keeps its old hash, so undoing the edit makes it follow the game again.
   const pieces = { ...base, ...Object.fromEntries(Object.entries(game).filter(([piece]) => !kept.includes(piece))) };
+  // A present shrine map is the whole answer (characterToStore.js): one it no longer lists is gone, unless set here.
+  for (const key of Object.keys(incoming.guildShrines ? stored.guildShrines || {} : {})) {
+    const piece = `guildShrines:${key}`;
+    if (key in incoming.guildShrines || now[piece] !== base[piece]) continue;
+    delete take.guildShrines[key];
+    delete pieces[piece];
+  }
   take.imported = { ...incoming.imported, pieces, kept };
   return mergeImportedCharacter(store, take).store;
 }
@@ -67,7 +74,8 @@ export function autoImport(store, snapshots, gameData, known = []) {
   for (const [gameId, snapshot] of Object.entries(snapshots)) {
     try {
       const record = Object.values(next.characters).find((c) => String(c?.game?.id) === gameId);
-      if (record ? record.imported?.savedAt === (snapshot.savedAt ?? 0) : known.includes(gameId)) continue;
+      // Not `===`: another tab may hold an older snapshot than the one the store already took.
+      if (record ? record.imported?.savedAt >= (snapshot.savedAt ?? 0) : known.includes(gameId)) continue;
       // Missing skills would read as level 1 throughout.
       if (!snapshot.characterSkills?.length) throw new Error('no skills in the snapshot');
       next = mergeUntouched(next, gameCharacter(snapshot, gameData, snapshot.character.name).character);

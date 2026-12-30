@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 const { autoImport, gameCharacter, pieceLabel } = await import('../../ui/src/utils/autoImport.js');
 const { emptyStore, mergeImportedCharacter, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter } = await import('../../ui/src/utils/characterStore.js');
+const { GUILD_COMBAT_BUFFS } = await import('../../ui/src/utils/guildBuffs.js');
 const { mergeBridged } = await import('../../ui/src/utils/mwixBridge.js');
 
 const SKILLS = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
@@ -32,6 +33,7 @@ test('a new character is created, an unchanged snapshot is not imported again, a
   assert.deepEqual(only(first).guildShrines, {});
   const edited = edit(first, 'Tank', (p) => ({ ...p, attackLevel: 99 }));
   assert.equal(autoImport(edited, { 1: snap(10) }, null), edited, 'the same store object');
+  assert.equal(autoImport(edited, { 1: snap(9) }, null), edited, 'nor an older one');
   const next = only(autoImport(first, { 1: snap(20, { level: 51, sword: 2, barn: 4 }) }, null));
   assert.deepEqual([next.attackLevel, next.abilityLevels['/abilities/smack'], next.houseRooms['/house_rooms/dairy_barn'], sword(next, 'Tank'), next.imported.kept],
     [51, 51, 4, 2, []]);
@@ -82,9 +84,23 @@ test('a malformed snapshot is skipped, not the others; a deleted character does 
 test('MWIX values are the game\'s, a shared link\'s are not', () => {
   const store = autoImport(emptyStore(), { 1: snap(10) }, null);
   const player = { ...resolvePlayer(only(store), only(store).loadouts.Tank), attackLevel: 60 };
-  const after = (source) => only(autoImport(mergeBridged(store, { gameId: 1, name: 'Test Cow', legacyName: 'x', loadoutName: 'Tank', player, source }).store, { 1: snap(20, { level: 61 }) }, null));
+  const after = (source, savedAt = Date.now() + 60_000) => only(autoImport(mergeBridged(store, { gameId: 1, name: 'Test Cow', legacyName: 'x', loadoutName: 'Tank',
+    player: { ...player, houseRooms: {} }, source }).store, { 1: snap(savedAt, { level: 61 }) }, null));
   assert.equal(after('mwix').attackLevel, 61);
+  assert.equal(after('mwix').houseRooms['/house_rooms/dairy_barn'], 3, 'left out by MWIX is not deleted here');
+  assert.equal(after('mwix', Date.now()).attackLevel, 60, 'the snapshot of the last game load is older');
   assert.equal(after('csim share link').attackLevel, 60);
+});
+
+test('a shrine the game no longer lists is gone, unless it was set here', () => {
+  const [force, tempo] = GUILD_COMBAT_BUFFS.map((b) => b.hrid);
+  const shrines = (savedAt, map) => ({ 1: { ...snap(savedAt), characterGuildBuffMap: map } });
+  let store = autoImport(emptyStore(), shrines(10, { [force]: { level: 4 } }), null);
+  store = edit(store, 'Tank', (p) => ({ ...p, guildShrines: { ...p.guildShrines, [tempo]: 7 } }));
+  assert.deepEqual(only(autoImport(store, { 1: snap(20) }, null)).guildShrines, { [force]: 4, [tempo]: 7 }, 'no map says nothing');
+  store = autoImport(store, shrines(20, {}), null);
+  assert.deepEqual(only(store).guildShrines, { [tempo]: 7 });
+  assert.equal(only(autoImport(store, shrines(30, { [force]: { level: 5 } }), null)).guildShrines[force], 5);
 });
 
 test('the import record survives the store and never reaches a player', () => {

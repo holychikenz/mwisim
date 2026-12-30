@@ -43,6 +43,7 @@ const PARAM = 'mwiLabBridge';
 
 /** The public csim, where a shared party link opens for someone else. */
 export const SHARE_URL = 'https://holychikenz.github.io/mwisim/';
+const SNAPSHOT_GRACE_MS = 10_000;
 const SHARE_SOURCE = 'csim share link';
 
 function getRawHashValue() {
@@ -158,7 +159,11 @@ export function mergeBridged(store, { gameId, name, legacyName, loadoutName, pla
   // The game's values, so the auto-import must not take them for edits made here. A shared link's may be edits.
   if (known && source !== SHARE_SOURCE) {
     const imported = chars[landing]?.imported;
-    incoming.imported = { ...imported, pieces: { ...imported?.pieces, ...piecesOf({ ...carried, loadouts: incoming.loadouts }) } };
+    // Maps this import replaces whole: what it left out was not deleted here.
+    const old = Object.entries(imported?.pieces || {}).filter(([piece]) => !/^(houseRooms|achievements|guildShrines):/.test(piece));
+    incoming.imported = { ...imported, pieces: { ...Object.fromEntries(old), ...piecesOf({ ...carried, loadouts: incoming.loadouts }) } };
+    // MWIX sends the character as it is now; the snapshot the userscript answers this page load with is from the last game load.
+    if (imported?.savedAt != null) incoming.imported.savedAt = Date.now() + SNAPSHOT_GRACE_MS;
   }
   return mergeImportedCharacter(store, incoming, { id: landing });
 }
