@@ -223,7 +223,8 @@ const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
  * A change is screened on few attempts, and the best few confirmed on many with fresh seeds.
  * `belowSwap` (another build takes over above `high`): builds that meet the target up to `high` are told apart by their
  * average clear time over the rooms a run clears there, not the time at `high`. Once the best one does, changes are scored
- * on that average too, and kept only if the target is still met at `high`.
+ * on that average too, and kept only if the target is still met at `high`. That is measured again on fresh seeds after
+ * each round and at the end, and where it fails the search steps back to the last build that meets it.
  * shortcut: a weapon and its off hand change one at a time, so a pair good only together is found only if a saved
  * loadout wears it; try pairs if that ever hides a build.
  * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned), with `average` when `belowSwap`;
@@ -251,9 +252,12 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
   const finals = [];
   for (const [s, start] of begin.entries()) {
     let best = start;
+    let steps = [];
+    // A pass at the top on the first, few attempts may be luck, and a build scored on its average is not improved at the top.
+    if (belowSwap && start.limit === high) [best] = await limitsOf([start.kit], 4, high);
+    const held = belowSwap && best.limit === high ? [{ dto: best.dto, steps }] : []; // every build that met the target up to `high`, in turn
     const gear = swaps.swapContext(start.dto, owned, { allowed: new Set((owned || []).map((o) => o?.itemHrid)), consumables: false });
     const cast = skills.abilityContext(start.dto, ownedAbilities, { ...everyTrigger, ...start.kit.triggerMemory });
-    const steps = [];
     for (let round = 1; round <= MAX_ROUNDS; round += 1) {
       const level = Math.min(high, Math.max(1, best.limit));
       // A build that clears the whole range on odds alone still has time to win.
@@ -266,32 +270,42 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
       const rank = async (dto, candidates, label) => {
         say(label);
         const screened = await rankCandidates({ ...shared, playerDTOs: [dto], candidates, hours: hoursFor(attempts), replicates: SCREEN_REPLICATES, seedBase: fresh() });
-        const finalists = screened.rows.filter((row) => row.delta > 0).slice(0, FINALISTS);
-        if (!finalists.length) return screened;
-        const ranked = await rankCandidates({ ...shared, playerDTOs: [dto], candidates: finalists, hours: hoursFor(attempts * CONFIRM_ATTEMPTS), replicates: CONFIRM_REPLICATES, seedBase: fresh() });
-        const faster = speed ? ranked.rows.filter((row) => row.significant && row.delta > 0) : [];
-        if (!faster.length) return ranked;
-        const tops = await limitsOf(faster, 4, high, high);
-        const holding = faster.filter((_, i) => tops[i].limit === high);
-        // None of them still meets the target at the top: the build stays as it is.
-        return { rows: holding.length ? holding : [{ ...faster[0], significant: false }] };
+        const promising = screened.rows.filter((row) => row.delta > 0);
+        if (!promising.length) return screened;
+        for (;;) {
+          const ranked = await rankCandidates({ ...shared, playerDTOs: [dto], candidates: promising.splice(0, FINALISTS), hours: hoursFor(attempts * CONFIRM_ATTEMPTS), replicates: CONFIRM_REPLICATES, seedBase: fresh() });
+          const faster = speed ? ranked.rows.filter((row) => row.significant && row.delta > 0) : [];
+          if (!faster.length) return ranked;
+          const tops = await limitsOf(faster, 4, high, high);
+          const holding = faster.filter((_, i) => tops[i].limit === high);
+          if (holding.length) return { rows: holding };
+          // All faster, none meets the target at the top: the next few may. With none left the build stays as it is.
+          if (!promising.length) return { rows: [{ ...faster[0], significant: false }] };
+        }
       };
-      const common = { passes: 1, rank, stateOf: (row) => row.dto, accept: (row) => row.significant };
+      const trail = [{ dto: best.dto, steps }]; // the round's builds, one more change each
+      const stateOf = (row) => { // asked only for a row that is taken
+        trail.push({ dto: row.dto, steps: [...trail.at(-1).steps, { round, level: speed ? null : level, label: row.label, deltaPct: row.deltaPct }] });
+        return row.dto;
+      };
+      const common = { passes: 1, rank, stateOf, accept: (row) => row.significant };
       const geared = await descend({ ...common, start: best.dto, coordinates: GEAR, labelOf: swaps.labelOf,
         candidatesAt: (dto, key) => swaps.candidatesAt({ equipment: dto.equipment, food: gear.start.food, drinks: gear.start.drinks }, key, gear)
           .map((c) => ({ id: c.id, label: c.label, dto: { ...dto, equipment: c.state.equipment } })) });
       const cast5 = (dto) => [0, 1, 2, 3, 4].map((i) => dto.abilities?.[i] ?? null);
-      const both = await descend({ ...common, start: geared.state, coordinates: skills.COORDINATES, labelOf: skills.labelOf,
+      await descend({ ...common, start: geared.state, coordinates: skills.COORDINATES, labelOf: skills.labelOf,
         candidatesAt: (dto, key) => skills.candidatesAt(cast5(dto), key, cast).map((c) => ({ id: c.id, label: c.label, dto: { ...dto, abilities: c.abilities } })) });
-      const taken = [...geared.steps, ...both.steps].filter((step) => step.taken);
-      if (!taken.length) break;
+      if (trail.length === 1) break;
       say('how deep now');
-      const [found] = await limitsOf([{ ...start.kit, dto: both.state }], 4, level);
-      if (speed && found.limit < high) break; // on fresh seeds it no longer holds the range: the last build that does stays
-      steps.push(...taken.map((step) => ({ round, level: speed ? null : level, label: step.best, deltaPct: step.deltaPct })));
-      best = found;
+      [best] = await limitsOf([{ ...start.kit, dto: trail.at(-1).dto }], 4, level);
+      while (speed && best.limit < high && trail.length > 1) {
+        trail.pop();
+        [best] = await limitsOf([{ ...start.kit, dto: trail.at(-1).dto }], 4, level);
+      }
+      steps = trail.at(-1).steps;
+      if (belowSwap && best.limit === high) held.push(...(speed ? trail.slice(1) : trail.slice(-1)));
     }
-    finals.push({ ...best, steps, from: start.kit.name });
+    finals.push({ ...best, steps, from: start.kit.name, held });
   }
 
   // On seeds nothing was chosen on, beside the loadout the monster has now: the search must beat it here, or it stays.
@@ -299,6 +313,15 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
   const now = assigned ? kits[assigned] : null;
   const field = [...finals.map((f) => ({ name: f.from, dto: f.dto, steps: f.steps })), ...(now ? [{ name: assigned, dto: now.dto, steps: [], now: true }] : [])];
   const confirmed = await limitsOf(field, 8, Math.max(...finals.map((f) => f.limit), 1));
+  for (const [i, { from, held }] of finals.entries()) {
+    let found = confirmed[i];
+    while (found.limit < high && held.length) {
+      const { dto, steps } = held.pop();
+      if (dto === found.dto) continue;
+      [found] = await limitsOf([{ name: from, dto, steps }], 8, high);
+      confirmed.push(found);
+    }
+  }
   const before = confirmed.find((c) => c.kit.now) ?? null;
   const winner = confirmed.toSorted(better)[0];
   const brief = (found) => found && { limit: found.limit, seconds: limitSeconds(found), capped: found.limit === found.high, ...(belowSwap && { average: average(found) }) };
