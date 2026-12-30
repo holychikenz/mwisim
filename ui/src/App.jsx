@@ -39,6 +39,8 @@ import { useProgressOptimizer } from './hooks/useProgressOptimizer';
 import { useSwapOptimizer } from './hooks/useSwapOptimizer';
 import { useLabBuild, useLabRun } from './hooks/useLabTools';
 import { useSnapshots } from './hooks/useSnapshots';
+import { SNAPSHOTS_KEY } from './utils/characterSnapshots';
+import { autoImport, gameChanges, gameVersion, takeGame } from './utils/autoImport';
 import { usePrices } from './hooks/usePrices';
 import { usePersistentState, isBool } from './hooks/usePersistentState';
 import { exportFormatToPlayer } from './utils/importSet';
@@ -88,6 +90,7 @@ import {
   loadCharacters,
   mainCharacter,
   mainSlotRef,
+  ownMainRef,
   mergeImportedCharacter,
   resolveRef,
   saveCharacters,
@@ -139,7 +142,7 @@ import {
 } from './utils/equipmentOptimizer';
 import { isTool, toTargetPayload } from './utils/optimizerTarget';
 import {
-  DEFAULT_LAB_PLAN, buildLoadout, buildName, gameLabConfig, isLabPicks, isLabPlan, labPayload, monsterKits
+  DEFAULT_LAB_PLAN, buildLoadout, buildName, gameLabConfig, isLabGear, isLabPicks, isLabPlan, labPayload, monsterKits
 } from './utils/labPlan';
 import { LAB_MONSTERS } from '../../shared/labyrinth.js';
 import { loadSession, SESSION_KEY } from './utils/session';
@@ -299,6 +302,7 @@ function App() {
   const labBuild = useLabBuild();
   const [labPlan, setLabPlan] = usePersistentState('csim_ui_lab_plan', DEFAULT_LAB_PLAN, isLabPlan);
   const [labPicks, setLabPicks] = usePersistentState('csim_ui_lab_rooms', {}, isLabPicks);
+  const [labGear, setLabGear] = usePersistentState('csim_ui_lab_gear', {}, isLabGear);
   const [labTicked, setLabTicked] = useState(LAB_MONSTERS);
   const snapshots = useSnapshots();
 
@@ -545,7 +549,7 @@ function App() {
             let next = prev;
             for (const m of partyMembers) {
               const merged = mergeBridged(next, { gameId: m.characterId, name: m.name, legacyName: m.name,
-                loadoutName: m.loadoutName, player: m.player, importSet: m.importSet });
+                loadoutName: m.loadoutName, player: m.player, importSet: m.importSet, source: payload.source });
               refs[m.slot] = { characterId: merged.id, loadoutName: m.loadoutName };
               next = merged.store;
             }
@@ -618,7 +622,7 @@ function App() {
         let landed;
         setCharacters(prev => {
           const merged = mergeBridged(prev, { gameId: payload.characterId ?? payload.character?.id, name: characterName,
-            legacyName: payload.loadout?.name || 'MWIX import', loadoutName: 'bridge', player, importSet });
+            legacyName: payload.loadout?.name || 'MWIX import', loadoutName: 'bridge', player, importSet, source: payload.source });
           landed = merged.id;
           return merged.store;
         });
@@ -736,6 +740,29 @@ function App() {
     if (loadedCharacters.status === 'incompatible' && characters === restored.store) return;
     saveCharacters(characters);
   }, [characters, loadedCharacters, restored]);
+
+  // Auto-import (utils/autoImport.js): the store follows the game snapshots; slots are never rebound.
+  // `knownIds`: every game id that has had a record here, so a deleted character is not brought back.
+  const [autoImportOn, setAutoImportOn] = usePersistentState('csim_ui_auto_import', true, isBool);
+  const [knownIds, setKnownIds] = usePersistentState('csim_ui_imported_ids', [], Array.isArray);
+  useEffect(() => {
+    const ids = Object.values(characters.characters).filter(c => c.game?.id != null).map(c => String(c.game.id));
+    setKnownIds(prev => (ids.every(id => prev.includes(id)) ? prev : [...new Set([...prev, ...ids])]));
+  }, [characters, setKnownIds]);
+  // An unset main means "the only character", which a second imported one would silently undo.
+  useEffect(() => {
+    const own = autoImportOn && !mainRef && ownMainRef(characters, snapshots);
+    if (own) setMainRef(own);
+  }, [autoImportOn, mainRef, characters, snapshots, setMainRef]);
+  useEffect(() => {
+    // A build at a /test/ path without its own storage (serverStorage.js) shares the live character store.
+    if (!autoImportOn || !gameData || loadedCharacters.status === 'incompatible' || SNAPSHOTS_KEY.endsWith(':test')) return;
+    setCharacters(prev => autoImport(prev, snapshots, gameData, knownIds));
+  }, [autoImportOn, gameData, loadedCharacters, snapshots, knownIds]);
+
+  // Records from before the auto-import: an old value and an edit look the same there, so both were kept. Said on that page load only.
+  const olderRecords = useMemo(() => Object.values(restored.store.characters).filter(c => c.game?.id != null && !c.imported).map(c => c.id), [restored]);
+  const heldBack = olderRecords.map(id => characters.characters[id]).filter(c => c?.imported?.kept?.length);
 
   // The five slots as flat players, manufactured on demand. This is THE view
   // every DTO site, panel and optimiser payload reads; nothing downstream knows
@@ -1129,12 +1156,13 @@ function App() {
    */
   const handleClearSaved = useCallback(() => {
     setCharacters(emptyStore());
+    setKnownIds([]); // a fresh start: the auto-import brings the game's characters in anew
     setParty(createInitialParty());
     setSelectedPlayers([1]);
     setRoster([]);
     setSelectedEntryId(null);
     setTrialConfig({ ...DEFAULT_TRIAL_CONFIG });
-  }, []);
+  }, [setKnownIds]);
 
   // WIRE FORMAT UNCHANGED, adapted on arrival. The {masterBuilds, roster}
   // payload is a two-repo protocol (utils/rosterBridge.js) and carries no
@@ -1713,11 +1741,12 @@ function App() {
     if (upgrades) setLabConfig(prev => ({ ...prev, upgrades }));
   }, [labCharacter?.id, gameUpgrades]);
   const labRoomPicks = labPicks[labCharacter?.id];
+  const labGearEdits = labGear[labCharacter?.id];
   const labRooms = useMemo(() => monsterKits(labCharacter, labSnapshot, labRoomPicks), [labCharacter, labSnapshot, labRoomPicks]);
   const labRunPayload = useMemo(() => (toolBase && optTarget === 'labyrinth' && labCharacter ? labPayload({
-    character: labCharacter, snapshot: labSnapshot, picks: labRoomPicks, plan: labPlan, labConfig, extra: toolBase.extra, gameData,
+    character: labCharacter, snapshot: labSnapshot, picks: labRoomPicks, gearEdits: labGearEdits, plan: labPlan, labConfig, extra: toolBase.extra, gameData,
     buffsOf: (player) => resolvePlayerExtraBuffs(player, { includeSeals: false })
-  }) : null), [toolBase, optTarget, labCharacter, labSnapshot, labRoomPicks, labPlan, labConfig, gameData]);
+  }) : null), [toolBase, optTarget, labCharacter, labSnapshot, labRoomPicks, labGearEdits, labPlan, labConfig, gameData]);
   const labBuildPayload = useMemo(() => labRunPayload && { ...labRunPayload, skills: undefined, monsters: labTicked, starts: labPlan.starts,
     owned: labCharacter?.inventory || [], ownedAbilities: labCharacter?.abilityLevels || {} }, [labRunPayload, labTicked, labPlan.starts, labCharacter]);
   const { runOptimizer: runLabRun } = labRun;
@@ -2063,7 +2092,8 @@ function App() {
     runLabel: 'Full Run',
     runDisabled: !labRun.preview?.rooms || labRun.previewing,
     empty: 'Give each room its loadout above, then press Full Run.',
-    panel: () => <LabPanel {...labPanelProps(labRun)} />,
+    panel: () => <LabPanel {...labPanelProps(labRun)} items={gameData?.items} skills={labRunPayload?.skills} gearEdits={labGearEdits}
+      onGearEdit={(skill, edits) => setLabGear(all => ({ ...all, [labCharacter.id]: { ...all[labCharacter.id], [skill]: edits } }))} />,
     results: (r, onClear) => <LabRunResults results={r} monsters={gameData?.monsters} items={gameData?.items} onClear={onClear} />
   };
   tools.labBuild = {
@@ -2181,10 +2211,13 @@ function App() {
       .sort((a, b) => a.label.localeCompare(b.label)),
     [characters]
   );
-  const activeLoadoutOptions = useMemo(() => {
-    const id = party[activeTab]?.characterId;
-    return Object.keys(characters.characters?.[id]?.loadouts || {});
-  }, [characters, party, activeTab]);
+  // What the member sheet's character has edited over the game. Test-server snapshots are never compared with live characters.
+  const activeCharacter = characters.characters?.[party[activeTab]?.characterId];
+  const activeSnapshot = SNAPSHOTS_KEY.endsWith(':test') ? undefined : snapshots[activeCharacter?.game?.id];
+  const activeGame = useMemo(() => gameVersion(activeSnapshot, gameData), [activeSnapshot, gameData]);
+  const activeChanges = useMemo(() => gameChanges(activeCharacter, activeGame), [activeCharacter, activeGame]);
+  const activeLoadoutOptions = useMemo(() => Object.keys(activeCharacter?.loadouts || {})
+    .map(name => ({ value: name, label: activeChanges.includes(`loadouts:${name}`) ? `${name} · edited` : name })), [activeCharacter, activeChanges]);
   // Rail card labels: character name and loadout, read from the store.
   const railLabels = useMemo(() => {
     const out = {};
@@ -2283,6 +2316,8 @@ function App() {
           optTarget={optTarget}
           onOptTargetChange={setOptTarget}
           labConfig={labConfig}
+          autoImport={autoImportOn}
+          onAutoImportChange={setAutoImportOn}
           characterChip={
             <MainCharacterChip
               characters={characters}
@@ -2526,6 +2561,8 @@ function App() {
                   onDeleteLoadout={handleDeleteLoadout}
                   onDeleteCharacter={handleDeleteCharacter}
                   onRenameCharacter={handleRenameCharacter}
+                  changes={activeChanges}
+                  onTakeGame={(pieces) => setCharacters(prev => takeGame(prev, activeCharacter.id, activeGame, pieces))}
                 />
 
                 <Divider />
@@ -2621,6 +2658,12 @@ function App() {
               onClose={() => setBridgeMessage(null)}
             >
               {bridgeMessage}
+            </Alert>
+          )}
+          {heldBack.length > 0 && (
+            <Alert role="status" color="yellow" variant="light">
+              Characters now follow the game by themselves, but {heldBack.map(c => c.name).join(', ')} differed from it, by edits
+              or by age, and those values were kept. Press Update all from game in the member sheet to take the game&apos;s.
             </Alert>
           )}
 

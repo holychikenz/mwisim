@@ -51,6 +51,8 @@ export const CHARACTER_KEYS = Object.freeze([
   'inventory',
   // Optional [{ modifiers }], the combat talismans owned at the last import; never in a DTO.
   'ownedTalismans',
+  // Optional { savedAt, pieces, kept }: what the game last delivered (autoImport.js); never in a DTO.
+  'imported',
   'loadouts'
 ]);
 
@@ -69,7 +71,7 @@ export const LOADOUT_KEYS = Object.freeze([
   'talismans'
 ]);
 
-const LEVEL_FIELDS = Object.freeze([
+export const LEVEL_FIELDS = Object.freeze([
   'staminaLevel',
   'intelligenceLevel',
   'attackLevel',
@@ -164,9 +166,9 @@ export function sanitizeCharacter(raw) {
   const out = {};
   for (const key of CHARACTER_KEYS) {
     // The tri-state again: only copy `guildShrines` if the source actually has
-    // it, so "no opinion" survives a round trip through the store. `game` is
-    // likewise optional and never defaulted.
-    if (key === 'guildShrines' || key === 'game') {
+    // it, so "no opinion" survives a round trip through the store. `game` and
+    // `imported` are likewise optional and never defaulted.
+    if (key === 'guildShrines' || key === 'game' || key === 'imported') {
       if (has(raw, key) && isObject(raw[key])) out[key] = raw[key];
       continue;
     }
@@ -534,6 +536,13 @@ export function mainCharacter(store, ref) {
   return all.find(c => sameGameId(c?.game?.id, ref?.gameId))
     || (ref?.id && has(characters, ref.id) ? characters[ref.id] : null)
     || (all.length === 1 ? all[0] : null);
+}
+
+/** The main to remember when none was chosen: the only character, if a game snapshot says it is the
+ *  user's: one in `snapshots` (by game id), or one already imported (only that writes `imported.kept`). */
+export function ownMainRef(store, snapshots) {
+  const only = mainCharacter(store, null);
+  return only?.game?.id != null && (has(snapshots, only.game.id) || only.imported?.kept) ? { id: only.id, gameId: only.game.id } : null;
 }
 
 /** P1 for a session with nothing stored: main in its first loadout, else null. */

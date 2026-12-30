@@ -274,6 +274,31 @@ test('skilling stats: the best held copy unless the loadout is exact, plus crate
   assert.equal(plan.gameLabConfig(snapshot).upgrades.combatDamage, 12);
 });
 
+test('skilling gear changed here: unowned pieces count, a slot can be emptied, and hands displace each other', () => {
+  const [tool, main, off, two] = ['milking_tool', 'main_hand', 'off_hand', 'two_hand'].map((s) => `/item_locations/${s}`);
+  const game = plan.skillGear(snapshot, '9');
+  const [brush, level] = game[tool];
+  const better = plan.editGear(game, undefined, tool, ['/items/celestial_brush', 20]);
+  assert.deepEqual(plan.skillGear(snapshot, '9', better), { ...game, [tool]: ['/items/celestial_brush', 20] });
+  assert.equal(plan.skillGear(snapshot, '9', plan.editGear(game, {}, tool, null))[tool], undefined);
+  assert.deepEqual(plan.editGear(game, better, tool, [brush, level]), {}, 'the game\'s own piece is no change');
+
+  const oneHanded = { ...snapshot, characterItems: [{ itemHrid: SWORD, enhancementLevel: 0, itemLocationHrid: main }, { itemHrid: '/items/eye_watch', enhancementLevel: 0, itemLocationHrid: off }] };
+  const worn = plan.skillGear(oneHanded, null);
+  const bow = plan.editGear(worn, {}, two, ['/items/cursed_bow', 0]);
+  assert.deepEqual(plan.skillGear(oneHanded, null, bow), { [two]: ['/items/cursed_bow', 0] });
+  assert.deepEqual(plan.editGear(worn, bow, main, [BETTER, 3]), { [main]: [BETTER, 3] });
+  assert.deepEqual(plan.skillGear(oneHanded, null, plan.editGear(worn, bow, two, null)), worn, 'taken off again, the game\'s are back');
+
+  const run = (gearEdits) => plan.labPayload({ character: { loadouts: {} }, snapshot, picks: { '/skills/milking': ['9'] }, gearEdits, plan: plan.DEFAULT_LAB_PLAN, labConfig: {}, buffsOf: () => [],
+    gameData: { items, labCrates: crateBuffs, enhancementMultipliers: multipliers } }).skills['/skills/milking'];
+  assert.ok(run({ '/skills/milking': better }).speed > run().speed, 'the run gets it');
+  assert.deepEqual(run({ '/skills/foraging': better }), run(), 'only that skill');
+
+  assert.ok(plan.isLabGear({ me: { '/skills/milking': { ...better, [off]: null } } }));
+  for (const bad of [[], { me: null }, { me: { s: { slot: 'x' } } }, { me: { s: { slot: ['x'] } } }]) assert.ok(!plan.isLabGear(bad));
+});
+
 test('experience: standing buffs, the right crate for each kind of room, and the 30/70 split', () => {
   // 0.38 standing, 0.12 lab shop, 0.15 crate.
   const wisdom = [{ typeHrid: '/buff_types/wisdom', flatBoost: 0.38 }];
@@ -289,6 +314,22 @@ test('experience: standing buffs, the right crate for each kind of room, and the
   const xp = combatXp(playerDTO(SWORD), 0.65);
   assert.ok(Math.abs(Object.values(xp).reduce((a, b) => a + b) - 1.65) < 1e-9);
   assert.ok(Math.abs(xp['/skills/melee'] / 1.65 - (0.3 + 0.14)) < 1e-9 || Math.abs(xp['/skills/attack'] / 1.65 - (0.3 + 0.14)) < 1e-9, 'no charm: the rest is spread over five skills');
+});
+
+test('community buffs: the game\'s levels until set here, then in the run\'s stats and experience', () => {
+  const buff = (typeHrid, flatBoost) => ({ typeHrid, flatBoost });
+  const game = { ...snapshot, characterSkills: ['milking', 'cheesesmithing', 'enhancing'].map((s) => ({ skillHrid: `/skills/${s}`, level: 100 })), communityActionTypeBuffsMap: {
+    '/action_types/milking': [buff('/buff_types/gathering', 0.29500000000000004), buff('/buff_types/wisdom', 0.2)], '/action_types/combat': [buff('/buff_types/wisdom', 0.2)],
+    '/action_types/cheesesmithing': [buff('/buff_types/efficiency', 0.17), buff('/buff_types/wisdom', 0.2)] } };
+  assert.deepEqual(plan.communityLevels(game, {}), { gathering: 20, production: 11, enhancing: 0, experience: 1 });
+  assert.deepEqual(plan.communityLevels(game, { community: { gathering: 0 } }), { gathering: 0, production: 11, enhancing: 0, experience: 1 });
+  const run = (community) => plan.labPayload({ character: { loadouts: {} }, snapshot: game, plan: { ...plan.DEFAULT_LAB_PLAN, community }, labConfig: {}, buffsOf: () => [],
+    gameData: { items, labCrates: crateBuffs, enhancementMultipliers: multipliers } });
+  const [before, after] = [run(), run({ gathering: 0, production: 20, enhancing: 20, experience: 20 })];
+  const gain = (skill, key) => Number((after.skills[`/skills/${skill}`][key] - before.skills[`/skills/${skill}`][key]).toFixed(9));
+  assert.deepEqual([gain('milking', 'double'), gain('cheesesmithing', 'efficiency'), gain('enhancing', 'speed'), gain('milking', 'xp')], [-0.295, 0.027, 0.295, 0.095]);
+  assert.ok(Math.abs(after.combatXpBonus - before.combatXpBonus - 0.095) < 1e-9);
+  assert.deepEqual(run({ gathering: 20 }), before, 'set to the game\'s level, nothing changes');
 });
 
 test('supplies: set here, else the game\'s, else the defaults', () => {

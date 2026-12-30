@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
-import { ActionIcon, Button, Collapse, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Button, Collapse, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { pieceLabel } from '../utils/autoImport';
 import { setLoadout, splitPlayer, uniqueLoadoutName } from '../utils/characterStore';
 
 // =============================================================================
@@ -12,6 +13,10 @@ import { setLoadout, splitPlayer, uniqueLoadoutName } from '../utils/characterSt
 // A loadout now holds gear, ability slots and consumables and NOTHING ELSE
 // (utils/characterStore.js `sanitizeLoadout` drops the rest physically), so a
 // save cannot fork a level and a load cannot un-level you.
+//
+// `changes` (utils/autoImport.js gameChanges) are the pieces edited here, which the
+// auto-import therefore leaves alone: named at once, each loadout marked, and given
+// up only on a click (`onTakeGame`).
 // =============================================================================
 
 export function LoadoutManager({
@@ -23,7 +28,9 @@ export function LoadoutManager({
   player,
   onDeleteLoadout,
   onDeleteCharacter,
-  onRenameCharacter
+  onRenameCharacter,
+  changes,
+  onTakeGame
 }) {
   const [saveName, setSaveName] = useState('');
   const [showManager, setShowManager] = useState(false);
@@ -64,6 +71,16 @@ export function LoadoutManager({
     onDeleteLoadout({ characterId: character.id, loadoutName: name });
   }, [character, onDeleteLoadout]);
 
+  const edited = (name) => changes.includes(`loadouts:${name}`);
+  const labels = changes.map((piece) => pieceLabel(piece)
+    + (piece.startsWith('loadouts:') && !loadoutNames.includes(pieceLabel(piece)) ? ' (deleted here)' : ''));
+  const takeLoadout = (name) => {
+    if (confirm(`Replace loadout "${name}" with the game's? Your edits to it are lost.`)) onTakeGame([`loadouts:${name}`]);
+  };
+  const takeAll = () => {
+    if (confirm(`Take the game's version of: ${labels.join(', ')}? Your edits are lost.`)) onTakeGame(changes);
+  };
+
   if (!character) {
     return (
       <Text size="xs" c="dimmed">
@@ -74,6 +91,19 @@ export function LoadoutManager({
 
   return (
     <Stack gap={6}>
+      {changes.length > 0 && (
+        <Alert role="status" color="yellow" variant="light" p="xs">
+          <Text size="xs" mb={6} lineClamp={4} title={labels.join(', ')}>
+            Differs from the game, so not updated from it: {labels.join(', ')}.
+          </Text>
+          <Group gap={6}>
+            {edited(slotRef.loadoutName) && (
+              <Button size="compact-xs" variant="light" onClick={() => takeLoadout(slotRef.loadoutName)}>Update {slotRef.loadoutName} from game</Button>
+            )}
+            <Button size="compact-xs" variant="default" onClick={takeAll}>Update all from game</Button>
+          </Group>
+        </Alert>
+      )}
       <Button
         variant="default"
         size="compact-xs"
@@ -137,12 +167,15 @@ export function LoadoutManager({
                 <Paper key={name} p={6} radius="sm" withBorder>
                   <Group justify="space-between" wrap="nowrap">
                     <div style={{ minWidth: 0 }}>
-                      <Text size="xs" fw={600} truncate>{name}</Text>
+                      <Text size="xs" fw={600} truncate>{name}{edited(name) && <Text span inherit c="orange"> · edited</Text>}</Text>
                       {slotRef?.loadoutName === name && (
                         <Text size="xs" c="dimmed">worn by P{slotId}</Text>
                       )}
                     </div>
                     <Group gap={4} wrap="nowrap">
+                      {edited(name) && (
+                        <Button size="compact-xs" variant="light" onClick={() => takeLoadout(name)}>Update from game</Button>
+                      )}
                       <Button size="compact-xs" variant="light" onClick={() => handleLoad(name)}>
                         Load
                       </Button>

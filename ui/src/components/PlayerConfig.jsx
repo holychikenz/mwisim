@@ -173,7 +173,7 @@ function TalismanPicker({ modifiers, talismans, index, owned, label, onChange, o
 }
 
 // One slot's editor: searchable item list, enhancement level, unequip.
-function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
+export function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
   const slotKey = wornKey(equipment, keys);
   const selected = equipment[slotKey]?.itemHrid;
   const enhancementLevel = equipment[slotKey]?.enhancementLevel || 0;
@@ -223,6 +223,32 @@ function GearPicker({ items, equipment, label, keys, onChange, onClose }) {
   );
 }
 
+// One slot of a paper doll; `icon` only where image mode draws tiles too.
+export function GearTile({ label, item, hrid, enhancementLevel: enh, icon, open, onClick }) {
+  const name = hrid ? (item?.name || hrid.split('/').pop()) : null;
+  return (
+    <UnstyledButton
+      className="gear-tile"
+      data-empty={!hrid || undefined}
+      data-open={open || undefined}
+      onClick={onClick}
+      aria-pressed={open}
+      title={name ? `${name}${enh ? ` +${enh}` : ''}` : `${label}: empty`}
+    >
+      <Text size="10px" c="dimmed" tt="uppercase" style={{ letterSpacing: '0.06em' }}>{label}</Text>
+      <Group gap={4} wrap="nowrap" justify="space-between">
+        {icon}
+        <Text size="xs" fw={hrid ? 500 : 400} c={hrid ? undefined : 'dimmed'} truncate flex={1}>
+          {name || 'empty'}
+        </Text>
+        {hrid && enh > 0 && (
+          <Text size="xs" fw={700} c="moss" style={{ flexShrink: 0 }}>+{enh}</Text>
+        )}
+      </Group>
+    </UnstyledButton>
+  );
+}
+
 // Text mode's paper doll: a 3-column grid of slot tiles. Clicking a tile selects
 // it and opens one picker beneath the grid; clicking it again closes it.
 function GearDoll({ items, equipment, onChange, modifiers, talismans, ownedTalismans, onTalismanChange }) {
@@ -235,32 +261,17 @@ function GearDoll({ items, equipment, onChange, modifiers, talismans, ownedTalis
   return (
     <Stack gap="xs">
       <div className="gear-doll">
-        {DOLL_ORDER.map((s) => {
-          const hrid = equipment[s.key]?.itemHrid;
-          const enh = equipment[s.key]?.enhancementLevel || 0;
-          const name = hrid ? (items?.[hrid]?.name || hrid.split('/').pop()) : null;
-          return (
-            <UnstyledButton
-              key={s.key}
-              className="gear-tile"
-              data-empty={!hrid || undefined}
-              data-open={editing === s.key || undefined}
-              onClick={() => setEditing(e => (e === s.key ? null : s.key))}
-              aria-pressed={editing === s.key}
-              title={name ? `${name}${enh ? ` +${enh}` : ''}` : `${s.label}: empty`}
-            >
-              <Text size="10px" c="dimmed" tt="uppercase" style={{ letterSpacing: '0.06em' }}>{s.label}</Text>
-              <Group gap={4} wrap="nowrap" justify="space-between">
-                <Text size="xs" fw={hrid ? 500 : 400} c={hrid ? undefined : 'dimmed'} truncate>
-                  {name || 'empty'}
-                </Text>
-                {hrid && enh > 0 && (
-                  <Text size="xs" fw={700} c="moss" style={{ flexShrink: 0 }}>+{enh}</Text>
-                )}
-              </Group>
-            </UnstyledButton>
-          );
-        })}
+        {DOLL_ORDER.map((s) => (
+          <GearTile
+            key={s.key}
+            label={s.label}
+            item={items?.[equipment[s.key]?.itemHrid]}
+            hrid={equipment[s.key]?.itemHrid}
+            enhancementLevel={equipment[s.key]?.enhancementLevel}
+            open={editing === s.key}
+            onClick={() => setEditing(e => (e === s.key ? null : s.key))}
+          />
+        ))}
       </div>
       {slot && (
         <GearPicker

@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { Alert, Anchor, Button, Group, Text } from '@mantine/core';
 import { Select } from './SearchSelect';
 import { useGameData } from '../hooks/useGameData';
-import { characterToCharacter } from '../utils/characterToStore';
+import { gameCharacter } from '../utils/autoImport';
 import { snapshotOptions, USERSCRIPT_URL } from '../utils/characterSnapshots';
 import { useSnapshots, useUserscriptStatus, usePromptDismissed } from '../hooks/useSnapshots';
 
@@ -11,6 +11,9 @@ import { useSnapshots, useUserscriptStatus, usePromptDismissed } from '../hooks/
 // (utils/characterSnapshots.js) to a fully-populated player loadout, imported
 // through the same merge as before (a stored character with the same game id is
 // updated, otherwise one is created).
+//
+// With "Import characters automatically" on (settings; utils/autoImport.js) the store
+// already follows the game; Load then binds the slot and drops the edits made here.
 //
 // Lists every snapshot the csim-import userscript (userscript/csim-import.user.js)
 // has delivered; a snapshot is as of the last game load, so reload the game to refresh.
@@ -45,7 +48,7 @@ export function CharacterImport({ activeTab, onLoadCharacter, targetLabel }) {
       // EVERY combat loadout the character owns comes across, not just the
       // active one — the two-level model has somewhere to put them all. The
       // slot is bound to whichever one the game is actually running.
-      const { character, defaultLoadoutName, skipped } = characterToCharacter(
+      const { character, defaultLoadoutName, skipped } = gameCharacter(
         characterData,
         gameData,
         name

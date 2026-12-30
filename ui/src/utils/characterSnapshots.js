@@ -49,6 +49,13 @@ const VALUED_BUFF_MAPS = [
 const list = (v) => (Array.isArray(v) ? v : []);
 const sortedJson = (rows) => rows.map((r) => JSON.stringify(r)).sort();
 
+/** FNV-1a, 32-bit, as hex. */
+export function hashText(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16);
+}
+
 /**
  * A hash of exactly what the iron valuation (mwi-econ character_stats.rs, item_value.rs,
  * Gdc::skill_level) reads from a snapshot, or null for none. Cached iron times are stale
@@ -70,9 +77,7 @@ export function valuationStamp(snapshot) {
     snapshot.noncombatStats?.gatheringQuantity,
     buffs
   ]);
-  let h = 0x811c9dc5; // FNV-1a, 32-bit
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(16);
+  return hashText(text);
 }
 
 export const SNAPSHOT_MESSAGE = 'csim-import:snapshots';

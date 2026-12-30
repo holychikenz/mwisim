@@ -24,7 +24,9 @@ Decisions for the React UI redesign (agreed 2026-10-09). Theme tokens live in
   none stored it is a muted "Import character" that opens P1's sheet. Main is
   remembered by store id and game characterId (`csim_ui_main_character`), so a
   rename plus re-import keeps it; a choice whose character is gone falls back
-  to the only character, else none, and is not written back. It seeds P1 when
+  to the only character, else none, and is not written back. With auto-import
+  on and none chosen, the only character is saved as main once a game snapshot
+  shows it is the user's own. It seeds P1 when
   no session is stored (the slot Triggers, Gear and Costs read). Iron time
   follows it: fetched once per session, never over its own cached times, and
   quietly.
@@ -123,7 +125,10 @@ The settings cog switches between **Images** (the default) and **Text**.
   `csim_ui_drops_credit_mode`, `csim_ui_trial_monsters_collapsed`,
   `csim_ui_trigopt_stages_open`, `csim_ui_equipopt_fidelity_open`,
   `csim_ui_allzones_sort`, `csim_ui_images`, `csim_ui_main_character`, `csim_ui_assistant`,
-  `csim_ui_lab_plan`, `csim_ui_lab_rooms` (per character: the loadout picked for each labyrinth room).
+  `csim_ui_lab_plan` (community buff levels included, one set for all characters), `csim_ui_lab_rooms` (per character: the loadout picked for each labyrinth room),
+  `csim_ui_lab_gear` (per character and skill: gear changed for skilling rooms, over the game's loadout; never in
+  `csim_characters`, so no combat menu sees it), `csim_ui_auto_import`, `csim_ui_imported_ids` (game ids that have
+  had a record here: one deleted since is not auto-imported again).
   API keys are data, not choices: `csim_assistant_key_anthropic` /
   `csim_assistant_key_openai`, written only by the assistant's settings and
   removed by Forget key.
