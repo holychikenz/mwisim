@@ -102,8 +102,8 @@ async function run({ setup, ranges, skills, xpBonus, echo }, { evaluate, seedBas
   const floors = runDepth((room, level) => table[room][level], { rooms: Object.keys(table), ...echo.supplies });
   return { rows: rows.map(({ secondsAt: _SECONDS_AT, ...row }) => row), floors,
     xp: runXp(floors, ranges, skills, xpBonus),
-    // The floor half the runs get to, as the game counts its highest floor: arriving is enough.
-    deepest: floors.findLast((f) => f.arrive >= 0.5).floor, ...echo };
+    // The last floor any run gets to, as the game counts its highest floor: arriving is enough.
+    deepest: floors.at(-1).floor, ...echo };
 }
 
 export { prepare as prepareLabRun, run as runLab };

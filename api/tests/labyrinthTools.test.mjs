@@ -145,6 +145,7 @@ test('Full Run: one range per loadout, split only where the two differ, and unkn
   assert.ok(Math.abs(half['/skills/melee'] / plain['/skills/melee'] - 1.5) < 1e-9);
   assert.equal(half['/skills/milking'], plain['/skills/milking']);
   assert.ok(result.deepest >= 12, 'every room to 230 and twelve shrouds: past floor 11');
+  assert.equal(result.deepest, Math.max(...result.floors.filter((f) => f.arrive > 0).map((f) => f.floor)), 'the last floor any run gets to');
   assert.deepEqual(result.supplies, lab.DEFAULT_SUPPLIES);
   assert.equal(prepareLabRun({ ...body, supplies: { rushFloor: 6, torch: 'x' } }).echo.supplies.rushFloor, 6);
   assert.throws(() => prepareLabRun({ kits: {} }), /no combat loadout/);
