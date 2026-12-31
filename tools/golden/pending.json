@@ -1,10 +1,8 @@
 [
   "cli.jsonl",
-  "optimizer.jsonl abilities.",
   "optimizer.jsonl bounds.",
   "optimizer.jsonl constants grids",
   "optimizer.jsonl constants params",
-  "optimizer.jsonl constants swaps",
   "optimizer.jsonl grids.",
   "optimizer.jsonl labRun.",
   "optimizer.jsonl labSearch.",
@@ -12,16 +10,11 @@
   "optimizer.jsonl params.",
   "optimizer.jsonl pool.",
   "optimizer.jsonl search.",
-  "optimizer.jsonl swaps.",
   "optimizer.jsonl unitDetails.",
-  "plan.jsonl optimize-abilities",
   "plan.jsonl lab-build",
   "plan.jsonl lab-run",
-  "plan.jsonl optimize-swaps",
   "plan.jsonl optimize-triggers",
-  "tool-abilities.json",
   "tool-lab-build.json",
   "tool-lab-run.json",
-  "tool-swaps.json",
   "tool-triggers.json"
 ]

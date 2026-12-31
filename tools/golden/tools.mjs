@@ -353,7 +353,7 @@ async function optimizer({ js, data, put, player }) {
   const p = people(player);
   const lib = (file) => jsModule(js, `api/lib/${file}.js`);
   const { call, ensureCatalog } = (await jsModule(js, 'shared/wasm.js')) ?? {};
-  ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'actionDetailMap', 'combatMonsterDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
+  ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'actionDetailMap', 'combatMonsterDetailMap', 'combatTriggerComparatorDetailMap', 'combatTriggerConditionDetailMap', 'combatTriggerDependencyDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
   const grids = await lib('triggerSearch/grids');
   const g = calls(put, 'grids', grids);
   await constants(put, 'grids', grids);
@@ -447,12 +447,12 @@ async function optimizer({ js, data, put, player }) {
   const bookFor = (await lib('progressSearch'))?.bookFor ?? ((abilityHrid) => ({ hrid: call('progress.bookFor', { abilityHrid }) }));
   for (const hrid of ['/abilities/poke', '/abilities/promote', undefined]) await put('progress.bookFor', { abilityHrid: hrid }, () => bookFor(hrid)?.hrid);
 
-  const abilities = calls(put, 'abilities', await lib('abilitySearch'));
+  const abilities = calls(put, 'abilities', await lib('abilitySearch'), call);
   await abilities('labelOf', ['coordinate'], [['s0'], ['s4'], ['order']]);
   await abilities('triggersText', ['ability'], [[null], [{ hrid: '/abilities/heal' }], [{ hrid: 'x', triggers: [] }], [{ triggers: shapes.slice(0, 6).concat(shapes[10]) }]]);
   const swaps = await lib('swapSearch');
-  await constants(put, 'swaps', swaps);
-  await calls(put, 'swaps', swaps)('labelOf', ['coordinate'], swaps.COORDINATES.map((c) => [c]));
+  await constants(put, 'swaps', swaps, call);
+  await calls(put, 'swaps', swaps, call)('labelOf', ['coordinate'], (swaps ?? call('constants', { module: 'swaps' })).COORDINATES.map((c) => [c]));
 
   const labSearch = calls(put, 'labSearch', await lib('labSearch'));
   await labSearch('clamp', ['value', 'fallback', 'min', 'max'], ODD.map((v) => [v, 7, 1, 4]));

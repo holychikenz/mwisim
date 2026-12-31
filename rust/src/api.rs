@@ -4,9 +4,10 @@
 
 use crate::catalog::Catalog;
 use crate::data::GameData;
-use crate::optimizer::exec::{Evaluator, Event, JobResult, Planned, Running, Search};
+use crate::optimizer::descent::{self, Changes};
+use crate::optimizer::exec::{Evaluator, Event, Io, Job, JobResult, Planned, Running, Search};
 use crate::optimizer::tool::{Fidelity, DEFAULT_FIDELITY};
-use crate::optimizer::{candidates, job, progress, scan, score, stats, target, tool, tools};
+use crate::optimizer::{ability, candidates, job, progress, scan, score, stats, swap, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -304,21 +305,15 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let costs = tool::Costs::of(of(&args, "body"), truthy(option(&args, "labyrinth")), option(&args, "simPlayers").and_then(Value::as_array).map_or(&[], Vec::as_slice));
             Ok(obj!({ "consumableCosts": costs.consumables, "dropCreditCosts": costs.drop_credit, "consumableCostsKnown": costs.known }))
         }
-        // Whether a ranking by `options` (as `tool.setup` answers) counts this consumable as free for want of a price.
-        "tool.countsAsFree" => {
-            let table = |key| option(&args, key).cloned().unwrap_or_default();
-            let costs = tool::Costs { consumables: table("consumableCosts"), drop_credit: Value::Null, known: truthy(option(&args, "consumableCostsKnown")) };
-            Ok(costs.counts_as_free(option(&args, "objective").and_then(Value::as_str).unwrap_or(""), text(&args, "hrid")?).into())
-        }
         // A request body, checked and read, for the tools that are still JavaScript; a bad one is refused.
         "tool.setup" => {
-            let (body, subject) = (of(&args, "body"), truthy(args.get("subject")));
-            let setup = tool::Setup::of(&session.catalog, body, subject)?;
+            let body = of(&args, "body");
+            let setup = tool::Setup::of(&session.catalog, body, false)?;
             let metrics = tool::metrics_of(&setup.target);
             Ok(obj!({
                 "target": setup.target, "reportedMetrics": metrics, "simPlayers": setup.players, "extraBuffs": setup.extra_buffs, "objective": setup.objective,
                 "consumableCosts": setup.costs.consumables, "dropCreditCosts": setup.costs.drop_credit, "consumableCostsKnown": setup.costs.known,
-                "scan": tool::Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null)).to_json(), "subjectIndex": body.get("subjectIndex").cloned(),
+                "scan": Fidelity::of(body).to_json(),
             }))
         }
         "scan.estimateWorkload" => {
@@ -346,12 +341,13 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             Ok(obj!({ "status": reply.status, "json": reply.json }))
         }
         // `{ path, body }`: a tool's run. Or `{ rank: { ids, objective, hours, replicates, alpha, seedBase, cancelled } }`: the ranking of
-        // candidates only the caller knows, for the tools that are still JavaScript; its jobs have no players. Answers `{ handle, start }`,
-        // or `{ status, json }` for a request that is refused.
+        // candidates only the caller knows, for the tools that are still JavaScript; its jobs have no players. Or
+        // `{ descend }` ([`descend_only`]). Answers `{ handle, start }`, or `{ status, json }` for a request that is refused.
         "search.start" => {
-            let planned = match args.get("rank") {
-                Some(rank) => rank_only(rank)?,
-                None => match tools::plan(&session.catalog, text(&args, "path")?, of(&args, "body")) {
+            let planned = match (args.get("rank"), args.get("descend")) {
+                (Some(rank), _) => rank_only(rank)?,
+                (_, Some(descent)) => descend_only(&session.catalog, descent)?,
+                _ => match tools::plan(&session.catalog, text(&args, "path")?, of(&args, "body")) {
                     Ok(planned) => planned,
                     Err(reply) => return Ok(obj!({ "status": reply.status, "json": reply.json })),
                 },
@@ -360,6 +356,10 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             session.searches.insert(session.last_search, Search::new(planned.evaluator, planned.run));
             Ok(obj!({ "handle": session.last_search, "start": planned.start }))
         }
+        "abilities.labelOf" => Ok(ability::label_of(text(&args, "coordinate")?).into()),
+        "abilities.triggersText" => Ok(ability::Words::of(&session.catalog)?.triggers(of(&args, "ability")).into()),
+        "abilities.otherTriggers" => Ok(ability::Words::of(&session.catalog)?.other_triggers(of(&args, "was"), of(&args, "is")).into()),
+        "swaps.labelOf" => Ok(swap::label_of(text(&args, "coordinate")?).into()),
         "search.step" => search_step(session, &args),
         // Forgets a search before its end. One that has ended is forgotten already.
         "search.drop" => Ok(session.searches.remove(&handle(&args)?).is_some().into()),
@@ -405,6 +405,40 @@ fn rank_only(options: &Value) -> Result<Planned, Failure> {
     }
     let run = scan::Run { players: Rc::default(), candidates, objective: text(options, "objective")?.into(), fidelity, seed_base: float(options, "seedBase")? };
     Ok(Planned { start: obj!({}), evaluator: no_target(text(options, "cancelled")?), run: Box::new(move |io| Box::pin(async move { scan::rank(&io, run).await })) })
+}
+
+/// For labSearch.js, which has a ranking of its own: one pass over what one player can change. `changes`: "gear" or "abilities", as `subject`
+/// owns them (`owned`, and for abilities `triggerMemory`); `player`: where the descent starts. Each batch is one ranking: the player to
+/// beat, `baseline`, then every candidate. Its one result is the best of them, with `{ delta, deltaPct, significant }` as its metrics.
+/// Answers `{ steps }`.
+fn descend_only(catalog: &Catalog, options: &Value) -> Result<Planned, Failure> {
+    let (subject, owned) = (options.get("subject").unwrap_or(&Value::Null), options.get("owned"));
+    let (changes, coordinates): (Box<dyn Changes>, Vec<&str>) = match options.get("changes").and_then(Value::as_str) {
+        Some("gear") => {
+            let all = owned.and_then(Value::as_array).into_iter().flatten().filter_map(|o| o.get("itemHrid")?.as_str().map(String::from)).collect();
+            (Box::new(swap::Swaps::of(catalog, subject, owned, Some(all), false, |_| false)?), swap::gear().collect())
+        }
+        Some("abilities") => (Box::new(ability::Abilities::of(catalog, subject, owned, options.get("triggerMemory"))?), ability::COORDINATES.to_vec()),
+        _ => return Err(wrong("changes", "gear or abilities")),
+    };
+    let player = options.get("player").cloned().unwrap_or_default();
+    let run = move |io: Io| -> Running {
+        Box::pin(async move {
+            let rank = async |player: &Value, rows: Vec<Value>, label: String| {
+                io.progress(obj!({ "label": label }));
+                let job = |id: String, player: Value| Job { id, players: Rc::new(vec![player]), labyrinth: None, time_limit: 0.0, seed: 0.0 };
+                let candidates = rows.iter().map(|row| job(js::to_text(row.get("id")), changes.apply(player, row)));
+                let ranked = io.evaluate([job("baseline".into(), player.clone())].into_iter().chain(candidates).collect()).await?;
+                let best = ranked.into_iter().next().and_then(|r| Some((rows.into_iter().find(|row| row["id"] == *r.id)?, r.outcome.ok()?)));
+                let Some((Value::Object(mut best), measured)) = best else { return Err(Failure::Error("csim search: a ranking has no best candidate".into())) };
+                best.extend(entries(Some(&measured)).into_iter().map(|(key, value)| (key.clone(), value.clone())));
+                Ok(best.into())
+            };
+            let (_, steps) = descent::descend(&*changes, player, &coordinates, 1.0, "significant", rank).await?;
+            Ok(obj!({ "steps": steps }))
+        })
+    };
+    Ok(Planned { start: obj!({}), evaluator: no_target(""), run: Box::new(run) })
 }
 
 /// `{ handle, done?: [{ batch, results: [{ id, metrics } | { id, error }] }], abort? }` -> `{ events: [{ frame } | { batch, jobs }], finished }`.
@@ -464,6 +498,7 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
         // Modules with nothing but functions.
         "communityBuffs" | "drops" | "monsterAbilities" => Ok(obj!({})),
         "abilities" => Ok(obj!({ "MONSTER_ABILITIES": buffs_config::MONSTER_ABILITIES })),
+        "swaps" => Ok(obj!({ "COORDINATES": swap::COORDINATES.iter().map(|(key, _)| *key).collect::<Vec<_>>() })),
         "labUpgrades" => Ok(obj!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
         "personalBuffs" => Ok(obj!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
         "consumableCost" => Ok(obj!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
@@ -684,6 +719,11 @@ pub fn number_or_zero(v: Option<&Value>) -> f64 {
     if js::truthy(n) { n } else { 0.0 }
 }
 
+/// What a property holds, unless that is null or undefined: the left of a JS `??`.
+pub fn given(v: Option<&Value>) -> Option<&Value> {
+    v.filter(|v| !v.is_null() && *v != "@undefined")
+}
+
 /// JS truthiness of what a property holds.
 #[inline(never)]
 pub fn truthy(v: Option<&Value>) -> bool {
@@ -796,5 +836,30 @@ mod tests {
         }
         assert_eq!(call(None, &mut s, "{\"fn\":\"catalog.load\",\"args\":{\"maps\":{\"a\":{}}}}"), "{\"ok\":true,\"value\":null}");
         assert!(s.catalog.get("a").is_ok());
+    }
+
+    #[test]
+    fn a_descent_asks_for_a_ranking_at_a_time_and_takes_what_is_sure() {
+        let mut s = Session::new(Catalog::from_dir(crate::DATA_DIR).unwrap());
+        let mut ask = |name: &str, args: Value| dispatch(None, &mut s, name, args.as_object().unwrap().clone());
+        for bad in [Value::Null, json!(3), json!({}), json!({ "changes": "food" })] {
+            assert!(ask("search.start", json!({ "descend": bad })).is_err(), "{bad}");
+        }
+        let player = json!({ "attackLevel": 100, "meleeLevel": 100, "equipment": { "/equipment_types/main_hand": { "hrid": "/items/cheese_sword", "enhancementLevel": 1 } } });
+        let start = json!({ "descend": { "changes": "gear", "subject": player, "player": player, "owned": [{ "itemHrid": "/items/verdant_sword", "enhancementLevel": 4 }] } });
+        let sword = "/equipment_types/main_hand:/items/verdant_sword";
+        for (best, significant, taken) in [(sword, true, Some(true)), (sword, false, Some(false)), ("nobody", true, None)] {
+            let handle = ask("search.start", start.clone()).unwrap()["handle"].clone();
+            let asked = ask("search.step", json!({ "handle": handle })).unwrap()["events"].take();
+            assert_eq!(asked[0]["frame"]["label"], "pass 1 · Main Hand");
+            assert_eq!((&asked[1]["jobs"][0]["playersData"][0], &asked[1]["jobs"][1]["id"]), (&player, &json!(sword)));
+            assert_eq!(asked[1]["jobs"][1]["playersData"][0]["equipment"]["/equipment_types/main_hand"], json!({ "hrid": "/items/verdant_sword", "enhancementLevel": 4.0 }));
+            let results = json!([{ "id": best, "metrics": { "delta": 1, "deltaPct": 0.5, "significant": significant } }]);
+            let end = ask("search.step", json!({ "handle": handle, "done": [{ "batch": asked[1]["batch"], "results": results }] })).unwrap()["events"][0]["frame"].take();
+            match taken {
+                Some(taken) => assert_eq!((&end["result"]["steps"][0]["taken"], &end["result"]["steps"][0]["deltaPct"]), (&json!(taken), &json!(0.5))),
+                None => assert_eq!(end["type"], "error"),
+            }
+        }
     }
 }

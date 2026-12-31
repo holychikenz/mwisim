@@ -1,7 +1,7 @@
 //! Gear: what the next enhancement level is worth, for every piece the party wears. It does not narrow, as a search would: which slot
 //! is worth the next level is a question about all of them at once.
 
-use super::{evaluator, fidelity_of, merged};
+use super::{evaluator, merged};
 use crate::api::{num, obj, to_number, Failure};
 use crate::catalog::Catalog;
 use crate::js;
@@ -38,7 +38,7 @@ fn prepare(catalog: &Catalog, body: &Value) -> Result<Prepared, Failure> {
     let (scannable, skipped): (Vec<&Value>, Vec<&Value>) = equipment.iter().partition(|row| row["scannable"] == true);
     let candidates = scannable.into_iter().filter(wanted).take(MAX_CANDIDATES).cloned().collect();
     let skipped = skipped.into_iter().cloned().collect();
-    Ok(Prepared { fidelity: fidelity_of(body), setup, step, max_level, candidates, skipped, equipment })
+    Ok(Prepared { fidelity: Fidelity::of(body), setup, step, max_level, candidates, skipped, equipment })
 }
 
 impl Prepared {

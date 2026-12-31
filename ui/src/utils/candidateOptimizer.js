@@ -88,7 +88,7 @@ export function applyAbilityChanges(player, row, start) {
   });
 }
 
-/** Swaps' Apply: a row's changes (DTO-shaped, api/lib/swapSearch.js) onto the flat player in the store's shape; only the changed slots are written. */
+/** Swaps' Apply: a row's changes (DTO-shaped, rust/src/optimizer/swap.rs) onto the flat player in the store's shape; only the changed slots are written. */
 export function applySwapChanges(player, changes) {
   const next = { ...player, equipment: { ...player.equipment }, food: [...player.food], drinks: [...player.drinks] };
   for (const c of changes || []) {

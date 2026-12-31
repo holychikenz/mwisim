@@ -5,6 +5,7 @@
 //! experience, so a player is taken to stand at the start of theirs. The level-gap debuff is on experience only: raising a level
 //! changes nothing for the rest of the party.
 
+use super::ability::slot_unlocked;
 use crate::api::{num, num_or_null, to_number, truthy, Failure};
 use crate::catalog::Catalog;
 use crate::js;
@@ -59,16 +60,10 @@ impl Tables {
             _ => "melee",
         }
     }
-
-    /// Whether a player casts from ability slot `i` (0 to 4): the engine never does from a locked one.
-    pub fn unlocked(&self, player: &Value, i: usize) -> bool {
-        let list = self.slots.as_array().map_or(&[][..], Vec::as_slice);
-        list.is_empty() || list.get(i + 1).is_some_and(|needs| to_number(player.get("intelligenceLevel")) >= to_number(Some(needs)))
-    }
 }
 
 /// `floor(value)` within 1..=max; what is no number is `fallback`.
-fn whole(value: Option<&Value>, fallback: f64, max: f64) -> f64 {
+pub fn whole(value: Option<&Value>, fallback: f64, max: f64) -> f64 {
     let n = to_number(value).floor();
     js::min(max, js::max(1.0, if js::truthy(n) { n } else { fallback }))
 }
@@ -108,7 +103,7 @@ pub fn rows(tables: &Tables, player: &Value, levels: Option<&Value>, stats: Opti
     }
     // One row for an ability, however many slots hold it.
     let mut seen: Vec<&str> = Vec::new();
-    for i in (0..5).filter(|i| tables.unlocked(player, *i)) {
+    for i in (0..5).filter(|i| slot_unlocked(&tables.slots, player, *i)) {
         let Some(slot) = player.get("abilities").and_then(|a| a.get(i)) else { continue };
         let Some(hrid) = slot.get("hrid").and_then(Value::as_str).filter(|h| !seen.contains(h)) else { continue };
         let Some(ability) = tables.abilities.get(hrid) else { continue };

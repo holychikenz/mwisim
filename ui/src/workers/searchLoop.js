@@ -42,7 +42,8 @@ export function stepSearch(handle, { evaluate, send, signal }) {
     });
 }
 
-function drop(handle) {
+/** Forgets a search, if it is still there. */
+export function drop(handle) {
     try {
         call("search.drop", { handle });
     } catch {

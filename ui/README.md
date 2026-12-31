@@ -15,7 +15,8 @@ ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim
   the `src/workers/simWorker.js` message protocol (`start_simulation` /
   `simulation_progress` / `simulation_result` / `simulation_error`).
 - **The optimisers** (Triggers, Gear, Loadout, Abilities, Progress, Swaps) run
-  the API's own tools (`api/lib/tools/*.js`) in the browser:
+  in the browser: Rust's (`rust/src/optimizer/tools`), Triggers and the lab tools still
+  JavaScript (`api/lib/tools/*.js`):
   `hooks/useOptimizerRun.js` → `src/workers/optimizerHost.js` → a pool of
   `src/workers/optimizerSim.js` workers on the wasm twin, the only engine.
   See `../docs/engine-retirement/PLAN.md`.

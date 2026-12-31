@@ -9,7 +9,7 @@ use super::exec::{Io, Job, JobResult};
 use super::score::{all_reported_metrics, coefficient_of_variation, compute_deltas, objective_saturation, Noise, COMPLETION_OBJECTIVES, ONE_HOUR_NS};
 use super::stats::{mean, paired_comparison, Comparison};
 use super::tool::{Fidelity, DEFAULT_FIDELITY};
-use crate::api::{num, obj, num_or_null, number_or_zero, to_number, truthy, Failure};
+use crate::api::{given, num, obj, num_or_null, number_or_zero, to_number, truthy, Failure};
 use crate::{js, optimizer::candidates::DEFAULT_STEP};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -248,7 +248,7 @@ pub async fn scan(io: &Io, mut run: Run) -> Result<Value, Failure> {
     // slot is worth the next level".
     let concluded = rows.iter().any(|r| r.value["significantFamilywise"] == true && r.per_level > 0.0);
     let rows: Vec<Value> = rows.into_iter().enumerate().map(|(i, r)| extend(r.value, obj!({ "rank": i + 1 })).into()).collect();
-    let step = rows[0].get("requestedStep").filter(|s| !s.is_null() && *s != "@undefined").cloned();
+    let step = given(rows[0].get("requestedStep")).cloned();
     let (family, saturated) = (rows.len(), saturation(&objective, p.noise.mean, &rows));
     Ok(obj!({
         "objective": objective,

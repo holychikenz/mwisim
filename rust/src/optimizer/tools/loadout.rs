@@ -2,6 +2,7 @@
 //! the ids, and all that belongs to the character and not to the loadout, are ours.
 
 use super::{with_player, Prepared, Subject};
+use crate::api::given;
 use crate::js;
 use crate::optimizer::scan::rank;
 use crate::optimizer::target;
@@ -11,10 +12,14 @@ use serde_json::{json, Map, Value};
 pub(super) static TOOL: Subject = Subject {
     prepare: |_, setup, k, body| {
         let Loadouts { candidates, skipped } = loadouts(setup, &setup.players[k], body);
-        let candidates = candidates.into_iter().map(|(row, player)| (row, with_player(&setup.players, k, player))).collect();
-        Ok(Prepared { candidates, refusal: None, echo: Map::from_iter([("skipped".to_string(), skipped.into())]) })
+        Ok(Prepared {
+            candidates: candidates.len(), workload: None, refusal: None, echo: Map::from_iter([("skipped".to_string(), skipped.into())]),
+            run: Box::new(move |io, mut run| {
+                run.candidates = candidates.into_iter().map(|(row, player)| (row, with_player(&run.players, k, player))).collect();
+                Box::pin(async move { rank(&io, run).await })
+            }),
+        })
     },
-    run: |io, run| Box::pin(async move { rank(&io, run).await }),
     cancelled: "Loadout comparison cancelled",
     empty: "This character has no other saved loadout to compare",
 };
@@ -31,7 +36,7 @@ fn loadouts(setup: &Setup, subject: &Value, body: &Value) -> Loadouts {
     let candidate = |(i, c): (usize, &&Value)| {
         // Not the page's name: that may hold the '#' job ids are split on.
         let id = format!("loadout{i}");
-        let name = c.get("name").filter(|n| !n.is_null() && *n != "@undefined").map_or(id.clone(), |n| js::to_text(Some(n)));
+        let name = given(c.get("name")).map_or(id.clone(), |n| js::to_text(Some(n)));
         let mut player = c["player"].as_object().cloned().unwrap_or_default();
         for key in ["hrid", "extraBuffs", "debuffOnLevelGap"] {
             player.insert(key.into(), subject.get(key).cloned().unwrap_or_else(|| "@undefined".into()));

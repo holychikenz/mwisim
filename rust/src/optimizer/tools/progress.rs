@@ -4,7 +4,7 @@
 use super::{Prepared, Subject};
 use crate::optimizer::progress::{apply, rows, with_costs, Tables};
 use crate::optimizer::scan::scan;
-use serde_json::{json, Map};
+use serde_json::{json, Map, Value};
 use std::rc::Rc;
 
 pub(super) static TOOL: Subject = Subject {
@@ -12,16 +12,19 @@ pub(super) static TOOL: Subject = Subject {
         let rows = rows(&Tables::of(catalog)?, &setup.players[k], body.get("levels"), body.get("stats"));
         // `probes`, not `rows`: the echo goes over the result, whose rows are the scan's.
         let probes = rows.iter().map(|r| json!({ "id": r["id"], "label": r["label"], "scannable": r["scannable"], "reason": r["reason"] })).collect();
-        let candidates = rows.into_iter().filter(|r| r["scannable"] == true).map(|r| (Rc::new(apply(&setup.players, k, &r)), r)).map(|(players, r)| (r, players)).collect();
-        Ok(Prepared { candidates, refusal: None, echo: Map::from_iter([("probes".to_string(), probes)]) })
-    },
-    run: |io, run| {
-        Box::pin(async move {
-            let mut result = scan(&io, run).await?;
-            for row in result["rows"].as_array_mut().into_iter().flatten() {
-                *row = with_costs(row.as_object().cloned().unwrap_or_default()).into();
-            }
-            Ok(result)
+        let rows: Vec<Value> = rows.into_iter().filter(|r| r["scannable"] == true).collect();
+        Ok(Prepared {
+            candidates: rows.len(), workload: None, refusal: None, echo: Map::from_iter([("probes".to_string(), probes)]),
+            run: Box::new(move |io, mut run| {
+                run.candidates = rows.into_iter().map(|r| (Rc::new(apply(&run.players, k, &r)), r)).map(|(players, r)| (r, players)).collect();
+                Box::pin(async move {
+                    let mut result = scan(&io, run).await?;
+                    for row in result["rows"].as_array_mut().into_iter().flatten() {
+                        *row = with_costs(row.as_object().cloned().unwrap_or_default()).into();
+                    }
+                    Ok(result)
+                })
+            }),
         })
     },
     cancelled: "Progress scan cancelled",

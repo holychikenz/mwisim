@@ -8,9 +8,7 @@
 import { Refusal } from './optimizerTool.js';
 import { buildExtraBuffs, buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, rankCandidates, stripConsumables } from './optimizerRules.js';
 import { call } from '../../shared/wasm.js';
-import { descend } from './descent.js';
-import * as swaps from './swapSearch.js';
-import * as skills from './abilitySearch.js';
+import { drop } from '../../ui/src/workers/searchLoop.js';
 
 const { DEFAULT_SUPPLIES, LAB_MONSTERS, MAX_FLOOR, ROOM_SECONDS, TORCH_PRESERVE } = call('constants', { module: 'labyrinth' });
 const floorLevels = (floor) => call('lab.floorLevels', { floor });
@@ -170,7 +168,31 @@ const overLevels = (evaluate, levels, room) => async (jobs) => {
   });
 };
 
-const GEAR = swaps.COORDINATES.filter((key) => key.startsWith('/equipment_types/'));
+/**
+ * One pass of rust/src/optimizer/descent.rs over what a build can change (`changes`: 'gear' or 'abilities'), from `dto`. `rank(dto, candidates)` ranks
+ * a slot's candidates ({ id, dto }) and answers { rows }, best first; `say` gets each slot's label first. Answers the steps taken, each with the build it made.
+ */
+async function descend(options, dto, { rank, say }) {
+  const { handle } = call('search.start', { descend: { ...options, player: dto } });
+  const builds = [];
+  try {
+    // One await a ranking and no more: builds searched side by side keep the order fixtures/golden/tool-lab-build.json recorded.
+    for (let done = []; ;) {
+      const { events } = call('search.step', { handle, done });
+      for (const { frame } of events) if (frame?.type === 'progress') say(frame.label);
+      const { frame: last, batch, jobs } = events.at(-1);
+      if (last?.type === 'error') throw new Error(last.error);
+      if (last) return last.result.steps.map((step, i) => ({ ...step, dto: builds[i] })).filter((step) => step.taken);
+      const [baseline, ...others] = jobs;
+      const { rows: [best] } = await rank(baseline.playersData[0], others.map(({ id, playersData }) => ({ id, dto: playersData[0] })));
+      builds.push(best.dto);
+      done = [{ batch, results: [{ id: best.id, metrics: { delta: best.delta, deltaPct: best.deltaPct, significant: best.significant } }] }];
+    }
+  } finally {
+    drop(handle); // when a ranking threw
+  }
+}
+
 const CHARM = '/equipment_types/charm';
 /** `dto` in another loadout's charm (or none): a charm only moves experience, so it is never part of a build's answer. */
 const withCharmOf = (dto, { equipment } = {}) => {
@@ -182,6 +204,8 @@ const styleOf = (dto) => {
   const weapon = WEAPONS.map((slot) => dto.equipment?.[slot]?.hrid).find(Boolean);
   return itemDetailMap[weapon]?.equipmentDetail?.combatStats?.combatStyleHrids?.[0] ?? 'none';
 };
+
+const triggersText = (ability) => call('abilities.triggersText', { ability });
 
 /** What to change in loadout `a` to get `b`, one step ({ label }) per gear slot, ability, cast order and talisman set. */
 export function changesFrom(a, b) {
@@ -199,7 +223,7 @@ export function changesFrom(a, b) {
     for (let i = 0; i < Math.max(lost.length, gained.length); i += 1) labels.push(`${kind}: ${spell(lost[i])} → ${spell(gained[i])}`);
     for (const x of is) {
       const old = was.find((y) => y.hrid === x.hrid);
-      if (old && skills.triggersText(old) !== skills.triggersText(x)) labels.push(`${kind}: ${skills.otherTriggers(old, x)}`);
+      if (old && triggersText(old) !== triggersText(x)) labels.push(`${kind}: ${call('abilities.otherTriggers', { was: old, is: x })}`);
     }
     // The old order with each lost ability's place taken by the one listed against it.
     const swapped = was.map((x) => (lost.includes(x) ? gained[lost.indexOf(x)] : x)).filter(Boolean).concat(gained.slice(lost.length));
@@ -270,8 +294,8 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
     const held = belowSwap && best.limit === high ? [{ dto: best.dto, steps }] : []; // every build that met the target up to `high`, in turn
     const lost = []; // those of them that a later look put under `high`: the final look decides
     const look = async (dto, hint) => (await lookAgain(await limitsOf([{ ...start.kit, dto }], 4, hint), 8, nearMiss))[0];
-    const gear = swaps.swapContext(start.dto, owned, { allowed: new Set((owned || []).map((o) => o?.itemHrid)), consumables: false });
-    const cast = skills.abilityContext(start.dto, ownedAbilities, { ...everyTrigger, ...start.kit.triggerMemory });
+    const gear = { changes: 'gear', subject: start.dto, owned };
+    const cast = { changes: 'abilities', subject: start.dto, owned: ownedAbilities, triggerMemory: { ...everyTrigger, ...start.kit.triggerMemory } };
     for (let round = 1; round <= MAX_ROUNDS; round += 1) {
       const level = Math.min(high, Math.max(1, best.limit));
       // A build that clears the whole range on odds alone still has time to win.
@@ -281,8 +305,7 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
       const say = (label) => onStep?.(`start ${s + 1}/${begin.length} · round ${round} · ${speed ? 'average' : `level ${level}`} · ${label}`);
       const shared = { objective: speed ? 'minusSeconds' : objective, signal, applyCandidate: (_dtos, row) => [row.dto],
         evaluate: speed ? overLevels(evaluate, averaged, room) : (jobs) => evaluate(jobs.map((job) => ({ ...job, labyrinthConfig: room }))) };
-      const rank = async (dto, candidates, label) => {
-        say(label);
+      const rank = async (dto, candidates) => {
         const screened = await rankCandidates({ ...shared, playerDTOs: [dto], candidates, hours: hoursFor(attempts), replicates: SCREEN_REPLICATES, seedBase: fresh() });
         const promising = screened.rows.filter((row) => row.delta > 0);
         if (!promising.length) return screened;
@@ -298,17 +321,11 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
         }
       };
       const trail = [{ dto: best.dto, steps }]; // the round's builds, one more change each
-      const stateOf = (row) => { // asked only for a row that is taken
-        trail.push({ dto: row.dto, steps: [...trail.at(-1).steps, { round, level: speed ? null : level, label: row.label, deltaPct: row.deltaPct }] });
-        return row.dto;
-      };
-      const common = { passes: 1, rank, stateOf, accept: (row) => row.significant };
-      const geared = await descend({ ...common, start: best.dto, coordinates: GEAR, labelOf: swaps.labelOf,
-        candidatesAt: (dto, key) => swaps.candidatesAt({ equipment: dto.equipment, food: gear.start.food, drinks: gear.start.drinks }, key, gear)
-          .map((c) => ({ id: c.id, label: c.label, dto: { ...dto, equipment: c.state.equipment } })) });
-      const cast5 = (dto) => [0, 1, 2, 3, 4].map((i) => dto.abilities?.[i] ?? null);
-      await descend({ ...common, start: geared.state, coordinates: skills.COORDINATES, labelOf: skills.labelOf,
-        candidatesAt: (dto, key) => skills.candidatesAt(cast5(dto), key, cast).map((c) => ({ id: c.id, label: c.label, dto: { ...dto, abilities: c.abilities } })) });
+      for (const changes of [gear, cast]) {
+        for (const { dto, best: label, deltaPct } of await descend(changes, trail.at(-1).dto, { rank, say })) {
+          trail.push({ dto, steps: [...trail.at(-1).steps, { round, level: speed ? null : level, label, deltaPct }] });
+        }
+      }
       if (trail.length === 1) break;
       say('how deep now');
       best = await look(trail.at(-1).dto, level);

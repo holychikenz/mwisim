@@ -4,17 +4,18 @@
 import { call, ensureCatalog } from '../../shared/wasm.js';
 import levelExperienceTable from '../../src/combatsimulator/data/levelExperienceTable.json';
 import { stepSearch } from '../../ui/src/workers/searchLoop.js';
-import { abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap } from './data.js';
+import { abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
+  combatTriggerDependencyDetailMap, enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap } from './data.js';
 import { AbortError } from './triggerSearch/poolCore.js';
 
 // What rust/src/optimizer reads, its own tools too (ui/src/workers/optimizerHost.js loads this module before any runs).
-ensureCatalog({ abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, enhancementLevelTotalBonusMultiplierTable: enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap, levelExperienceTable });
+ensureCatalog({ abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
+  combatTriggerDependencyDetailMap, enhancementLevelTotalBonusMultiplierTable: enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap, levelExperienceTable });
 
 const constants = call('constants', { module: 'score' });
 export const { DEFAULT_INSENSITIVITY_EPSILON, DEFAULT_RANK_EPSILON, MAX_DERIVED_EPSILON, ONE_HOUR_NS } = constants;
 export const COMPLETION_OBJECTIVES = new Set(constants.COMPLETION_OBJECTIVES);
 export const { MAX_ROOM_LEVEL } = call('constants', { module: 'target' });
-export const { MAX_ENHANCEMENT_LEVEL } = call('constants', { module: 'candidates' });
 export const { DEFAULT_SCAN, DEFAULT_SEED_BASE } = call('constants', { module: 'scan' });
 
 export const coefficientOfVariation = (values) => call('score.coefficientOfVariation', { values });
@@ -38,13 +39,9 @@ export const buildLabUpgradeBuffs = (labUpgrades) => call('buffs.buildLabUpgrade
 export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
 export const stripConsumables = (playerDTOs) => call('target.stripConsumables', { playerDTOs });
 export const normaliseTarget = (body) => call('target.normaliseTarget', { body });
-export const estimateWorkload = (candidateCount, options) => call('scan.estimateWorkload', { candidateCount, options });
 
 /** A request body, checked and read: who fights what, the buffs, costs, objective and fidelity. Throws a refusal (`status`, `extra`) for a bad one. */
-export const setup = (body, subject = false) => call('tool.setup', { body, subject });
-/** Whether a ranking by a `setup` counts a consumable as free only because it has no price; null when none can be. */
-export const unpricedUnder = ({ objective, consumableCosts, consumableCostsKnown }) =>
-  (consumableCostsKnown ? (hrid) => call('tool.countsAsFree', { options: { objective, consumableCosts, consumableCostsKnown }, hrid }) : null);
+export const setup = (body) => call('tool.setup', { body });
 
 /**
  * Whole alternatives ranked against one baseline on shared seeds (rust/src/optimizer/scan.rs rank): the rows are `candidates`, best

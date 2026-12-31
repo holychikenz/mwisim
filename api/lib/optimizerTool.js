@@ -9,7 +9,6 @@
 // =============================================================================
 
 import { makePoolEvaluator } from './triggerSearch/poolCore.js';
-import { DEFAULT_SEED_BASE, setup as readRequest } from './optimizerRules.js';
 
 /** A request the tool refuses: answered as { success: false, error, ...extra } with `status`, never as a run. Rust's refusals have the same two fields. */
 export class Refusal extends Error {
@@ -62,42 +61,4 @@ export async function runPlanned(planned, { createPool, poolSize, send, signal }
   } finally {
     await pool?.destroy();
   }
-}
-
-/**
- * The tool for one that ranks replacements for ONE member of the party,
- * players[subjectIndex]: Abilities and Swaps. The tool supplies
- *   prepare(base, body) → { candidates, workload, refusal?, echo?, ...its own state }
- *     (refusal: why this run must not start — the preview echoes it, the run is refused with it)
- *   run(prepared, { evaluate, signal, onProgress, seedBase, cancelMessage }) → result
- * and this owns the evaluator's arguments and the echo; validation, the target, buffs and costs are Rust's
- * (rust/src/optimizer/tool.rs Setup).
- */
-export function subjectTool({ path, prepare, run, cancelMessage, emptyError }) {
-  // May throw on a hostile body; previewTool and planTool catch it.
-  const setup = (body) => {
-    const base = readRequest(body, true);
-    return { ...base, ...prepare(base, body) };
-  };
-  // What the panel and the results describe the run by. Never the DTOs.
-  const echo = (p) => ({ objective: p.objective, target: p.target, reportedMetrics: p.reportedMetrics,
-    consumableCostsKnown: p.consumableCostsKnown, subjectIndex: p.subjectIndex, scan: p.scan, workload: p.workload,
-    candidates: p.candidates.length, refusal: p.refusal ?? null, ...p.echo });
-
-  return {
-    path,
-    preview: (body) => echo(setup(body)),
-    plan(body) {
-      const prepared = setup(body);
-      if (prepared.refusal || !prepared.candidates.length) throw new Refusal(prepared.refusal || emptyError);
-      return {
-        start: echo(prepared),
-        evaluator: evaluatorArgs(prepared, cancelMessage),
-        run: async ({ evaluate, signal, onProgress }) => ({
-          ...(await run(prepared, { evaluate, signal, cancelMessage, onProgress, seedBase: Number(body.seedBase) || DEFAULT_SEED_BASE })),
-          ...echo(prepared),
-        }),
-      };
-    },
-  };
 }

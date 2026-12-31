@@ -2,7 +2,7 @@
 
 use super::score::{costs_known, default_objective, reported_metrics, COSTED_OBJECTIVES, OBJECTIVE_METRICS};
 use super::target::{self, is_labyrinth};
-use crate::api::{entries, num, to_number, truthy, Failure};
+use crate::api::{entries, given, num, to_number, truthy, Failure};
 use crate::catalog::Catalog;
 use crate::costs::known_cost;
 use crate::{buffs_config, js};
@@ -22,6 +22,10 @@ pub struct Fidelity {
 pub const DEFAULT_FIDELITY: Fidelity = Fidelity { hours: 24.0, replicates: 6.0, alpha: 0.05 };
 
 impl Fidelity {
+    pub fn of(body: &Value) -> Fidelity {
+        Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null))
+    }
+
     /// `{ hours?, replicates?, alpha? }` as the page's number fields post it: clamped, or the default where it is too small or no
     /// number. Two replicates is the least that gives any error bar.
     pub fn sanitised(input: &Value) -> Fidelity {
@@ -94,7 +98,7 @@ impl Costs {
 
 /// What is wrong with a posted objective: it must be a metric the target reports, of which more is better. None is the default's.
 pub fn objective_error(body: &Value, target: &Value) -> Option<String> {
-    let objective = body.get("objective").filter(|o| !o.is_null() && *o != "@undefined")?;
+    let objective = given(body.get("objective"))?;
     let known = objective.as_str().is_some_and(|o| OBJECTIVE_METRICS.contains(&o) && metrics_of(target).contains(&o));
     (!known).then(|| format!("Unknown objective {} for this target (it must be a higher-is-better metric the target reports)", js::to_text(Some(objective))))
 }

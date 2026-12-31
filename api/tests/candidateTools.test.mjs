@@ -10,16 +10,14 @@ import { fileURLToPath } from 'url';
 
 import { loadEngine } from '../eval/engine.mjs';
 import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import abilityTool from '../lib/tools/abilities.js';
-import swapTool from '../lib/tools/swaps.js';
-import { planTool, previewTool, runPlanned } from '../lib/optimizerTool.js';
+import '../lib/optimizerRules.js'; // hands Rust the game data, as in the host
 import { createSimulationPool } from '../lib/triggerSearch/pool.js';
 import { call } from '../../shared/wasm.js';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
-// A tool that is Rust goes by its path (rust/src/optimizer/tools).
-const [loadoutTool, progressTool] = ['optimize-loadout', 'optimize-progress'];
-const preview = (tool, body) => (typeof tool === 'string' ? call('optimizer.preview', { path: tool, body, poolSize: 1 }) : previewTool(tool, body, 1)).json;
+// By path (rust/src/optimizer/tools).
+const [loadoutTool, progressTool, abilityTool, swapTool] = ['optimize-loadout', 'optimize-progress', 'optimize-abilities', 'optimize-swaps'];
+const preview = (path, body) => call('optimizer.preview', { path, body, poolSize: 1 }).json;
 
 const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload, nextPartyStep, prunedAfterTurn } =
   await import('../../ui/src/utils/candidateOptimizer.js');
@@ -104,16 +102,10 @@ const ranged = toCsimPlayer(BUILDS.ranged, { level: 100, index: 1, items, abilit
 const BASE_BODY = { zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 0 }, scan: { hours: 0.1, replicates: 2 }, workers: 1 };
 
 /** Plan and run a tool as the UI's host does, on the real pool, and return its frames, in order. */
-async function frames(tool, body) {
+async function frames(path, body) {
   const sent = [];
   const io = { poolSize: 1, send: (f) => sent.push(f), signal: new AbortController().signal, createPool: (size) => createSimulationPool({ size }) };
-  if (typeof tool === 'string') {
-    assert.equal(await runSearch({ path: tool, body, ...io }), undefined);
-    return sent;
-  }
-  const { planned, json } = planTool(tool, body);
-  if (!planned) return [json];
-  await runPlanned(planned, io);
+  assert.equal(await runSearch({ path, body, ...io }), undefined);
   return sent;
 }
 
@@ -192,7 +184,7 @@ test('Abilities route end to end: one swap and one cast order, default triggers,
   assert.equal(shown.slots.length, 6);
   assert.equal(shown.workload.total, 6);
   // The party loop's prune list drops candidates by id.
-  assert.equal(previewTool(abilityTool, { ...body, exclude: ['order:2-1'] }, 1).json.candidates, 1);
+  assert.equal(preview(abilityTool, { ...body, exclude: ['order:2-1'] }).candidates, 1);
 
   const result = assertRunShape(await frames(abilityTool, body));
   const byId = Object.fromEntries(result.rows.map((r) => [r.id, r]));
@@ -215,11 +207,11 @@ test('Abilities route: a best-combination pass bigger than one change at a time 
   assert.equal(shown.success, true); // a 200, so the panel keeps its slot checkboxes
   assert.ok(shown.workload.candidates > 151, `${shown.workload.candidates} per pass`);
   assert.match(shown.refusal, /Untick a slot/);
-  const run = planTool(abilityTool, body);
+  const run = call('search.start', { path: abilityTool, body });
   assert.equal(run.status, 400);
   assert.equal(run.json.error, shown.refusal);
-  assert.equal((previewTool(abilityTool, { ...body, coordinates: ['s0', 'order'] }, 1).json).refusal, null);
-  const swaps = previewTool(abilityTool, { ...body, search: 'swaps' }, 1).json;
+  assert.equal(preview(abilityTool, { ...body, coordinates: ['s0', 'order'] }).refusal, null);
+  const swaps = preview(abilityTool, { ...body, search: 'swaps' });
   assert.equal(swaps.refusal, null);
   assert.ok(swaps.skipped > 0);
 });

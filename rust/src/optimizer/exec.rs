@@ -68,10 +68,21 @@ struct Shared {
 pub struct Io {
     shared: Rc<RefCell<Shared>>,
     cancelled: Rc<str>,
+    /// What a frame becomes on its way out.
+    frame: Option<Rc<dyn Fn(Value) -> Value>>,
 }
 
 impl Io {
+    /// The same way out for one part of a search, whose frames say where in the whole it is.
+    pub fn framed(&self, frame: impl Fn(Value) -> Value + 'static) -> Io {
+        Io { frame: Some(Rc::new(frame)), ..self.clone() }
+    }
+
     pub fn progress(&self, frame: Value) {
+        let frame = match &self.frame {
+            Some(of) => of(frame),
+            None => frame,
+        };
         self.shared.borrow_mut().events.push(Event::Progress(frame));
     }
 
@@ -127,7 +138,7 @@ pub struct Step {
 
 impl Search {
     pub fn new(evaluator: Evaluator, run: Box<dyn FnOnce(Io) -> Running>) -> Search {
-        let io = Io { shared: Rc::default(), cancelled: evaluator.cancelled.as_str().into() };
+        let io = Io { shared: Rc::default(), cancelled: evaluator.cancelled.as_str().into(), frame: None };
         Search { running: run(io.clone()), io, evaluator }
     }
 

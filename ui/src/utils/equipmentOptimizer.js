@@ -122,7 +122,7 @@ export function formatPct(fraction, decimals = 2) {
  */
 export function verdictOf(row) {
   if (!row) return 'unknown';
-  // perLevel on a scan row, delta on a whole-candidate row (scan.rs rank). A gain is > 0, the bar descent.js
+  // perLevel on a scan row, delta on a whole-candidate row (scan.rs rank). A gain is > 0, the bar descent.rs
   // and scan.rs hold one to; a zero or missing one is no clear change, however small its p — never a gain or a loss.
   const change = row.perLevel ?? row.delta;
   if (!change) return 'noise';

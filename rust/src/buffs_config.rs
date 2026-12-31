@@ -137,7 +137,7 @@ mod tests {
     use super::*;
     use crate::test_support::read;
 
-    // monster-only abilities are those without a book, and are never offered to a player (abilitySearch.test keeps the second half)
+    // monster-only abilities are those without a book, and are never offered to a player (optimizer/ability.rs tests the second half)
     #[test]
     fn monster_abilities_are_those_without_a_book() {
         let data = |name: &str| serde_json::from_str::<Value>(&read(&format!("src/combatsimulator/data/{name}.json"))).unwrap();

@@ -2,18 +2,21 @@
 //! Adding one: a module with `prepare` for a tool that varies one player (loadout.rs), or else `preview` and `plan` (equipment.rs),
 //! and its line in [`tool_of`].
 
+pub mod abilities;
 pub mod equipment;
 pub mod loadout;
 pub mod progress;
+pub mod swaps;
 
-use super::exec::{Evaluator, Io, Planned};
-use super::scan::{seed_base, Candidate, Run, Workload};
+use super::descent::{self, Plan};
+use super::exec::{Evaluator, Io, Planned, Running};
+use super::scan::{seed_base, Run, Workload};
 use super::tool::{self, refusal, Fidelity, Setup};
-use crate::api::{obj, Failure};
+use crate::api::{obj, put, Failure};
 use crate::catalog::Catalog;
+use crate::js;
 use serde_json::{json, Map, Value};
-use std::future::Future;
-use std::pin::Pin;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 enum Tool {
@@ -24,8 +27,10 @@ enum Tool {
 fn tool_of(path: &str) -> Option<Tool> {
     Some(match path {
         "optimize-equipment" => Tool::Equipment,
+        "optimize-abilities" => Tool::Subject(&abilities::TOOL),
         "optimize-loadout" => Tool::Subject(&loadout::TOOL),
         "optimize-progress" => Tool::Subject(&progress::TOOL),
+        "optimize-swaps" => Tool::Subject(&swaps::TOOL),
         _ => return None,
     })
 }
@@ -102,24 +107,34 @@ fn merged(a: Value, b: Map<String, Value>) -> Value {
     all.into()
 }
 
-/// The scan a tool with a subject runs on its candidates.
-type SubjectRun = fn(Io, Run) -> Pin<Box<dyn Future<Output = Result<Value, Failure>>>>;
-
 /// A tool that ranks replacements for one member of the party, `players[subjectIndex]`.
 struct Subject {
     prepare: fn(&Catalog, &Setup, usize, &Value) -> Result<Prepared, Failure>,
-    run: SubjectRun,
     cancelled: &'static str,
     /// What it says when there is nothing to try.
     empty: &'static str,
 }
 
 struct Prepared {
-    candidates: Vec<Candidate>,
+    /// How many it tries, or a descent could at its start; none, and there is nothing to run.
+    candidates: usize,
+    /// The estimate, when it is not that of one paired run.
+    workload: Option<Value>,
     /// Why this run must not start: the preview shows it, a run is refused with it.
     refusal: Option<String>,
     /// The tool's own fields.
     echo: Map<String, Value>,
+    /// Runs it, given the run without its candidates.
+    run: Box<dyn FnOnce(Io, Run) -> Running>,
+}
+
+impl Prepared {
+    /// For a tool that searches what one player can change; `key: value` is what it shows of that.
+    fn searching(plan: Plan, key: &str, value: Vec<Value>) -> Prepared {
+        let mut echo = plan.echo();
+        put(&mut echo, key, value.into());
+        Prepared { candidates: plan.rows.len(), workload: plan.descent.clone(), refusal: plan.refusal.clone(), echo, run: Box::new(|io, run| Box::pin(descent::search(io, run, plan))) }
+    }
 }
 
 impl Subject {
@@ -131,12 +146,12 @@ impl Subject {
 
     /// What the panel and the results describe a run by. Never the players.
     fn echo(&self, setup: &Setup, prepared: &Prepared, body: &Value) -> Map<String, Value> {
-        let fidelity = fidelity_of(body);
-        let count = prepared.candidates.len();
+        let fidelity = Fidelity::of(body);
+        let workload = || Workload::of(prepared.candidates as f64, fidelity.hours, fidelity.replicates).to_json();
         let shown = obj!({
             "objective": setup.objective.as_str(), "target": setup.target.clone(), "reportedMetrics": tool::metrics_of(&setup.target), "consumableCostsKnown": setup.costs.known,
-            "subjectIndex": body["subjectIndex"].clone(), "scan": fidelity.to_json(), "workload": Workload::of(count as f64, fidelity.hours, fidelity.replicates).to_json(),
-            "candidates": count, "refusal": prepared.refusal.clone(),
+            "subjectIndex": body["subjectIndex"].clone(), "scan": fidelity.to_json(), "workload": prepared.workload.clone().unwrap_or_else(workload),
+            "candidates": prepared.candidates, "refusal": prepared.refusal.clone(),
         });
         let mut shown = if let Value::Object(shown) = shown { shown } else { Map::new() };
         shown.extend(prepared.echo.clone());
@@ -145,18 +160,19 @@ impl Subject {
 
     fn plan(&self, catalog: &Catalog, body: &Value) -> Result<Planned, Failure> {
         let (setup, prepared) = self.prepared(catalog, body)?;
-        if prepared.refusal.is_some() || prepared.candidates.is_empty() {
+        if prepared.refusal.is_some() || prepared.candidates == 0 {
             return Err(refusal(prepared.refusal.unwrap_or_else(|| self.empty.into()), Map::new()));
         }
         let echo = self.echo(&setup, &prepared, body);
-        let (start, evaluator, scan) = (echo.clone().into(), evaluator(&setup, self.cancelled), self.run);
-        let run = Run { players: Rc::new(setup.players), candidates: prepared.candidates, objective: setup.objective, fidelity: fidelity_of(body), seed_base: seed_base(body) };
-        Ok(Planned { start, evaluator, run: Box::new(move |io| Box::pin(async move { Ok(merged(scan(io, run).await?, echo)) })) })
+        let (start, evaluator) = (echo.clone().into(), evaluator(&setup, self.cancelled));
+        let run = Run { players: Rc::new(setup.players), candidates: Vec::new(), objective: setup.objective, fidelity: Fidelity::of(body), seed_base: seed_base(body) };
+        Ok(Planned { start, evaluator, run: Box::new(move |io| Box::pin(async move { Ok(merged((prepared.run)(io, run).await?, echo)) })) })
     }
 }
 
-fn fidelity_of(body: &Value) -> Fidelity {
-    Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null))
+/// The texts of a list in the body; None when there is no list.
+fn texts(body: &Value, key: &str) -> Option<HashSet<String>> {
+    Some(body.get(key)?.as_array()?.iter().map(|v| js::to_text(Some(v))).collect())
 }
 
 /// `players` with number `k` replaced.
@@ -169,9 +185,10 @@ fn with_player(players: &[Value], k: usize, player: Value) -> Rc<Vec<Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::optimizer::exec::{Event, JobResult, Search};
     use crate::test_support::{catalog, two_slot_build};
 
-    const PATHS: [&str; 3] = ["optimize-equipment", "optimize-loadout", "optimize-progress"];
+    const PATHS: [&str; 5] = ["optimize-abilities", "optimize-equipment", "optimize-loadout", "optimize-progress", "optimize-swaps"];
 
     fn body(more: Value) -> Value {
         let mut body = json!({ "players": two_slot_build(), "subjectIndex": 0, "zone": { "zoneHrid": "/actions/combat/fly" }, "candidates": [{ "name": "b", "player": {} }] });
@@ -201,14 +218,50 @@ mod tests {
     }
 
     #[test]
+    fn a_search_cancelled_midway_ends_and_says_which_it_was() {
+        let owned = json!({ "ownedAbilities": { "/abilities/poke": 1, "/abilities/cleave": 1 }, "owned": [{ "itemHrid": "/items/verdant_sword" }, { "itemHrid": "/items/verdant_helmet" }], "scan": { "replicates": 3 } });
+        for (path, message) in [("optimize-abilities", "Ability search cancelled"), ("optimize-swaps", "Swap search cancelled")] {
+            for search in ["swaps", "best"] {
+                let mut body = body(owned.clone());
+                body["search"] = search.into();
+                for skill in ["attack", "melee", "defense", "intelligence"] {
+                    body["players"][0][format!("{skill}Level")] = 100.into();
+                }
+                let planned = plan(catalog(), path, &body).unwrap();
+                let mut running = Search::new(planned.evaluator, planned.run);
+                let mut done = Vec::new();
+                for _ in 0..2 {
+                    let step = running.step(std::mem::take(&mut done), false).unwrap();
+                    assert!(step.finished.is_none());
+                    for event in step.events {
+                        if let Event::Batch(batch, jobs) = event {
+                            done.push((batch, jobs.into_iter().map(|job| JobResult { id: job.id, outcome: Ok(json!({ "encountersPerHour": 1 })) }).collect()));
+                        }
+                    }
+                }
+                let step = running.step(done, true).unwrap();
+                assert!(matches!(step.finished, Some(Err(Failure::Abort(m))) if m == message), "{path} {search}");
+            }
+        }
+    }
+
+    #[test]
     fn no_body_panics_and_an_unknown_tool_is_a_404() {
         let junk = [Value::Null, json!(1), json!("x"), json!([]), json!({}), json!([[null]]), json!({ "a": { "b": null } }), json!(-0.5), json!(true), json!("@undefined")];
         for path in PATHS {
             for value in &junk {
                 preview(catalog(), path, value, &json!(1));
                 assert!(plan(catalog(), path, value).is_err());
-                for key in ["players", "subjectIndex", "zone", "labyrinth", "candidates", "extra", "guildBuffs", "scan", "selection", "levels", "stats", "consumableCosts", "dropCreditCosts", "seedBase", "objective"] {
-                    let body = body(json!({ key: value }));
+                for key in ["players", "subjectIndex", "zone", "labyrinth", "candidates", "extra", "guildBuffs", "scan", "selection", "levels", "stats", "consumableCosts", "dropCreditCosts", "seedBase", "objective", "ownedAbilities", "triggerMemory", "coordinates", "exclude", "search", "passes", "owned", "allowed"] {
+                    for search in ["swaps", "best"] {
+                        let mut body = body(json!({ "search": search, "owned": [{ "itemHrid": "/items/azure_sword" }], "ownedAbilities": { "/abilities/poke": 1 } }));
+                        body[key] = value.clone();
+                        preview(catalog(), path, &body, value);
+                        let _ = plan(catalog(), path, &body);
+                    }
+                }
+                for (key, inside) in [("ownedAbilities", json!({ "/abilities/poke": value })), ("triggerMemory", json!({ "/abilities/poke": [value] })), ("owned", json!([{ "itemHrid": value, "enhancementLevel": value }]))] {
+                    let body = body(json!({ key: inside }));
                     preview(catalog(), path, &body, value);
                     let _ = plan(catalog(), path, &body);
                 }
