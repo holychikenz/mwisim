@@ -17,6 +17,15 @@ fn tolerance(name: &str, field: &str) -> f64 {
     }
 }
 
+/// The field a bare number is, elsewhere, a value of: these calls answer a comparison's `pValue` and `tCritical` themselves.
+fn bare(name: &str) -> &'static str {
+    match name {
+        "stats.incompleteBeta" | "stats.studentTTwoSidedP" => "pValue",
+        "stats.studentTCritical" => "tCritical",
+        _ => "",
+    }
+}
+
 /// The path of the first difference, key order included.
 fn differs(name: &str, field: &str, got: &Value, want: &Value) -> Option<String> {
     match (got, want) {
@@ -111,10 +120,10 @@ fn every_ported_golden() {
                 let Some(reply) = run_guild_trial(&mut session, &want["args"]) else { continue };
                 reply
             } else {
-                serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap()
+                serde_json::from_str(&api::call(Some(data()), &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap()
             };
             let bad = match want.get("error") {
-                None => reply.get("value").map_or(Some(format!(": {reply}")), |got| differs(name, "", got, &want["value"])),
+                None => reply.get("value").map_or(Some(format!(": {reply}")), |got| differs(name, bare(name), got, &want["value"])),
                 Some(_) => ["error", "errorKind", "status", "extra"].iter().find_map(|k| (reply.get(k) != want.get(k)).then(|| format!(": {reply}"))),
             };
             wrong.extend(bad.map(|d| format!("{file}:{} {name}{d}", i + 1)));

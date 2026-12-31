@@ -21,7 +21,7 @@
 //
 //   * Statistical — it is what makes the comparison PAIRED. Baseline and variant
 //     share a seed, so the per-seed difference cancels whatever that seed did to
-//     both. See stats.js for why this can only help.
+//     both. See rust/src/optimizer/stats.rs for why this can only help.
 //
 //   * Practical — a batch is one seed's worth of work, which is (candidates + 1)
 //     simulations. That is comfortably more than a worker pool, so the pool stays
@@ -43,8 +43,8 @@ import {
   COMPLETION_OBJECTIVES,
   objectiveSaturation,
   ONE_HOUR_NS,
-} from '../triggerSearch/score.js';
-import { pairedComparison } from './stats.js';
+  pairedComparison,
+} from '../optimizerRules.js';
 import { AbortError } from '../triggerSearch/poolCore.js';
 
 /**
@@ -361,7 +361,7 @@ export async function scanEquipment({
     estimatedSimulations: workload.total,
     // "Nothing here is distinguishable from noise" is a real and useful answer,
     // and far better than ranking a table of accidents with a straight face.
-    // Only a family-wise significant GAIN concludes anything (stats.js §3): a level that measurably hurts
+    // Only a family-wise significant GAIN concludes anything (rust/src/optimizer/stats.rs, 3): a level that measurably hurts
     // is not an answer to "which slot is worth the next level".
     inconclusive: !rows.some((row) => row.significantFamilywise && row.perLevel > 0),
     // Distinct from inconclusive, and the distinction matters. A saturated run

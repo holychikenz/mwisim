@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withSeed } from '../lib/determinism.mjs';
 import { runGuildTrialSimulation, runSimulation } from '../lib/simulator.js';
+import { wasmBackend } from '../lib/twin/wasm.mjs';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
@@ -19,7 +20,9 @@ const DATA = 'src/combatsimulator/data';
 
 process.env.CSIM_ENGINE = 'wasm';
 await initWasm();
-ensureCatalog(Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)])));
+const maps = Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)]));
+ensureCatalog(maps);
+await (await wasmBackend()).ensureCatalog(maps);
 
 /** The maze goldens give each room's seconds as a line up to a limit, not level by level (also in golden_tests.rs). */
 const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEntries(Object.entries(table).map(([room, { limit, base, slope }]) =>
@@ -29,6 +32,8 @@ const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEn
 const runners = {
   'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)),
   'trial.runGuildTrialSimulation': ({ seed, options }) => withSeed(seed, () => runGuildTrialSimulation(options)),
+  // A call, on an instance that has the engine's data.
+  'optimizer.job': async (args) => (await wasmBackend()).call('optimizer.job', args),
 };
 
 const pending = json('tools/golden/pending.json');

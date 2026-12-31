@@ -53,7 +53,7 @@ import { useSnapshots } from './useSnapshots';
 // drop valuation is a different question and is left alone.
 //
 // A zero override is DATA, not a missing value: it is kept in the map so the
-// objective still counts as priced, which is why the API and score.js accept 0
+// objective still counts as priced, which is why the API and score.rs accept 0
 // while still rejecting the -1 that buildIronPrices uses for "unknown".
 // =============================================================================
 

@@ -22,7 +22,7 @@ import { Refusal, costTables, evaluatorArgs, validateBody } from '../optimizerTo
 import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
 import { deriveBounds } from '../triggerSearch/bounds.js';
 import { collectSearchParams, enumerateTriggers } from '../triggerSearch/params.js';
-import { defaultObjective, reportedMetricsFor } from '../triggerSearch/score.js';
+import { defaultObjective, reportedMetricsFor } from '../optimizerRules.js';
 import { DEFAULT_STAGES, STABLE_VERIFY_HOURS, estimateWorkload, optimizeTriggers } from '../triggerSearch/search.js';
 
 /** Reject absurd stage configurations before they cost anybody an afternoon. */
@@ -129,7 +129,7 @@ function prepare(body) {
   // food, because raw throughput cannot see the bill and will happily recommend
   // eating constantly for a fraction of a percent. In a labyrinth there is
   // nothing to eat and nothing to price, so the objective is the completion
-  // chance instead — see score.js defaultObjective.
+  // chance instead — see rust/src/optimizer/score.rs default_objective.
   const objective =
     body.objective || defaultObjective({ consumableCostsKnown, labyrinth, dungeon });
 

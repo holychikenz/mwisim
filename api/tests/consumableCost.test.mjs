@@ -206,23 +206,14 @@ const PARTY_USED = {
   player2: { '/items/marsberry_donut': 40 },
 };
 
-test('audit-11: the zone results and the optimiser cost a party on one rule (costs.rs tests the rule)', async () => {
-  const costs = { '/items/peach_gummy': 240, '/items/marsberry_donut': 30 };
-  // Per-player clocks over one hour: 1/(1+4/3) and 1/(1+1/3), and 1 for a member who ate nothing; their mean, as seconds.
+test('audit-11: the zone results cost a party on the optimiser\'s rule (which costs.rs and optimizer/score.rs test)', () => {
+  // Per-player clocks over one hour: 1/(1+4/3) and 1/(1+1/3); their mean, as seconds.
   const meanOf = (...bills) => 3600 * (bills.length / bills.reduce((sum, s) => sum + 1 / (1 + s / 3600), 0) - 1);
   const expected = meanOf(4800, 1200);
-  const trio = meanOf(4800, 1200, 0);
 
-  // The zone results (SimulationResults, All Zones) and the optimiser agree.
+  // SimulationResults and All Zones.
   const summary = summariseConsumableCost({ consumablesUsed: PARTY_USED, hours: 1, pricing: ironPricing() });
   assert.ok(Math.abs(summary.secondsPerHour - expected) < 1e-9);
-  const { scoreSimResult } = await import('../lib/triggerSearch/score.js');
-  const metrics = scoreSimResult(
-    { simulatedTime: 3600e9, encounters: 100, manaUsed: { player1: {}, player2: {}, player3: {} }, deaths: {}, consumablesUsed: PARTY_USED },
-    { consumableCosts: costs }
-  );
-  // player3 ate nothing and is absent from the tally; the roster still counts them.
-  assert.ok(Math.abs(metrics.consumableSecondsPerHour - trio) < 1e-9);
 });
 
 test('All Zones: one call for many runs gives each run its own summary, and effectiveRateFor of its rates', () => {

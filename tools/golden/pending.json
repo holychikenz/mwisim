@@ -1,9 +1,7 @@
 [
   "cli.jsonl",
-  "jobs.jsonl",
   "optimizer.jsonl",
   "plan.jsonl",
-  "score.jsonl",
   "tool-abilities.json",
   "tool-equipment.json",
   "tool-lab-build.json",

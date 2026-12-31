@@ -16,7 +16,7 @@ import { createHash } from 'crypto';
 
 // ---- deterministic randomness ----------------------------------------------
 
-// mulberry32 lives in triggerSearch/rng.js, which the browser optimiser imports
+// mulberry32 lives in triggerSearch/rng.js, which SCLIRoster imports
 // without this file's node:crypto.
 export { mulberry32 } from './triggerSearch/rng.js';
 import { mulberry32 } from './triggerSearch/rng.js';

@@ -273,8 +273,8 @@ export function TriggerOptimizerResults({ results, items, abilities, onClear }) 
           }
         >
           <Text size="sm">
-            {/* A dungeon rate has a floor but no ceiling (score.js
-                objectiveSaturation), so only the floor needs its own words. */}
+            {/* A dungeon rate has a floor but no ceiling (score.rs
+                objective_saturation), so only the floor needs its own words. */}
             {dungeon
               ? 'The party never finishes a run at these thresholds, and no threshold change produced a completion. Lower the difficulty tier to one you sometimes finish, then tune there.'
               : saturated === 'ceiling'

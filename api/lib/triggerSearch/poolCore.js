@@ -3,7 +3,7 @@
 // workers, the cancellation error, the worker cap, and the `evaluate` bridge
 // search.js and scan.js are written against. pool.js spawns worker_threads;
 // the browser (ui/src/workers/browserPool.js) spawns Web Workers running the
-// same jobs (runJob.js).
+// same jobs (rust/src/optimizer/job.rs).
 // =============================================================================
 
 /** A cancelled optimiser run; runPlanned (optimizerTool.js) answers it as 'cancelled'. */

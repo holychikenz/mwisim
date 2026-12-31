@@ -1,11 +1,13 @@
 // The pure functions: one line per call. `args` is keyed by the JS parameter names, and a
 // destructured parameter is called `options`. An argument left out is absent, so its default applies.
 
-/** `calls(prefix, module)(name, params, [[arg, …], …])` records module[name](...args) per argument list. */
-const calls = (put, prefix, mod) => async (name, params, lists) => {
+/** A module of the JS under test, or null in a checkout where Rust has taken it over. */
+const jsModule = (js, file) => js(file).catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; });
+/** `calls(prefix, module)(name, params, [[arg, …], …])` records module[name](...args) per argument list; with no module, Rust's `call`. */
+const calls = (put, prefix, mod, call) => async (name, params, lists) => {
   for (const list of lists) {
     const args = Object.fromEntries(list.map((v, i) => [params[i], v]));
-    await put(`${prefix}.${name}`, args, () => mod[name](...structuredClone(list)));
+    await put(`${prefix}.${name}`, args, () => (mod ? mod[name](...structuredClone(list)) : call(`${prefix}.${name}`, args)));
   }
 };
 /** Every export that is not a function. */
@@ -304,10 +306,12 @@ const COSTS = Object.fromEntries(['cupcake', 'stamina_coffee', 'spaceberry_cake'
   'super_defense_coffee', 'ultra_intelligence_coffee', 'channeling_coffee', 'wisdom_coffee', 'marsberry_cake', 'dragon_fruit_gummy', 'super_melee_coffee'].map((n, i) => [`/items/${n}`, 11.5 + i * 7]));
 const CREDIT = { '/items/sugar': 4.5, '/items/wheat': 2, '/items/milk': '3', '/items/coin': 0.01 };
 
-async function score({ js, put, player, random }) {
-  const mod = await js('api/lib/triggerSearch/score.js');
-  const on = calls(put, 'score', mod);
-  await constants(put, 'score', mod);
+async function score({ js, data, put, player, random }) {
+  const mod = await jsModule(js, 'api/lib/triggerSearch/score.js');
+  const { call, ensureCatalog } = mod ? {} : await js('shared/wasm.js');
+  ensureCatalog?.({ combatMonsterDetailMap: data('combatMonsterDetailMap') });
+  const on = calls(put, 'score', mod, call);
+  await constants(put, 'score', mod ?? call('constants', { module: 'score' }));
   const { run } = await engine(js);
   const party = (...names) => names.map((b, i) => player(b, 200, i + 1));
   const summary = { attackDetail: 'summary' };
@@ -346,8 +350,7 @@ async function score({ js, put, player, random }) {
   await on('insensitiveValues', ['sweep', 'best', 'options'], [[undefined, undefined], [sweep, sweep[1]], [sweep, sweep[3], { epsilon: 0.02 }], [[...sweep, { value: 'x', metrics: { encountersPerHour: 100.5 } }, null], sweep[1]], [[{ value: 3, metrics: {} }, { value: 2, metrics: { encountersPerHour: 1 } }], { value: 9, metrics: { encountersPerHour: 0 } }], [sweep, { metrics: sweep[0].metrics }, { objective: 'none' }]]);
   await on('computeDeltas', ['metrics', 'baseline', 'keys'], [[undefined, undefined], [{ encountersPerHour: 110, deathsPerHour: 1 }, { encountersPerHour: 100, deathsPerHour: 0, damagePerSecond: 5 }], [{ x: '5', y: null }, { x: -2, y: 4 }, ['x', 'y', 'z']], [{ clearRatePercent: 0 }, { clearRatePercent: 1e-12 }]]);
 
-  const stats = await js('api/lib/equipmentScan/stats.js');
-  const st = calls(put, 'stats', stats);
+  const st = calls(put, 'stats', await jsModule(js, 'api/lib/equipmentScan/stats.js'), call);
   await st('incompleteBeta', ['a', 'b', 'x'], [[2, 3, 0], [2, 3, 1], [2, 3, NaN], [2, 3, 0.4], [0.5, 0.5, 0.01], [50, 0.5, 0.99], [0.2, 7, 0.9], [1, 1, 0.25], ...range(60, () => [0.1 + random() * 20, 0.1 + random() * 5, random()])]);
   await st('studentTTwoSidedP', ['t', 'df'], [[0, 5], [2.5, 5], [-2.5, 5], [1e8, 1], [NaN, 3], [Infinity, 3], [2, 0], [2, -1], ...range(60, () => [random() * 8 - 4, 1 + Math.floor(random() * 40)])]);
   await st('studentTCritical', ['alpha', 'df'], [[0.05, 5], [0.05, 1], [1e-6, 1], [1e-15, 2], [0, 5], [1, 5], [1e-17, 5], [0.05, 0], [NaN, 5], ...range(30, () => [random() * 0.3 + 1e-5, 1 + Math.floor(random() * 40)])]);
@@ -358,9 +361,17 @@ async function score({ js, put, player, random }) {
     ...range(200, (i) => { const [a, b] = pair(2 + Math.floor(random() * 39), i % 3 === 0 ? 0.5 : 12); if (i % 10 === 0) a[1] = NaN; return [a, b, { alpha: [0.05, 0.01, 0.2][i % 3], familySize: 1 + (i % 25) }]; })]);
 }
 
-async function jobs({ js, put, player }) {
-  const { runJob } = await js('api/lib/triggerSearch/runJob.js');
-  const { getTwinBackend } = await js('shared/twinEngine.js');
+/** `(job) => { metrics }` on the backend: runJob.js, or since S5 Rust's own. */
+async function jobRunner(js, data) {
+  const twin = (await js('shared/twinEngine.js')).getTwinBackend();
+  const old = await jsModule(js, 'api/lib/triggerSearch/runJob.js');
+  if (old) return (job) => old.runJob(job, twin);
+  await twin.ensureCatalog({ combatMonsterDetailMap: data('combatMonsterDetailMap') });
+  return (job) => twin.call('optimizer.job', { job });
+}
+
+async function jobs({ js, data, put, player }) {
+  const runJob = await jobRunner(js, data);
   const buildCommunityBuffs = await rule(js, 'shared/communityBuffs.js', 'buildCommunityBuffs', (call) => (extra) => call('buffs.buildCommunityBuffs', { extra }));
   const base = { extraBuffs: [], consumableCosts: null, dropCreditCosts: null, labyrinthConfig: null, zoneConfig: null, simulationTimeLimit: 0.1 * HOUR };
   const lab = (roomLevel, more) => ({ labyrinthHrid: '/monsters/siren', roomLevel, crates: ['/items/basic_coffee_crate'], ...more });
@@ -379,7 +390,7 @@ async function jobs({ js, put, player }) {
     { seed: 12, playersData: [{ ...melee, abilities: [{ hrid: '/abilities/nope', level: 1, triggers: [] }] }], zoneConfig: zoneOf('fly') },
     { seed: 13, playersData: [melee], labyrinthConfig: { ...lab(10), labyrinthHrid: '/monsters/nope' } },
     { seed: undefined, playersData: [starter], zoneConfig: zoneOf('fly'), simulationTimeLimit: 0.02 * HOUR },
-  ]) await put('optimizer.job', { job: { ...base, ...job } }, () => runJob(structuredClone({ ...base, ...job }), getTwinBackend()));
+  ]) await put('optimizer.job', { job: { ...base, ...job } }, () => runJob(structuredClone({ ...base, ...job })));
 }
 
 // -- the command line --------------------------------------------------------------------
@@ -414,4 +425,4 @@ function builds({ BUILDS, player }) {
 
 export default { 'builds.json': builds, 'js.jsonl': jsHelpers, 'math.jsonl': math, 'labyrinth.jsonl': labyrinth, 'shared.jsonl': shared, 'roi.jsonl': roi,
   'dungeon.jsonl': dungeon, 'trial.jsonl': trial, 'score.jsonl': score, 'jobs.jsonl': jobs, 'cli.jsonl': cli };
-export { COSTS, CREDIT, calls, constants, HOUR, ODD, rule, zoneOf };
+export { COSTS, CREDIT, calls, constants, HOUR, jobRunner, ODD, rule, zoneOf };

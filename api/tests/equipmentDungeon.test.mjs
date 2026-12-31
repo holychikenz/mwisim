@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { prepareEquipmentRun } from '../lib/tools/equipment.js';
-import { DUNGEON_REPORTED_METRICS, REPORTED_METRICS, reportedMetricsFor } from '../lib/triggerSearch/score.js';
+import { reportedMetricsFor } from '../lib/optimizerRules.js';
 import { scanEquipment } from '../lib/equipmentScan/scan.js';
 
 const player = { hrid: 'player1', name: 'Alice', equipment: {}, abilities: [], food: [], drinks: [] };
@@ -23,8 +23,8 @@ test('a dungeon target ranks equipment on completions per hour', () => {
   const run = prepareEquipmentRun(body);
   assert.equal(run.target.dungeon, true);
   assert.equal(run.objective, 'completionsPerHour');
-  assert.equal(reportedMetricsFor(run.target), DUNGEON_REPORTED_METRICS);
-  assert.ok(DUNGEON_REPORTED_METRICS.includes('dungeonFailuresPerHour'));
+  const shown = reportedMetricsFor(run.target);
+  assert.ok(shown.includes('completionsPerHour') && shown.includes('dungeonFailuresPerHour') && !shown.includes('encountersPerHour'));
 });
 
 test('a dungeon with priced food ranks on completions per hour of total time', () => {
@@ -41,7 +41,8 @@ test('a planet keeps encounters per hour', () => {
   const plain = prepareEquipmentRun({ players: [player], zone });
   assert.equal(plain.target.dungeon, false);
   assert.equal(plain.objective, 'encountersPerHour');
-  assert.equal(reportedMetricsFor(plain.target), REPORTED_METRICS);
+  const shown = reportedMetricsFor(plain.target);
+  assert.ok(shown.includes('encountersPerHour') && !shown.includes('completionsPerHour'));
   assert.equal(
     prepareEquipmentRun({ players: [player], zone, consumableCosts: priced }).objective,
     'effectiveEncountersPerHour'

@@ -90,6 +90,11 @@ pub fn max(a: f64, b: f64) -> f64 {
     }
 }
 
+/// `x >>> 0`.
+pub fn to_u32(x: f64) -> u32 {
+    if x.is_finite() { x.trunc().rem_euclid(4294967296.0) as u32 } else { 0 }
+}
+
 /// JS truthiness of a number.
 pub fn truthy(v: f64) -> bool {
     v != 0.0 && !v.is_nan()
@@ -635,6 +640,13 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for OrderedMap<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn to_u32_wraps_as_js_does() {
+        for (x, want) in [(0.0, 0), (5.9, 5), (-3.0, 4294967293), (-0.5, 0), (4294967301.0, 5), (1e21, 3735027712), (f64::NAN, 0), (f64::INFINITY, 0)] {
+            assert_eq!(to_u32(x), want, "{x}");
+        }
+    }
 
     #[test]
     fn pow_remembered_is_pow() {

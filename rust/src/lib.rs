@@ -20,6 +20,7 @@ pub mod heap;
 pub mod js;
 pub mod labyrinth;
 pub mod monster;
+pub mod optimizer;
 pub mod player;
 pub mod request;
 pub mod rng;
@@ -63,12 +64,16 @@ type Fail = (String, bool, Option<u32>);
 
 /// `range` makes a RangeError; an engine message spelled "TypeError: …" (as JS would
 /// throw it natively) a TypeError; anything else an Error.
-fn err_json(msg: &str, range: bool, rng_state: Option<u32>) -> String {
-    let (kind, msg) = match msg.strip_prefix("TypeError: ") {
+fn error_kind(msg: &str, range: bool) -> (&'static str, &str) {
+    match msg.strip_prefix("TypeError: ") {
         _ if range => ("RangeError", msg),
         Some(m) => ("TypeError", m),
         None => ("Error", msg),
-    };
+    }
+}
+
+fn err_json(msg: &str, range: bool, rng_state: Option<u32>) -> String {
+    let (kind, msg) = error_kind(msg, range);
     format!(
         "{{\"ok\":false,\"error\":{},\"errorKind\":\"{kind}\"{}}}",
         serde_json::to_string(msg).unwrap_or_else(|_| "\"error\"".into()),
@@ -167,9 +172,12 @@ pub fn run(data: &GameData, request: &str, progress: Option<&mut dyn FnMut(f64)>
     }
 }
 
-fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut(f64)>) -> Result<String, Fail> {
-    // Request shape, kind and buff strictness are the twin's own refusals: JS would have run.
-    let twin_only = |m: String| (m, false, None);
+/// Request shape, kind and buff strictness are the twin's own refusals: JS would have run.
+fn twin_only(m: String) -> Fail {
+    (m, false, None)
+}
+
+fn run_inner(data: &GameData, request: &str, progress: Option<&mut dyn FnMut(f64)>) -> Result<String, Fail> {
     #[derive(serde::Deserialize)]
     struct KindOnly {
         kind: String,
@@ -181,6 +189,47 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         }
     }
     let req: Request = serde_json::from_str(request).map_err(|e| twin_only(format!("twin request: {e}")))?;
+    let summaries = req.reply.is_some(); // `passes` refuses any but "summaries"
+    let mut results = Vec::new();
+    let (state, trace) = passes(data, &req, progress, &mut |result| {
+        let result = result.to_json();
+        results.push(if summaries {
+            let result = serde_json::from_str(&result).map_err(|e| twin_only(format!("twin: {e}")))?;
+            trial_stats::extract_trial_summary(&result).to_string()
+        } else {
+            result
+        });
+        Ok(())
+    })?;
+    if req.total_runs.is_some() {
+        let parsed = results.iter().map(|r| serde_json::from_str(r)).collect::<Result<Vec<_>, _>>().map_err(|e| twin_only(format!("twin: {e}")))?;
+        let whole = dungeon_runs::merge_sim_results(parsed).and_then(dungeon_runs::add_run_idle_time);
+        results = vec![whole.map_err(|e| (e.message().0, false, Some(state)))?.to_string()];
+    }
+
+    let mut out = String::with_capacity(4096);
+    out.push_str("{\"ok\":true,\"rngState\":");
+    out.push_str(&state.to_string());
+    if let Some(t) = trace {
+        out.push_str(",\"trace\":[");
+        out.push_str(&t);
+        out.push(']');
+    }
+    if req.iterations.is_some() {
+        out.push_str(",\"simResults\":[");
+        out.push_str(&results.join(","));
+        out.push(']');
+    } else {
+        out.push_str(",\"simResult\":");
+        out.push_str(&results[0]);
+    }
+    out.push('}');
+    Ok(out)
+}
+
+/// Simulate `req`, handing `keep` the result of each pass: a trial's iterations, a dungeon's batches of runs, else the one.
+/// Answers the random stream's end state and the trace, if one was asked for.
+pub(crate) fn passes(data: &GameData, req: &Request, mut progress: Option<&mut dyn FnMut(f64)>, keep: &mut dyn FnMut(&mut sim_result::SimResult) -> Result<(), Fail>) -> Result<(u32, Option<String>), Fail> {
     // Zone and GuildTrial constructors throw in JS too, and draw nothing first.
     let at_start = |(m, r): (String, bool)| (m, r, Some(req.rng_state));
     let kind = req.kind.as_str();
@@ -233,11 +282,11 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         Some("summary") => true,
         Some(d) => return Err(twin_only(format!("twin: attackDetail must be \"histogram\" or \"summary\", got {d:?}"))),
     };
-    let summaries = match req.reply.as_deref() {
-        None => false,
-        Some("summaries") if trial_req.is_some() => true,
+    match req.reply.as_deref() {
+        None => {}
+        Some("summaries") if trial_req.is_some() => {}
         Some(r) => return Err(twin_only(format!("twin: reply may only be \"summaries\", of a trial, got {r:?}"))),
-    };
+    }
     let limit = if trial_req.is_some() { TRIAL_DURATION_NS } else { req.simulation_time_limit.unwrap_or(f64::NAN) };
     let run_limits = match &req.run_limits {
         None => None,
@@ -257,7 +306,6 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
     // iteration as shared/guildTrialRuns.js does; `total_runs` is a pass per batch of runs; any other request is one pass.
     let batch = req.iterations.is_some();
     let mut state = req.rng_state;
-    let mut results = Vec::new();
     let mut trace_out = None;
     let mut runs_done = 0.0;
     for it in 0..batches.as_ref().map_or(req.iterations.unwrap_or(1), |(plan, _)| plan.len() as u32) {
@@ -291,13 +339,7 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             return Err((m, r, Some(sim.rng.a)));
         }
         state = sim.rng.a;
-        let result = sim.sim_result.to_json();
-        results.push(if summaries {
-            let result = serde_json::from_str(&result).map_err(|e| twin_only(format!("twin: {e}")))?;
-            trial_stats::extract_trial_summary(&result).to_string()
-        } else {
-            result
-        });
+        keep(&mut sim.sim_result)?;
         if sim.trace.is_some() {
             trace_out = Some(sim.trace_out.join(","));
         }
@@ -313,30 +355,7 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             }
         }
     }
-    if batches.is_some() {
-        let parsed = results.iter().map(|r| serde_json::from_str(r)).collect::<Result<Vec<_>, _>>().map_err(|e| twin_only(format!("twin: {e}")))?;
-        let whole = dungeon_runs::merge_sim_results(parsed).and_then(dungeon_runs::add_run_idle_time);
-        results = vec![whole.map_err(|e| (e.message().0, false, Some(state)))?.to_string()];
-    }
-
-    let mut out = String::with_capacity(4096);
-    out.push_str("{\"ok\":true,\"rngState\":");
-    out.push_str(&state.to_string());
-    if let Some(t) = trace_out {
-        out.push_str(",\"trace\":[");
-        out.push_str(&t);
-        out.push(']');
-    }
-    if batch {
-        out.push_str(",\"simResults\":[");
-        out.push_str(&results.join(","));
-        out.push(']');
-    } else {
-        out.push_str(",\"simResult\":");
-        out.push_str(&results[0]);
-    }
-    out.push('}');
-    Ok(out)
+    Ok((state, trace_out))
 }
 
 /// `player_details`: each player as a zone run builds it at combat start (create_player with

@@ -63,6 +63,21 @@ impl J {
     }
 }
 
+/// What `write` and then parsing would give.
+impl From<J> for serde_json::Value {
+    fn from(j: J) -> Self {
+        match j {
+            J::Undef => "@undefined".into(),
+            J::Null => Self::Null,
+            J::Bool(b) => b.into(),
+            J::Num(x) => crate::api::num(x),
+            J::Str(s) => s.into(),
+            J::Arr(all) => all.into_iter().map(Self::from).collect(),
+            J::Obj(all) => all.into_iter().map(|(k, v)| (k, Self::from(v))).collect(),
+        }
+    }
+}
+
 pub fn opt_num(v: Option<f64>) -> J {
     match v {
         Some(x) => J::Num(x),
@@ -656,8 +671,14 @@ impl SimResult {
         self.trial_final_tier_hp_removed_frac = 1.0;
     }
 
-    /// Moves the stat snapshot out rather than copying it, so call this once, at the end of the run.
     pub fn to_json(&mut self) -> String {
+        let mut out = String::new();
+        self.tree().write(&mut out);
+        out
+    }
+
+    /// Moves the stat snapshot out rather than copying it, so call this once, at the end of the run.
+    pub fn tree(&mut self) -> J {
         let n = |m: &OMap<f64>| m.to_j(|v| J::Num(*v));
         let nn = |m: &OMap<OMap<f64>>| m.to_j(|v| n(v));
         let summary = self.attack_summary;
@@ -771,9 +792,7 @@ impl SimResult {
         if let Some((c, f)) = self.dungeon_run_gap_ns {
             o.push(("dungeonRunGapNs".into(), J::Obj(vec![("completed".into(), J::Num(c)), ("failed".into(), J::Num(f))])));
         }
-        let mut out = String::new();
-        J::Obj(o).write(&mut out);
-        out
+        J::Obj(o)
     }
 }
 

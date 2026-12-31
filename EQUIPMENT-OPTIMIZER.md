@@ -178,9 +178,9 @@ the paired design is for.
 ## 6. What it reuses
 
 Unchanged, by import: `triggerSearch/pool.js` (worker pool and job translation),
-`poolWorker.js` (seeded RNG, scoring in the worker), `score.js`
-(`scoreSimResult`, `computeDeltas`, `coefficientOfVariation`, `REPORTED_METRICS`,
-`defaultObjective`), `rust/src/costs.rs`, and `buildExtraBuffs` from
+`poolWorker.js`, `rust/src/optimizer/job.rs` (one seeded job, scored where it
+ran), `rust/src/optimizer/score.rs` (metrics, objectives, ranking, deltas),
+`rust/src/costs.rs`, and `buildExtraBuffs` from
 `api/lib/target.js`. None of that machinery ever knew what a trigger was; the
 job shape is `{ id, playersData, zoneConfig, extraBuffs, consumableCosts,
 simulationTimeLimit, seed }` and enhancement levels ride inside the DTO.

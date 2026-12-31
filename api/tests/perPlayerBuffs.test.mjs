@@ -163,7 +163,7 @@ test('a set that states guildShrines round-trips it', () => {
 
 test('two players in one party can carry different buffs', () => {
   // derivePlayerBounds builds the Player exactly as the simulation will
-  // (api/lib/triggerSearch/poolWorker.js), so it is the cheapest place to prove
+  // (rust/src/optimizer/job.rs), so it is the cheapest place to prove
   // the DTO's own extraBuffs survive. The Spirit shrine is the lever because
   // it moves maxHitpoints, which bounds reports directly.
   const buffed = realDTO('player1');

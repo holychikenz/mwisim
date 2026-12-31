@@ -11,6 +11,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { callText, catalogText, readReply } from '../../../shared/twinEngine.js';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const NATIVE_BIN = join(ROOT, 'rust', 'target', 'release', 'csim-native');
 const DATA_DIR = join(ROOT, 'src', 'combatsimulator', 'data');
@@ -49,6 +51,7 @@ export function nativeBackend({ stallMs = STALL_MS } = {}) {
   let nextId = 1;
   const pending = new Map();
   let stallTimer = null;
+  let catalog = new Set(); // the maps this child has
 
   // Re-armed on every chunk of output and every send; only silence while busy fires it.
   const watch = () => {
@@ -72,6 +75,7 @@ export function nativeBackend({ stallMs = STALL_MS } = {}) {
     for (const p of pending.values()) p.reject(err);
     pending.clear();
     child = null;
+    catalog = new Set();
     watch();
   };
 
@@ -128,6 +132,14 @@ export function nativeBackend({ stallMs = STALL_MS } = {}) {
   return {
     /** `onProgress(x)` gets the child's heartbeats: the progress fraction, or a batch's completed iterations. */
     run: async (json, onProgress) => { await checkPow(); return send(json, onProgress); },
+    /** One function of rust/src/api.rs, and game-data maps for it: bindCalls (shared/twinEngine.js), async. */
+    call: async (fn, args) => { await checkPow(); return readReply(await send(`{"call":${callText(fn, args)}}`)); },
+    ensureCatalog: async (maps) => {
+      const missing = Object.entries(maps).filter(([name]) => !catalog.has(name));
+      if (!missing.length) return;
+      readReply(await send(`{"call":${catalogText(Object.fromEntries(missing))}}`));
+      for (const [name] of missing) catalog.add(name);
+    },
     /** Spawn the child and run the pow guard; rejects when either fails. */
     check: checkPow,
     selftest: (json) => send(`{"selftest":${json}}`),

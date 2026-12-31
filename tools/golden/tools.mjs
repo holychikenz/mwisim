@@ -1,7 +1,7 @@
 // The optimiser: what each tool answers (plan.jsonl), its helpers on their own (optimizer.jsonl), and
 // whole runs written down job by job (tool-*.json), which Rust replays without the engine.
 
-import { calls, constants, COSTS, CREDIT, HOUR, ODD, rule, zoneOf } from './cases.mjs';
+import { calls, constants, COSTS, CREDIT, HOUR, jobRunner, ODD, rule, zoneOf } from './cases.mjs';
 
 const TOOLS = { triggers: 'triggers', equipment: 'equipment', loadout: 'loadout', abilities: 'abilities', progress: 'progress', swaps: 'swaps', 'lab-run': 'labRun', 'lab-build': 'labBuild' };
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -151,11 +151,10 @@ async function transcript({ name, tool, body, answer, lib, indexOf }) {
 async function transcripts(ctx, path, list) {
   const { js, data, encode } = ctx;
   const lib = await loaded(js, data);
-  const { runJob } = await js('api/lib/triggerSearch/runJob.js');
-  const { getTwinBackend } = await js('shared/twinEngine.js');
+  const runJob = await jobRunner(js, data);
   const engine = async (job) => {
     try {
-      const { metrics } = await runJob(job, getTwinBackend());
+      const { metrics } = await runJob(job);
       return { id: job.id, metrics: path.startsWith('lab-') ? { clearRatePercent: metrics.clearRatePercent, clearsPerHour: metrics.clearsPerHour } : metrics }; // all these two read
     } catch (error) { return { id: job.id, error: error?.message || String(error) }; }
   };

@@ -1,6 +1,6 @@
 // =============================================================================
 // Drop credit — the consumables a run drops offset its consumable bill in every
-// effective rate: score.js (opt-in, byte-identical without it), the
+// effective rate: the optimiser's in rust/src/optimizer/score.rs; here the
 // equipment route's gating, and the UI's pricing layer, breakdown and bear preset.
 //
 // Run from api/:  npm test
@@ -11,7 +11,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { MIN_CLOCK_DIVISOR, consumableClass, effectiveRatePerHour } from '../../ui/src/engine.js';
-import { rankResults, scoreSimResult } from '../lib/triggerSearch/score.js';
 import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import {
   BEAR_ZONE_ZEROED,
@@ -32,45 +31,6 @@ const bear = (encounters, kills) => ({
   combatDropQuantity: { player1: 0 }, debuffOnLevelGap: { player1: 0 }, consumablesUsed: { player1: { '/items/donut': 120 } },
 });
 const COSTS = { '/items/donut': 30 }; // 120 donuts an hour: a 3600 s bill
-
-test('scoreSimResult: without the table the output is byte-identical; with it, the breakdown and the net rate', () => {
-  const off = scoreSimResult(bear(110, 10), { consumableCosts: COSTS });
-  assert.equal(JSON.stringify(scoreSimResult(bear(110, 10), { consumableCosts: COSTS, dropCreditCosts: null })), JSON.stringify(off));
-  assert.equal(off.effectiveEncountersPerHour, effectiveRatePerHour(110, 3600));
-  assert.equal('dropCreditSecondsPerHour' in off, false);
-  assert.equal('netConsumableSecondsPerHour' in off, false);
-
-  const on = scoreSimResult(bear(110, 10), { consumableCosts: COSTS, dropCreditCosts: { '/items/sugar': 1 } });
-  assert.equal(on.consumableSecondsPerHour, 3600, 'the bill itself is unchanged');
-  assert.equal(on.dropCreditSecondsPerHour, 600, '10 bears × 60 sugar × 1 s');
-  assert.equal(on.netConsumableSecondsPerHour, 3000);
-  assert.equal(on.effectiveEncountersPerHour, 110 / (1 + 3000 / 3600));
-});
-
-test('the credit reported is the credit itself, each member\'s own as a plain mean over the roster; the floor is flagged', () => {
-  // One player past the floor: 600 sugar at 20 s is 12000 s against a 3600 s bill, but the net stops at the floor.
-  const floored = scoreSimResult(bear(110, 10), { consumableCosts: COSTS, dropCreditCosts: { '/items/sugar': 20 } });
-  assert.equal(floored.dropCreditSecondsPerHour, 12000, 'not bill − net, which the floor bends to 6840');
-  assert.equal(floored.netConsumableSecondsPerHour, (MIN_CLOCK_DIVISOR - 1) * 3600);
-  assert.equal(floored.dropCreditFloored, true);
-  assert.equal(floored.effectiveEncountersPerHour, 110 / MIN_CLOCK_DIVISOR);
-  assert.equal('dropCreditFloored' in scoreSimResult(bear(110, 10), { consumableCosts: COSTS, dropCreditCosts: { '/items/sugar': 1 } }), false);
-  // Two members on the same kills, 300 sugar each; only player1 ate. The mean rule's bill − net would say 335 s.
-  const pair = { ...bear(110, 10), numberOfPlayers: 2, manaUsed: { player1: 0, player2: 0 },
-    dropRateMultiplier: { player1: 1, player2: 1 }, combatDropQuantity: { player1: 0, player2: 0 } };
-  const party = scoreSimResult(pair, { consumableCosts: COSTS, dropCreditCosts: { '/items/sugar': 1 } });
-  assert.equal(party.dropCreditSecondsPerHour, 300);
-  assert.equal('dropCreditFloored' in party, false);
-});
-
-test('credit can flip a ranking: the build that kills more bears wins once their sugar counts', () => {
-  const rank = (opts) => rankResults([
-    { id: 'faster', metrics: scoreSimResult(bear(110, 10), opts) },
-    { id: 'more bears', metrics: scoreSimResult(bear(100, 60), opts) },
-  ], { objective: 'effectiveEncountersPerHour' }).map((entry) => entry.id);
-  assert.deepEqual(rank({ consumableCosts: COSTS }), ['faster', 'more bears']); // 55 against 50
-  assert.deepEqual(rank({ consumableCosts: COSTS, dropCreditCosts: { '/items/sugar': 1 } }), ['more bears', 'faster']); // 100 against 60
-});
 
 test('the credit table rides beside a known bill — a cost table, or a party that slots nothing — never into a labyrinth', () => {
   const player = { hrid: 'player1', equipment: {}, abilities: [], food: [], drinks: [] };

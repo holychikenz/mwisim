@@ -106,7 +106,7 @@ pub fn party_consumable_seconds(consumables_used: &Value, costs: &Value, players
     party
 }
 
-/// A bill less drop credit, in seconds over a whole run.
+/// A bill less drop credit, in seconds over a whole run (in a [`PartyBill`], per hour).
 pub struct NetBill {
     /// Negative when the drops are worth more than the food.
     pub seconds: f64,
@@ -170,6 +170,41 @@ pub fn drop_credit_seconds(sim: &Value, monsters: &Value, credit_costs: &Value, 
         drops.iter().filter_map(|(item, amount)| known_cost(credit_costs.get(*item)).map(|each| each * amount)).fold(0.0, |sum, s| sum + s)
     };
     players.iter().map(|player| (player.clone(), num(own(player)))).collect::<Map<_, _>>().into()
+}
+
+/// What a run's eating comes to, per hour of its combat.
+pub struct PartyBill {
+    pub units: f64,
+    pub units_by_item: OrderedMap<f64>,
+    pub seconds: f64,
+    pub time_share: f64,
+    pub priced: Vec<String>,
+    pub unpriced: Vec<String>,
+    /// With drop credit.
+    pub net: Option<NetBill>,
+}
+
+impl PartyBill {
+    /// `rate`, per hour of combat, on the real clock: the net bill's when there is one.
+    pub fn on_clock(&self, rate: f64) -> f64 {
+        self.net.as_ref().map_or_else(|| effective_rate_per_hour(rate, self.seconds), |net| effective_net_rate_per_hour(rate, net.seconds))
+    }
+}
+
+/// Everything the zone results and the optimiser's scoring say about what a run of `hours` ate. `drops`, for drop credit: the
+/// SimResult whose kills dropped them, the monsters' detail map, and `{ item: seconds each }`.
+pub fn party_bill(consumables_used: &Value, costs: &Value, drops: Option<(&Value, &Value, &Value)>, players: &[String], hours: f64) -> PartyBill {
+    let per_hour = |x: f64| if hours > 0.0 { x / hours } else { 0.0 };
+    let mut tally = sum_consumables_used(consumables_used);
+    tally.by_item.0.iter_mut().for_each(|(_, used)| *used = per_hour(*used));
+    let bill = party_consumable_seconds(consumables_used, costs, players, hours);
+    let seconds = per_hour(bill.seconds);
+    let net = drops.map(|(sim, monsters, credit_costs)| {
+        let credit = drop_credit_seconds(sim, monsters, credit_costs, &roster(players, consumables_used));
+        let net = party_net_consumable_seconds(consumables_used, costs, &credit, players, hours);
+        NetBill { seconds: per_hour(net.seconds), credit: per_hour(net.credit), floored: net.floored }
+    });
+    PartyBill { units: per_hour(tally.total), units_by_item: tally.by_item, seconds, time_share: consumable_time_share(seconds), priced: bill.priced, unpriced: bill.unpriced, net }
 }
 
 #[cfg(test)]

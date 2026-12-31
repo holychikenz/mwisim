@@ -252,7 +252,7 @@ export function deriveLabyrinthEnemyBounds(monsterHrid, roomLevel) {
  */
 export function derivePlayerBounds(playerDTOs, { zoneBuffs = [], extraBuffs = [] } = {}) {
   const dtos = playerDTOs || [];
-  // Same composition the simulation itself will use (poolWorker.js): extraBuffs
+  // Same composition the simulation itself will use (rust/src/optimizer/job.rs): extraBuffs
   // as the party's, concatenated with each DTO's own (shrines and seals), so the
   // ceilings a threshold is expressed against are the ceilings the build has.
   let details;

@@ -83,7 +83,7 @@ function SummaryStats({ results, monsters, pricing, zones }) {
     // every cleared wave as an encounter — so "encounters per hour" there is
     // waves per hour, a number nobody is chasing. Show completed runs instead,
     // over the full simulated time: the same rate the trigger optimiser ranks a
-    // dungeon on (api/lib/triggerSearch/score.js dungeonMetrics) and the All
+    // dungeon on (rust/src/optimizer/score.rs) and the All
     // Zones sweep reports as Clears/h.
     const dungeon = !!results.isDungeon;
     const ratePerHour = dungeon

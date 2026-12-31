@@ -7,7 +7,7 @@
 // It stays JavaScript because it is about a JavaScript global: SCLIRoster seeds
 // Math.random before it calls csim (api/lib/triggerSearch/rng.js) and expects the
 // engine to draw from that stream. It can go once SCLIRoster passes a seed to
-// Rust's `run` instead, and csim's own callers do (the optimiser does from S5).
+// Rust's `run` instead, and csim's own callers do (the optimiser's jobs do: rust/src/optimizer/job.rs).
 //
 // The twin TAKES OVER THE JS RANDOM STREAM rather than being given a seed:
 // under a seeded Math.random (api/lib/determinism.mjs mulberry32, whose whole
@@ -74,24 +74,29 @@ export const ERROR_KINDS = { Error, TypeError, RangeError };
 // JSON has no undefined, NaN, infinities or -0; rust/src/api.rs spells them the same way.
 const spell = (_key, v) => (v === undefined ? '@undefined' : typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0)) ? `@${Object.is(v, -0) ? '-0' : v}` : v);
 
+/** One function call as rust/src/api.rs reads it, and what its reply says: a value, or an error to throw. */
+export const callText = (fn, args = {}) => JSON.stringify({ fn, args }, spell);
+export function readReply(text) {
+  const reply = JSON.parse(text);
+  if (reply.ok) return reviveTwinResult(reply.value);
+  const error = new (ERROR_KINDS[reply.errorKind] ?? Error)(reply.error);
+  if (reply.status !== undefined) Object.assign(error, { status: reply.status, extra: reviveTwinResult(reply.extra) });
+  throw error;
+}
+/** The call that hands over game-data maps. Plain JSON, and megabytes of it: no spell(). */
+export const catalogText = (maps) => JSON.stringify({ fn: 'catalog.load', args: { maps } });
+
 /** rust/src/api.rs on one wasm instance, from its `call(json) -> json`: `{ call, ensureCatalog }`. */
 export function bindCalls(raw) {
-  const send = (request) => {
-    const reply = JSON.parse(raw(request));
-    if (reply.ok) return reviveTwinResult(reply.value);
-    const error = new (ERROR_KINDS[reply.errorKind] ?? Error)(reply.error);
-    if (reply.status !== undefined) Object.assign(error, { status: reply.status, extra: reviveTwinResult(reply.extra) });
-    throw error;
-  };
   const sent = new Set();
   return {
     /** Call one function of api.rs; what it throws in Rust is thrown here. */
-    call: (fn, args = {}) => send(JSON.stringify({ fn, args }, spell)),
+    call: (fn, args) => readReply(raw(callText(fn, args))),
     /** Hand over game-data maps, `{ itemDetailMap, … }`, each once per instance. */
     ensureCatalog(maps) {
       const missing = Object.entries(maps).filter(([name]) => !sent.has(name));
       if (!missing.length) return;
-      send(JSON.stringify({ fn: 'catalog.load', args: { maps: Object.fromEntries(missing) } })); // plain JSON, and megabytes of it: no spell()
+      readReply(raw(catalogText(Object.fromEntries(missing))));
       for (const [name] of missing) sent.add(name);
     },
   };

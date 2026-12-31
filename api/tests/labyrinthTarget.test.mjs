@@ -6,12 +6,11 @@
 // The optimisers gained a second kind of fight. Most of the machinery did not
 // need to know — the pool, the funnel, the paired statistics and the ranking are
 // all indifferent to what is being simulated — so these tests concentrate on the
-// four places where the two kinds genuinely differ, and on the one place where
+// places where the two kinds genuinely differ, and on the one place where
 // getting it wrong would be invisible:
 //
 //   * target      — what a valid target is, and what is done to the DTOs
-//   * scoring     — clears, timeouts and the completion chance, including which
-//                   attempts count toward the denominator
+//   * scoring     — rust/src/optimizer/score.rs
 //   * saturation  — clear rate is bounded at BOTH ends, and a run pinned against
 //                   either can only report ties. This is the invisible one: a
 //                   saturated table looks exactly like a measured table of
@@ -37,16 +36,6 @@ import {
   targetPlayerDTOs,
 } from '../lib/target.js';
 
-import {
-  LABYRINTH_REPORTED_METRICS,
-  REPORTED_METRICS,
-  computeDeltas,
-  defaultObjective,
-  objectiveSaturation,
-  reportedMetricsFor,
-  scoreSimResult,
-} from '../lib/triggerSearch/score.js';
-
 import { deriveBounds, deriveLabyrinthEnemyBounds } from '../lib/triggerSearch/bounds.js';
 import {
   LABYRINTH_CONSUMABLE_REASON,
@@ -55,7 +44,6 @@ import {
 } from '../lib/triggerSearch/params.js';
 import { scanEquipment } from '../lib/equipmentScan/scan.js';
 
-const ONE_HOUR_NS = 60 * 60 * 1e9;
 const CYCLOPS = '/monsters/cyclops';
 
 // -- target ------------------------------------------------------------------
@@ -188,132 +176,7 @@ test('stripConsumables leaves equipment and abilities alone', () => {
   assert.deepEqual(dto.food, [null, null, null]);
 });
 
-// -- scoring -----------------------------------------------------------------
-
-/** A minimal labyrinth SimResult: `n` of each outcome over `hours`. */
-function labSimResult({ wins = 0, deaths = 0, timeouts = 0, hours = 1, attemptCount = null } = {}) {
-  const outcomes = [
-    ...Array.from({ length: wins }, () => ({ outcome: 'win' })),
-    ...Array.from({ length: deaths }, () => ({ outcome: 'death' })),
-    ...Array.from({ length: timeouts }, () => ({ outcome: 'timeout' })),
-  ];
-  return {
-    isLabyrinth: true,
-    simulatedTime: hours * ONE_HOUR_NS,
-    encounters: wins,
-    labyAttemptCount: attemptCount ?? outcomes.length,
-    labRoomOutcomes: outcomes,
-    manaUsed: { player1: 0 },
-    deaths: { player1: deaths },
-  };
-}
-
-test('scoreSimResult reports clears, timeouts and the completion chance', () => {
-  const metrics = scoreSimResult(labSimResult({ wins: 30, deaths: 5, timeouts: 5, hours: 2 }));
-  assert.equal(metrics.labyrinthAttempts, 40);
-  assert.equal(metrics.clearRatePercent, 75);
-  assert.equal(metrics.clearsPerHour, 15);
-  assert.equal(metrics.roomDeathsPerHour, 2.5);
-  assert.equal(metrics.timeoutsPerHour, 2.5);
-  assert.equal(metrics.attemptsPerHour, 20);
-});
-
-test('the clear rate counts RESOLVED rooms, not every room the engine spawned', () => {
-  // labyAttemptCount includes the room still in progress when the window closed,
-  // which is unfinished rather than failed. Counting it would bias the clear rate
-  // downward — and the whole point of the figure is that a player can read it as
-  // the game's own completion chance.
-  const metrics = scoreSimResult(labSimResult({ wins: 9, deaths: 1, attemptCount: 11 }));
-  assert.equal(metrics.labyrinthAttempts, 10);
-  assert.equal(metrics.clearRatePercent, 90);
-});
-
-test('scoring falls back to the coarse pair when no room resolved', () => {
-  // An engine build without the outcome log, or a window shorter than one
-  // attempt. Reporting a clear rate of zero would read as total failure rather
-  // than as an absence of measurement, so fall back rather than invent.
-  const metrics = scoreSimResult({
-    isLabyrinth: true,
-    simulatedTime: ONE_HOUR_NS,
-    encounters: 3,
-    labyAttemptCount: 4,
-    labRoomOutcomes: [],
-    manaUsed: { player1: 0 },
-  });
-  assert.equal(metrics.labyrinthAttempts, 4);
-  assert.equal(metrics.clearRatePercent, 75);
-  assert.equal(metrics.timeoutsPerHour, 1);
-});
-
-test('a zone result carries no labyrinth metrics at all', () => {
-  // Absent rather than zero: four zeroes look exactly like a measurement of
-  // something, and this table is read by people deciding where to spend levels.
-  const metrics = scoreSimResult({
-    simulatedTime: ONE_HOUR_NS,
-    encounters: 100,
-    manaUsed: { player1: 0 },
-  });
-  assert.equal(metrics.clearRatePercent, undefined);
-  assert.equal(metrics.labyrinthAttempts, undefined);
-  assert.equal(metrics.encountersPerHour, 100);
-});
-
-test('the objective and the reported metrics follow the target', () => {
-  assert.equal(defaultObjective({ labyrinth: true }), 'clearRatePercent');
-  assert.equal(defaultObjective({ labyrinth: true, consumableCostsKnown: true }), 'clearRatePercent');
-  assert.equal(defaultObjective({ consumableCostsKnown: true }), 'effectiveEncountersPerHour');
-  assert.equal(defaultObjective({}), 'encountersPerHour');
-
-  assert.equal(reportedMetricsFor({ kind: 'labyrinth' }), LABYRINTH_REPORTED_METRICS);
-  assert.equal(reportedMetricsFor({ kind: 'zone' }), REPORTED_METRICS);
-  // Not a superset: encounters and the consumable bill mean nothing in a
-  // labyrinth, and printing them beside a clear rate invites a comparison with
-  // zone figures they have no relation to.
-  assert.ok(!LABYRINTH_REPORTED_METRICS.includes('encountersPerHour'));
-  assert.ok(!LABYRINTH_REPORTED_METRICS.includes('consumableSecondsPerHour'));
-  assert.ok(LABYRINTH_REPORTED_METRICS.includes('clearRatePercent'));
-});
-
-test('computeDeltas covers the objective whichever target produced it', () => {
-  // search.js reads deltas[objective] directly, so a labyrinth objective missing
-  // from the map would silently become an undefined margin — a row reporting no
-  // improvement because nobody computed one.
-  const deltas = computeDeltas(
-    scoreSimResult(labSimResult({ wins: 8, deaths: 2 })),
-    scoreSimResult(labSimResult({ wins: 6, deaths: 4 }))
-  );
-  assert.equal(deltas.clearRatePercent.value, 20);
-  assert.ok(Math.abs(deltas.clearRatePercent.pct - 20 / 60) < 1e-9);
-
-  // The reverse direction is the one that keeps zone payloads honest: a key
-  // NEITHER side carries is skipped rather than reported as a zero delta, so a
-  // zone run does not acquire four labyrinth rows that look like measurements.
-  // (A labyrinth run does still carry the zone rates — encounters ARE clears in
-  // there, and the consumable bill is a truthful zero — so the skip only ever
-  // fires in this direction.)
-  const zoneDeltas = computeDeltas(
-    scoreSimResult({ simulatedTime: ONE_HOUR_NS, encounters: 110, manaUsed: { player1: 0 } }),
-    scoreSimResult({ simulatedTime: ONE_HOUR_NS, encounters: 100, manaUsed: { player1: 0 } })
-  );
-  assert.equal(zoneDeltas.encountersPerHour.value, 10);
-  assert.equal(zoneDeltas.clearRatePercent, undefined);
-  assert.equal(zoneDeltas.timeoutsPerHour, undefined);
-});
-
 // -- saturation --------------------------------------------------------------
-
-test('clear rate saturates at BOTH ends, and the two are named', () => {
-  // Measured on a real level-146 magic build against the cyclops: clear rate is
-  // 100% at room levels 60-140 and 0% at 300, and only the band between them
-  // measures anything. Both ends produce a table of ties; they want opposite
-  // advice, so a boolean would have been the wrong shape.
-  assert.equal(objectiveSaturation('clearRatePercent', 100), 'ceiling');
-  assert.equal(objectiveSaturation('clearRatePercent', 0), 'floor');
-  assert.equal(objectiveSaturation('clearRatePercent', 97.3), null);
-  // Only a bounded objective can saturate.
-  assert.equal(objectiveSaturation('encountersPerHour', 0), null);
-  assert.equal(objectiveSaturation('clearRatePercent', NaN), null);
-});
 
 test('a scan that clears every attempt reports saturation, not inconclusiveness', async () => {
   // The distinction is the point. Both tables are ties, but "we could not tell"

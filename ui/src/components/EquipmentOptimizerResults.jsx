@@ -607,8 +607,8 @@ export function EquipmentOptimizerResults({
           }
         >
           <Text size="sm">
-            {/* A dungeon rate has a floor but no ceiling (score.js
-                objectiveSaturation), so only the floor needs its own words. */}
+            {/* A dungeon rate has a floor but no ceiling (score.rs
+                objective_saturation), so only the floor needs its own words. */}
             {dungeon
               ? 'The party finishes no dungeon run on any replicate, with or without any of these enhancements, so every row below is necessarily a tie. Lower the difficulty tier to one you sometimes finish, and scan there.'
               : saturated === 'ceiling'

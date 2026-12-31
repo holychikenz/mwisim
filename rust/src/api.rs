@@ -1,9 +1,10 @@
-//! One synchronous function call as JSON text, for everything that is not a simulation (that is lib.rs `run`):
+//! One synchronous function call as JSON text, for everything but a simulation's whole result (that is lib.rs `run`):
 //!   `{"fn":name,"args":{…}}` -> `{"ok":true,"value":…}` or `{"ok":false,"error","errorKind","status"?,"extra"?}`.
 //! undefined, NaN and the infinities travel as "@undefined", "@NaN", "@Infinity" and "@-Infinity", both ways (shared/wasm.js).
 
 use crate::catalog::Catalog;
 use crate::data::GameData;
+use crate::optimizer::{job, score, stats};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -22,6 +23,15 @@ pub enum Failure {
 }
 
 impl Failure {
+    /// What the engine threw (lib.rs `error_kind`).
+    pub fn thrown(message: String, range: bool) -> Failure {
+        match crate::error_kind(&message, range) {
+            ("RangeError", m) => Failure::Range(m.into()),
+            ("TypeError", m) => Failure::Type(m.into()),
+            (_, m) => Failure::Error(m.into()),
+        }
+    }
+
     /// Its message as lib.rs `run` reports it, and whether it is a RangeError.
     pub fn message(self) -> (String, bool) {
         match self {
@@ -39,7 +49,7 @@ pub struct Session {
 }
 
 /// Never panics on bad input.
-pub fn call(_data: Option<&GameData>, session: &mut Session, request: &str) -> String {
+pub fn call(data: Option<&GameData>, session: &mut Session, request: &str) -> String {
     #[derive(serde::Deserialize)]
     struct Call {
         #[serde(rename = "fn")]
@@ -49,7 +59,7 @@ pub fn call(_data: Option<&GameData>, session: &mut Session, request: &str) -> S
     }
     let answer = serde_json::from_str::<Call>(request)
         .map_err(|e| Failure::Error(format!("csim call: {e}")))
-        .and_then(|c| dispatch(session, &c.name, c.args));
+        .and_then(|c| dispatch(data, session, &c.name, c.args));
     match answer {
         Ok(value) => json!({ "ok": true, "value": value }),
         Err(Failure::Refusal { message, status, extra }) => json!({ "ok": false, "error": message, "errorKind": "Error", "status": status, "extra": extra }),
@@ -60,7 +70,7 @@ pub fn call(_data: Option<&GameData>, session: &mut Session, request: &str) -> S
     .to_string()
 }
 
-fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> Result<Value, Failure> {
+fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args: Map<String, Value>) -> Result<Value, Failure> {
     let each = |key: &str, f: &dyn Fn(f64) -> Value| Ok(Value::Array(numbers(&args, key)?.into_iter().map(f).collect()));
     match name {
         "constants" => constants(text(&args, "module")?),
@@ -102,7 +112,7 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
         "costs.isKnownCost" => Ok(costs::known_cost(args.get("value")).is_some().into()),
         "costs.sumConsumablesUsed" => {
             let tally = costs::sum_consumables_used(of(&args, "consumablesUsed"));
-            Ok(json!({ "byItem": tally.by_item.iter().map(|(k, v)| (k.clone(), num(*v))).collect::<Map<_, _>>(), "total": num(tally.total) }))
+            Ok(json!({ "byItem": number_map(&tally.by_item), "total": num(tally.total) }))
         }
         "costs.consumableSecondsUsed" => Ok(bill_json(costs::consumable_seconds_used(args.get("byItem"), of(&args, "costs")))),
         "costs.partyConsumableSeconds" => {
@@ -180,12 +190,6 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             let players = strings(args.get("playerHridSet"), "playerHridSet")?;
             Ok(num(trial_stats::sum_damage_to_enemies(of(&args, "attacks"), text(&args, "sourceHrid")?, &players.iter().map(String::as_str).collect::<Vec<_>>())))
         }
-        // What each of `players` dealt to enemies, in one call: the table is most of a result.
-        "trial.damageByPlayer" => {
-            let players = strings(args.get("players"), "players")?;
-            let all: Vec<&str> = players.iter().map(String::as_str).collect();
-            Ok(all.iter().map(|hrid| num(trial_stats::sum_damage_to_enemies(of(&args, "attacks"), hrid, &all))).collect())
-        }
         "trial.sumHealingDone" => Ok(num(trial_stats::sum_healing_done(of(&args, "healingDone"), text(&args, "healerHrid")?))),
         "trial.extractTrialSummary" => Ok(trial_stats::extract_trial_summary(of(&args, "simResult"))),
         "trial.computeTrialRewards" => {
@@ -194,6 +198,71 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             Ok(json!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
         }
         "trial.aggregateTrialResults" => Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, of(&args, "opts"))),
+        // One simulated and scored candidate: the only call that needs `load_data`.
+        "optimizer.job" => {
+            let data = data.ok_or_else(|| Failure::Error("csim wasm twin: load_data() was not called".into()))?;
+            job::run_job(data, &session.catalog, args.remove("job").unwrap_or_default())
+        }
+        "score.scoreSimResult" => {
+            let table = |key| option(&args, key).unwrap_or(&Value::Null);
+            score::score_sim_result(of(&args, "simResult"), &session.catalog, table("consumableCosts"), table("dropCreditCosts")).map(Value::Object)
+        }
+        "score.coefficientOfVariation" => {
+            let noise = score::coefficient_of_variation(&finite(&args, "values"));
+            Ok(json!({ "mean": num(noise.mean), "sd": num(noise.sd), "cv": num(noise.cv), "samples": noise.samples }))
+        }
+        "score.scaleCoefficientOfVariation" => {
+            let of = |key| to_number(args.get(key));
+            Ok(num(score::scale_coefficient_of_variation(of("cv"), of("fromHours"), of("toHours"))))
+        }
+        "score.noiseAwareEpsilons" => {
+            let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
+            let floors = (of("rankFloor", score::DEFAULT_RANK_EPSILON), of("insensitivityFloor", score::DEFAULT_INSENSITIVITY_EPSILON));
+            let e = score::noise_aware_epsilons(of("cv", f64::NAN), of("fromHours", f64::NAN), of("toHours", f64::NAN), floors.0, floors.1);
+            Ok(json!({ "rank": num(e.rank), "insensitivity": num(e.insensitivity), "cvAtStage": num(e.cv_at_stage) }))
+        }
+        "score.costsKnown" => Ok(score::costs_known(of(&args, "consumableCosts"), of(&args, "dropCreditCosts")).into()),
+        "score.reportedMetricsFor" => {
+            let target = of(&args, "target");
+            Ok(json!(score::reported_metrics(target.get("kind").is_some_and(|k| k == "labyrinth"), truthy(target.get("dungeon")))))
+        }
+        "score.defaultObjective" => {
+            let is = |key| truthy(option(&args, key));
+            Ok(score::default_objective(is("consumableCostsKnown"), is("labyrinth"), is("dungeon")).into())
+        }
+        "score.objectiveSaturation" => Ok(score::objective_saturation(text(&args, "objective")?, to_number(args.get("baselineValue"))).into()),
+        "score.rankResults" => {
+            let (objective, epsilon) = ranking(&args, score::DEFAULT_RANK_EPSILON);
+            let results = rows(&args, "results");
+            let ranked: Vec<_> = results.iter().map(|entry| score::Ranked::of(entry, objective)).collect();
+            Ok(score::rank_order(&ranked, objective, epsilon).into_iter().map(|i| results[i].clone()).collect())
+        }
+        "score.insensitiveValues" => {
+            let (objective, epsilon) = ranking(&args, score::DEFAULT_INSENSITIVITY_EPSILON);
+            Ok(score::insensitive_values(rows(&args, "sweep"), of(&args, "best"), objective, epsilon).into_iter().map(num).collect())
+        }
+        "score.computeDeltas" => {
+            let keys = defined(&args, "keys").map(|keys| strings(Some(keys), "keys")).transpose()?;
+            let keys: Vec<&str> = match &keys {
+                Some(keys) => keys.iter().map(String::as_str).collect(),
+                None => score::all_reported_metrics(),
+            };
+            Ok(score::compute_deltas(args.get("metrics"), args.get("baseline"), &keys).into())
+        }
+        "stats.incompleteBeta" => {
+            let of = |key| to_number(args.get(key));
+            Ok(num(stats::incomplete_beta(of("a"), of("b"), of("x"))))
+        }
+        "stats.studentTTwoSidedP" => Ok(num(stats::student_t_two_sided_p(to_number(args.get("t")), to_number(args.get("df"))))),
+        "stats.studentTCritical" => Ok(num(stats::student_t_critical(to_number(args.get("alpha")), to_number(args.get("df"))))),
+        "stats.sidakAlpha" => Ok(num(stats::sidak_alpha(to_number(args.get("alpha")), to_number(args.get("count"))))),
+        "stats.mean" => Ok(num(stats::mean(&finite(&args, "values")))),
+        "stats.variance" => Ok(num(stats::variance(&finite(&args, "values")))),
+        "stats.pairedComparison" => {
+            let samples = |key| rows(&args, key).iter().map(|v| to_number(Some(v))).collect::<Vec<_>>();
+            let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
+            Ok(stats::paired_comparison(&samples("candidateSamples"), &samples("baselineSamples"), of("alpha", 0.05), of("familySize", 1.0)).to_json())
+        }
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -241,6 +310,21 @@ fn constants(module: &str) -> Result<Value, Failure> {
         "labUpgrades" => Ok(json!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
         "personalBuffs" => Ok(json!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
         "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
+        "score" => Ok(json!({
+            "ALL_REPORTED_METRICS": score::all_reported_metrics(),
+            "COMPLETION_OBJECTIVES": score::COMPLETION_OBJECTIVES,
+            "COSTED_OBJECTIVES": score::COSTED_OBJECTIVES,
+            "DEFAULT_INSENSITIVITY_EPSILON": score::DEFAULT_INSENSITIVITY_EPSILON,
+            "DEFAULT_RANK_EPSILON": score::DEFAULT_RANK_EPSILON,
+            "DUNGEON_REPORTED_METRICS": score::DUNGEON_REPORTED_METRICS,
+            "INSENSITIVITY_SIGMA_MULTIPLIER": score::INSENSITIVITY_SIGMA_MULTIPLIER,
+            "LABYRINTH_REPORTED_METRICS": score::LABYRINTH_REPORTED_METRICS,
+            "MAX_DERIVED_EPSILON": score::MAX_DERIVED_EPSILON,
+            "OBJECTIVE_METRICS": score::OBJECTIVE_METRICS,
+            "ONE_HOUR_NS": score::ONE_HOUR_NS,
+            "RANK_SIGMA_MULTIPLIER": score::RANK_SIGMA_MULTIPLIER,
+            "REPORTED_METRICS": score::REPORTED_METRICS,
+        })),
         "enhancementRoi" => Ok(json!({
             "MIRROR_OF_PROTECTION": roi::MIRROR_OF_PROTECTION,
             "PROTECTION_PRICING": { "CHEAPEST": roi::CHEAPEST, "MIRROR": roi::MIRROR, "FREE": roi::FREE },
@@ -330,42 +414,33 @@ fn party(options: Option<&Value>) -> Result<(Vec<String>, f64), Failure> {
     Ok((strings(options.and_then(|o| o.get("players")), "players")?, hours.map_or(1.0, |h| to_number(Some(h)))))
 }
 
-/// Everything the zone results and the optimiser's scoring say about what runs ate: `{ runs, costs, creditCosts? }`, one answer per
-/// run `{ consumablesUsed, players, hours, rates?, drops? }`, per hour of its hours. `effective` is its `rates` on the real clock.
+/// [`costs::party_bill`] for the zone results: `{ runs, costs, creditCosts? }`, one answer per run
+/// `{ consumablesUsed, players, hours, rates?, drops? }`. `effective` is its `rates` on the real clock.
 /// With drops (a SimResult's kills and multipliers) and creditCosts, `net` holds the drop credit and what it leaves, and is the clock.
 fn party_bills(session: &Session, args: &Map<String, Value>) -> Result<Value, Failure> {
-    let (table, credit_costs) = (of(args, "costs"), of(args, "creditCosts"));
+    let credit_costs = of(args, "creditCosts");
     let run = |run: &Value| {
         let run = run.as_object().ok_or_else(|| wrong("runs", "objects"))?;
-        let used = of(run, "consumablesUsed");
-        let (players, hours) = (strings(run.get("players"), "players")?, to_number(run.get("hours")));
-        let per_hour = |x: f64| if hours > 0.0 { x / hours } else { 0.0 };
-        let tally = costs::sum_consumables_used(used);
-        let bill = costs::party_consumable_seconds(used, table, &players, hours);
-        let seconds = per_hour(bill.seconds);
-        let net = if truthy(run.get("drops")) && truthy(Some(credit_costs)) {
-            let monsters = session.catalog.get("combatMonsterDetailMap")?;
-            let credit = costs::drop_credit_seconds(of(run, "drops"), &monsters, credit_costs, &costs::roster(&players, used));
-            Some(costs::party_net_consumable_seconds(used, table, &credit, &players, hours))
-        } else {
-            None
-        };
-        let on_clock = |rate: &Value| {
-            let rate = number_or_zero(Some(rate));
-            num(net.as_ref().map_or_else(|| costs::effective_rate_per_hour(rate, seconds), |net| costs::effective_net_rate_per_hour(rate, per_hour(net.seconds))))
-        };
+        let monsters = if truthy(run.get("drops")) && truthy(Some(credit_costs)) { Some(session.catalog.get("combatMonsterDetailMap")?) } else { None };
+        let drops = monsters.as_ref().map(|monsters| (of(run, "drops"), &**monsters, credit_costs));
+        let bill = costs::party_bill(of(run, "consumablesUsed"), of(args, "costs"), drops, &strings(run.get("players"), "players")?, to_number(run.get("hours")));
         Ok(json!({
-            "unitsPerHour": num(per_hour(tally.total)),
-            "unitsPerHourByItem": tally.by_item.iter().map(|(item, used)| (item.clone(), num(per_hour(*used)))).collect::<Map<_, _>>(),
-            "secondsPerHour": num(seconds),
-            "timeShare": num(costs::consumable_time_share(seconds)),
+            "unitsPerHour": num(bill.units),
+            "unitsPerHourByItem": number_map(&bill.units_by_item),
+            "secondsPerHour": num(bill.seconds),
+            "timeShare": num(bill.time_share),
             "priced": bill.priced,
             "unpriced": bill.unpriced,
-            "net": net.as_ref().map(|net| json!({ "creditSecondsPerHour": num(per_hour(net.credit)), "secondsPerHour": num(per_hour(net.seconds)), "floored": net.floored })),
-            "effective": run.get("rates").and_then(Value::as_array).into_iter().flatten().map(on_clock).collect::<Vec<_>>(),
+            "net": bill.net.as_ref().map(|net| json!({ "creditSecondsPerHour": num(net.credit), "secondsPerHour": num(net.seconds), "floored": net.floored })),
+            "effective": rows(run, "rates").iter().map(|rate| num(bill.on_clock(number_or_zero(Some(rate))))).collect::<Vec<_>>(),
         }))
     };
     list(args, "runs")?.iter().map(run).collect()
+}
+
+/// `{ key: number }` for the reply.
+pub fn number_map(m: &js::OrderedMap<f64>) -> Map<String, Value> {
+    m.iter().map(|(k, v)| (k.clone(), num(*v))).collect()
 }
 
 /// `items` sorted as `by` says: the order as indexes, or for "utf16" (a bare `.sort()`) the strings themselves.
@@ -462,6 +537,16 @@ fn option<'a>(args: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
 /// An array argument, empty when it is anything else.
 fn rows<'a>(args: &'a Map<String, Value>, key: &str) -> &'a [Value] {
     args.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+/// The finite numbers of an array argument, none when it is anything else.
+fn finite(args: &Map<String, Value>, key: &str) -> Vec<f64> {
+    rows(args, key).iter().filter_map(score::finite).collect()
+}
+
+/// `options`: `{ objective?, epsilon? }`.
+fn ranking(args: &Map<String, Value>, epsilon: f64) -> (&str, f64) {
+    (option(args, "objective").and_then(Value::as_str).unwrap_or("encountersPerHour"), option(args, "epsilon").map_or(epsilon, |v| to_number(Some(v))))
 }
 
 /// An argument that is there and not undefined.

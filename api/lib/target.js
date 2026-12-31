@@ -170,7 +170,7 @@ export function normaliseTarget(body = {}) {
  * A dungeon is fought as a zone — same Zone class, same worker path — so it
  * needs no kind of its own; but its unit of progress is the whole run rather
  * than the wave, which changes what both optimisers should rank on (see
- * triggerSearch/score.js dungeonMetrics). Separate from normaliseTarget; applied
+ * rust/src/optimizer/score.rs). Separate from normaliseTarget; applied
  * by both optimiser routes (optimizeTriggers.js and optimizeEquipment.js).
  *
  * An unknown zone hrid is NOT a dungeon: guessing would switch the objective on

@@ -1,4 +1,4 @@
-// The engine workers (ui/src/workers/simWorker.js, multiWorker.js, twinWasm.js) themselves, on the wasm engine: what they answer
+// The engine workers (ui/src/workers/simWorker.js, multiWorker.js, optimizerSim.js, twinWasm.js) themselves, on the wasm engine: what they answer
 // and in which order, how a failure reaches the page, and a fresh instance after a trap. Node stands in for the browser below.
 
 import test, { after } from 'node:test';
@@ -31,6 +31,7 @@ globalThis.onmessage = null; // a worker script assigns to it
 const load = async (path) => { await import(path); return globalThis.onmessage; };
 const simWorker = await load('../src/workers/simWorker.js');
 const multiWorker = await load('../src/workers/multiWorker.js');
+const optimizerSim = await load('../src/workers/optimizerSim.js');
 const { loadWasmTwin } = await import('../src/workers/twinWasm.js');
 const { default: gameData } = await import('../src/workers/gameData.js');
 
@@ -38,6 +39,15 @@ const { default: gameData } = await import('../src/workers/gameData.js');
 async function ask(worker, data) {
   const posted = [];
   await worker.call({ postMessage: (message) => posted.push(structuredClone(message)) }, { data: structuredClone(data) });
+  return posted;
+}
+
+/** The same of optimizerSim.js, which posts through the global. */
+async function askSim(data) {
+  const posted = [];
+  globalThis.postMessage = (message) => posted.push(structuredClone(message));
+  await optimizerSim({ data: structuredClone(data) });
+  delete globalThis.postMessage;
   return posted;
 }
 
@@ -130,6 +140,46 @@ test('the costing jobs answer with JSON text, or with an error as a string', asy
   assert.deepEqual(await ask(simWorker, { type: 'enhance_config', character: '{}' }).then((p) => p.map((m) => [m.type, typeof m.json])), [['enhance_result', 'string']]);
   assert.deepEqual(await ask(simWorker, { type: 'item_values', character: '{' }).then((p) => p.map((m) => [m.type, JSON.parse(m.json).ok])), [['item_values_result', false]]);
   assert.deepEqual(await ask(simWorker, { type: 'item_values', character: 5 }).then((p) => p.map((m) => [m.type, typeof m.error])), [['item_values_error', 'string']]);
+});
+
+// ---- optimizerSim.js
+
+const job = { id: 'a#0', playersData: [player()], zoneConfig: fly, labyrinthConfig: null, extraBuffs: [], simulationTimeLimit: H, seed: 7, consumableCosts: { '/items/cupcake': 30 }, dropCreditCosts: { '/items/sugar': 1 } };
+
+test('an optimiser worker is ready, and answers a job with its metrics, by its seed alone', async () => {
+  assert.deepEqual(await askSim({ type: 'init' }), [{ type: 'ready' }]);
+  const { random } = Math;
+  Math.random = () => assert.fail('a job draws from its seed');
+  try {
+    const [answer, again] = [await askSim({ type: 'run', job }), await askSim({ type: 'run', job })];
+    assert.deepEqual(answer.map((m) => [m.type, m.id]), [['result', 'a#0']]);
+    assert.ok(answer[0].metrics.encountersPerHour > 0 && 'dropCreditSecondsPerHour' in answer[0].metrics);
+    assert.deepEqual(again, answer);
+  } finally {
+    Math.random = random;
+  }
+  assert.deepEqual(await askSim({ type: 'other' }), []);
+});
+
+test('a job that throws is a failed candidate, and the next one runs, after a trap on a fresh engine', async () => {
+  const [failed] = await askSim({ type: 'run', job: { ...job, zoneConfig: { ...fly, zoneHrid: '/actions/combat/none' } } });
+  assert.deepEqual([failed.type, failed.id, typeof failed.error, failed.metrics], ['result', 'a#0', 'string', undefined]);
+  const [before] = await askSim({ type: 'run', job });
+  await assert.rejects((await loadWasmTwin()).run(trap), WebAssembly.RuntimeError);
+  assert.deepEqual(await askSim({ type: 'run', job }), [before]);
+});
+
+test('an optimiser worker with no engine says so, and is not a failed candidate', async () => {
+  await assert.rejects((await loadWasmTwin()).run(trap), WebAssembly.RuntimeError);
+  const { createObjectURL } = URL;
+  URL.createObjectURL = () => { throw new Error('no engine'); };
+  try {
+    assert.deepEqual(await askSim({ type: 'run', job }), [{ type: 'fatal', error: 'no engine' }]);
+    assert.deepEqual(await askSim({ type: 'init' }), [{ type: 'init_error', error: 'no engine' }]);
+  } finally {
+    URL.createObjectURL = createObjectURL;
+  }
+  assert.equal((await askSim({ type: 'run', job }))[0].type, 'result', 'and it tries again');
 });
 
 // ---- multiWorker.js

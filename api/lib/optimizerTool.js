@@ -11,7 +11,7 @@
 import { call } from '../../shared/wasm.js';
 import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from './target.js';
 import { makePoolEvaluator } from './triggerSearch/poolCore.js';
-import { costsKnown, COSTED_OBJECTIVES, defaultObjective, OBJECTIVE_METRICS, reportedMetricsFor } from './triggerSearch/score.js';
+import { costsKnown, COSTED_OBJECTIVES, defaultObjective, OBJECTIVE_METRICS, reportedMetricsFor } from './optimizerRules.js';
 import { DEFAULT_SCAN, DEFAULT_SEED_BASE } from './equipmentScan/scan.js';
 
 /** A request the tool refuses: answered as { success: false, error, ...extra } with `status`, never as a run. */

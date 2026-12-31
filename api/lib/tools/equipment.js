@@ -15,7 +15,7 @@
 
 import { Refusal, costTables, evaluatorArgs, sanitiseFidelity, validateBody } from '../optimizerTool.js';
 import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
-import { defaultObjective, reportedMetricsFor } from '../triggerSearch/score.js';
+import { defaultObjective, reportedMetricsFor } from '../optimizerRules.js';
 import {
   DEFAULT_STEP,
   MAX_ENHANCEMENT_LEVEL,
@@ -58,7 +58,7 @@ function prepare(body) {
   const { players, extra = {}, guildBuffs = [] } = body;
   const scan = sanitiseScan(body.scan);
   // A dungeon ranks on completed runs, not waves — the same flag, objective and
-  // reported metrics as the trigger optimiser (score.js dungeonMetrics).
+  // reported metrics as the trigger optimiser (rust/src/optimizer/score.rs).
   const target = markDungeon(normaliseTarget(body));
   const labyrinth = target.kind === 'labyrinth';
   const dungeon = !!target.dungeon;
@@ -99,7 +99,7 @@ function prepare(body) {
   // Raw throughput cannot see the consumable bill, and an enhancement that lets
   // the build eat less would go unrewarded by it. A labyrinth ranks on the
   // completion chance instead, and a dungeon on completed runs per hour — see
-  // score.js defaultObjective.
+  // rust/src/optimizer/score.rs default_objective.
   const objective =
     body.objective || defaultObjective({ consumableCostsKnown, labyrinth, dungeon });
 

@@ -7,109 +7,22 @@
 // engine counts every cleared wave in `encounters`, so a dungeon's
 // "encounters per hour" is waves per hour — a figure no player asks for, and one
 // the trigger optimiser would happily maximise at the expense of finishing. These
-// tests pin the three things that follow:
-//
-//   1. scoreSimResult reports completions (and failures) per hour on a dungeon
-//      run, and says nothing about them on an ordinary zone;
-//   2. a dungeon target ranks on completions per hour, never encounters;
-//   3. every trigger row carries the name of the player who owns it.
+// tests pin that the search ranks a dungeon on completions (how one is scored:
+// rust/src/optimizer/score.rs), and that every trigger row carries the name of
+// the player who owns it.
 // =============================================================================
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { markDungeon, normaliseTarget } from '../lib/target.js';
-import {
-  ALL_REPORTED_METRICS,
-  DUNGEON_REPORTED_METRICS,
-  REPORTED_METRICS,
-  defaultObjective,
-  objectiveSaturation,
-  rankResults,
-  reportedMetricsFor,
-  scoreSimResult,
-} from '../lib/triggerSearch/score.js';
+import { defaultObjective } from '../lib/optimizerRules.js';
 import { collectSearchParams, enumerateTriggers } from '../lib/triggerSearch/params.js';
 import { optimizeTriggers } from '../lib/triggerSearch/search.js';
 
-const ONE_HOUR_NS = 60 * 60 * 1e9;
 const D = '/combat_trigger_dependencies';
 const C = '/combat_trigger_conditions';
 const M = '/combat_trigger_comparators';
-
-/** Two hours in a dungeon: 6 runs finished, 2 wiped, 300 waves cleared. */
-function dungeonResult(extra = {}) {
-  return {
-    simulatedTime: 2 * ONE_HOUR_NS,
-    encounters: 300,
-    isDungeon: true,
-    dungeonsCompleted: 6,
-    dungeonsFailed: 2,
-    manaUsed: { player1: {} },
-    deaths: {},
-    ...extra,
-  };
-}
-
-// -----------------------------------------------------------------------------
-// scoring
-// -----------------------------------------------------------------------------
-
-test('a dungeon run is scored in completed runs per hour, not waves', () => {
-  const metrics = scoreSimResult(dungeonResult());
-  assert.equal(metrics.dungeonsCompleted, 6);
-  assert.equal(metrics.completionsPerHour, 3, 'six full runs over two hours');
-  assert.equal(metrics.dungeonFailuresPerHour, 1);
-  assert.equal(metrics.effectiveCompletionsPerHour, 3, 'no cost table: effective equals raw');
-});
-
-test('a dungeon completion rate is restated on total time when the food is priced', () => {
-  // 3 runs/hour of combat; 1800s of production owed per combat hour, so each
-  // combat hour costs 1.5 real hours and the effective rate is 2.
-  const metrics = scoreSimResult(
-    dungeonResult({ consumablesUsed: { player1: { '/items/marsberry_donut': 120 } } }),
-    { consumableCosts: { '/items/marsberry_donut': 30 } }
-  );
-  assert.equal(metrics.completionsPerHour, 3);
-  assert.equal(metrics.consumableSecondsPerHour, 1800);
-  assert.ok(Math.abs(metrics.effectiveCompletionsPerHour - 2) < 1e-9);
-});
-
-test('an ordinary zone run carries no dungeon metrics', () => {
-  const metrics = scoreSimResult({
-    simulatedTime: ONE_HOUR_NS,
-    encounters: 100,
-    manaUsed: { player1: {} },
-    deaths: {},
-  });
-  assert.equal(metrics.encountersPerHour, 100, 'zones keep encounters per hour');
-  for (const key of ['dungeonsCompleted', 'completionsPerHour', 'effectiveCompletionsPerHour', 'dungeonFailuresPerHour']) {
-    assert.equal(key in metrics, false, `${key} must not appear on a zone run`);
-  }
-});
-
-// -----------------------------------------------------------------------------
-// objective and reported metrics
-// -----------------------------------------------------------------------------
-
-test('a dungeon ranks on completions per hour, costed when the food can be priced', () => {
-  assert.equal(defaultObjective({ dungeon: true }), 'completionsPerHour');
-  assert.equal(defaultObjective({ dungeon: true, consumableCostsKnown: true }), 'effectiveCompletionsPerHour');
-  // Zones are untouched.
-  assert.equal(defaultObjective({ consumableCostsKnown: false }), 'encountersPerHour');
-  assert.equal(defaultObjective({ consumableCostsKnown: true }), 'effectiveEncountersPerHour');
-});
-
-test('a dungeon reports completions and never encounters per hour', () => {
-  const list = reportedMetricsFor({ kind: 'zone', dungeon: true });
-  assert.equal(list, DUNGEON_REPORTED_METRICS);
-  assert.ok(list.includes('completionsPerHour'));
-  assert.ok(list.includes('effectiveCompletionsPerHour'));
-  assert.equal(list.includes('encountersPerHour'), false);
-  assert.equal(list.includes('effectiveEncountersPerHour'), false);
-  assert.equal(reportedMetricsFor({ kind: 'zone' }), REPORTED_METRICS, 'a zone keeps its list');
-  for (const key of DUNGEON_REPORTED_METRICS) assert.ok(ALL_REPORTED_METRICS.includes(key));
-});
 
 test('markDungeon flags a dungeon zone and leaves planets alone', () => {
   const dungeon = markDungeon(normaliseTarget({ zone: { zoneHrid: '/actions/combat/chimerical_den', difficultyTier: 0 } }));
@@ -220,32 +133,6 @@ test('the search ranks a dungeon on completions even when encounters disagree', 
   });
   assert.equal(result.objective, 'completionsPerHour');
   assert.equal(result.rows[0].triggers[0].value, 70);
-});
-
-// -----------------------------------------------------------------------------
-// review follow-ups: rates below one an hour, and dungeons never finished
-// -----------------------------------------------------------------------------
-
-test('completion rates below one an hour are still compared relatively', () => {
-  // A hard dungeon: 0.20 vs 0.24 runs/hour is a 20% gain. With the objective's
-  // scale floored at 1 (right for encounters, which run in the hundreds) a 5%
-  // epsilon would treat it as a 0.04 absolute gap and call it a tie.
-  const objective = defaultObjective({ dungeon: true });
-  const ranked = rankResults(
-    [
-      { id: 'baseline', metrics: { [objective]: 0.2, deathsPerHour: 0 }, changedFromBaseline: 0 },
-      { id: 'improved', metrics: { [objective]: 0.24, deathsPerHour: 0 }, changedFromBaseline: 1 },
-    ],
-    { objective, epsilon: 0.05 }
-  );
-  assert.equal(ranked[0].id, 'improved');
-});
-
-test('a dungeon nobody finishes is reported as pinned at the floor', () => {
-  assert.equal(objectiveSaturation('completionsPerHour', 0), 'floor');
-  assert.equal(objectiveSaturation('effectiveCompletionsPerHour', 0), 'floor');
-  assert.equal(objectiveSaturation('completionsPerHour', 2.5), null, 'no ceiling on a rate');
-  assert.equal(objectiveSaturation('encountersPerHour', 0), null, 'zones unchanged');
 });
 
 test('the floor is not claimed when some candidate did finish a run', async () => {

@@ -275,10 +275,8 @@ ranking of noise.
 
 ### Departures
 
-1. **Seeded RNG without touching the engine.** Our engine calls `Math.random()`
-   directly and has no seed. Rather than adapt upstream-tracked code, each pool
-   worker replaces `Math.random` in its own global scope before every run
-   (`rng.js`) — the idiom `api/tests/guildTrial.test.mjs` already uses. One seed per
+1. **Seeded jobs.** A job carries its seed to the engine
+   (`rust/src/optimizer/job.rs`), so its draws are its own. One seed per
    stage, rotated between stages, so a threshold that only wins against one spawn
    sequence is caught by the next.
 2. **Beam search instead of greedy descent.** Their funnel narrows a *candidate
@@ -392,7 +390,7 @@ cache, so they survive a refetch, a source switch, a character switch and a relo
 > EQUIPMENT-OPTIMIZER.md §10. The old key is migrated on load.
 
 **Zero is data, not a missing value**, and every layer had to be taught the
-difference. `buildConsumableCosts`, `sanitiseConsumableCosts` and `scoreSimResult`
+difference. `buildConsumableCosts`, `sanitiseConsumableCosts` and `score_sim_result`
 all screened out non-positive costs, which was right for the -1 that
 `buildIronPrices` stores for "unknown" but would silently discard a deliberate 0.
 It matters because an empty cost table flips the objective back to raw throughput
@@ -426,8 +424,8 @@ a number equal to the raw rate would read as "your food is free" when it means
 "we have no idea".
 
 The arithmetic and the conventions are shared rather than reimplemented:
-`rust/src/costs.rs` holds them all, and one call, `costs.partyBills`, answers both
-`api/lib/triggerSearch/score.js` and `ui/src/utils/consumableCosts.js`.
+`rust/src/costs.rs` holds them all, and one function, `party_bill`, answers both
+`rust/src/optimizer/score.rs` and `ui/src/utils/consumableCosts.js`.
 
 ### Drop credit
 

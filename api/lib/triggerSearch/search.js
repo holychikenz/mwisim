@@ -53,13 +53,13 @@ import {
   objectiveSaturation,
   noiseAwareEpsilons,
   rankResults,
-} from './score.js';
+} from '../optimizerRules.js';
 
 /** Stage defaults. Hours mirror the peer's 6 / 12 / 24 / 72. */
 export const DEFAULT_STAGES = {
   // Repeats of the baseline, at `initial.hours`, on distinct seeds, used to
   // measure this build-and-zone's Monte-Carlo noise. Epsilons for every stage are
-  // then derived from it via the 1/sqrt(t) scaling law (score.js). Set to 0 or 1
+  // then derived from it via the 1/sqrt(t) scaling law (rust/src/optimizer/score.rs). Set to 0 or 1
   // to skip and fall back to the peer's asserted fixed epsilons — which measured
   // 57x too small on a hard zone, so do not.
   calibration: { repeats: 5 },
@@ -271,7 +271,7 @@ export async function optimizeTriggers({
         values: entry.values,
         metrics: scored.metrics,
         conditionCount,
-        // Feeds the "prefer the incumbent on a tie" tie-break in score.js. The
+        // Feeds the "prefer the incumbent on a tie" tie-break in rust/src/optimizer/score.rs. The
         // baseline vector scores 0 here, so it wins every tie it takes part in —
         // which is the correct default: if nothing measurably beats the current
         // set-up, the honest recommendation is to change nothing.

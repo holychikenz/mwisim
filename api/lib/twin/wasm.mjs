@@ -8,13 +8,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { TWIN_DATA_NAMES } from '../../../shared/twinEngine.js';
+import { bindCalls, TWIN_DATA_NAMES } from '../../../shared/twinEngine.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PKG = join(ROOT, 'rust', 'pkg');
 const DATA_DIR = join(ROOT, 'src', 'combatsimulator', 'data');
 
 let wasm = null;
+let calls = null; // rust/src/api.rs on that instance
 /** Milliseconds the last first load spent in initSync and load_data (plan risk R3). */
 export const wasmLoadMs = { init: null, loadData: null };
 /** Instantiations so far, and a test-only trap injector (tests/twinWasm.test.mjs). */
@@ -35,6 +36,7 @@ async function load() {
   wasmLoadMs.loadData = performance.now() - t1;
   wasmTestHooks.loads++;
   wasm = mod;
+  calls = bindCalls((json) => guard(() => mod.call(json)));
   return mod;
 }
 
@@ -63,6 +65,9 @@ export async function wasmBackend() {
   await load();
   return {
     run: async (json, onProgress) => { const m = await load(); return guard(() => m.run(json, onProgress ?? null)); },
+    /** As bindCalls, but async: after a trap the next call loads a fresh instance. */
+    call: async (fn, args) => { await load(); return calls.call(fn, args); },
+    ensureCatalog: async (maps) => { await load(); calls.ensureCatalog(maps); },
     selftest: async (json) => { const m = await load(); return guard(() => m.selftest(json)); },
     itemValues: async (client, character, overrides = '') => { const m = await load(); return guard(() => m.item_values(client, character, overrides)); },
     enhanceConfig: async (client, character) => { const m = await load(); return guard(() => m.enhance_config(client, character)); },
