@@ -10,7 +10,7 @@ import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
 import { MAX_ROOM_LEVEL } from '../target.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, meetsTarget, runDepth, skillingRoom, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
+import { floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, meetsTarget, runDepth, rushThatLasts, SHORT_RUNS, shortShare, skillingRoom, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
 
 const { combatStyleDetailMap } = await import('../../../shared/dataProvider.js');
 
@@ -92,8 +92,12 @@ async function run({ setup, ranges, skills, xpBonus, echo }, { evaluate, seedBas
     for (let level = row.low; level <= row.high; level += 1) cells[level] = row.secondsAt(level);
   }
   // Rooms with nothing assigned are left out of the draw (and named in `missing`), not counted as closed.
-  const floors = runDepth((room, level) => table[room][level], { rooms: Object.keys(table), ...echo.supplies });
+  const secondsAt = (room, level) => table[room][level];
+  const options = { rooms: Object.keys(table), ...echo.supplies };
+  const floors = runDepth(secondsAt, options);
+  const short = shortShare(floors);
   return { rows: rows.map(({ secondsAt: _SECONDS_AT, ...row }) => row), floors,
+    torchesShort: short > SHORT_RUNS ? { share: short, rushFloor: rushThatLasts(secondsAt, options) } : null,
     xp: runXp(floors, ranges, skills, xpBonus),
     // The last floor any run gets to, as the game counts its highest floor: arriving is enough.
     deepest: floors.at(-1).floor, ...echo };

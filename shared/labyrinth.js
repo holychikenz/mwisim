@@ -158,6 +158,7 @@ function bestWay(n, seconds) {
  */
 function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, preserve, shrouds, random }) {
   const visited = [];
+  let short = false;
   for (let floor = 1; floor <= maxFloor; floor += 1) {
     const n = gridSize(floor);
     const exit = n * n - 1;
@@ -175,7 +176,7 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
     while (treasure.size < treasureRooms(floor)) treasure.add(1 + Math.floor(random() * (exit - 1)));
     for (const at of treasure) seconds[at] = 0;
 
-    const tally = { crossed: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, combatBoxes: 0, tokens: 0, runes: 0, seconds: 0, cleared: {} };
+    const tally = { crossed: false, short: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, combatBoxes: 0, tokens: 0, runes: 0, seconds: 0, cleared: {} };
     visited.push(tally);
     const cleared = new Set([0]);
     const loot = (boxes, combatShare, tokens) => { tally.boxes += boxes; tally.combatBoxes += boxes * combatShare; tally.tokens += tokens; };
@@ -191,10 +192,12 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
       }
     };
     const entriesLeft = () => torches / (1 - preserve);
+    const runShort = () => { tally.short = !short; short = true; }; // only the first floor of a run is marked
 
     const way = bestWay(n, seconds);
     const closed = way.filter((at) => seconds[at] === Infinity).length;
     tally.crossed = closed <= shrouds && way.length - closed <= entriesLeft();
+    if (closed <= shrouds && !tally.crossed) runShort();
     if (tally.crossed) {
       for (const at of way) if (seconds[at] < Infinity) enter(at); else cleared.add(at); // a shroud costs no torch
       shrouds -= closed;
@@ -203,12 +206,13 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
     if (floor > rushFloor) {
       let reserve = 0;
       if (tally.crossed) for (let f = floor + 1; f < planFloor; f += 1) reserve += crossing(f);
-      while (entriesLeft() >= reserve + 1) {
+      for (;;) {
         let next = -1;
         for (const from of cleared) for (const at of neighbours(from, n)) {
           if (at !== exit && !cleared.has(at) && seconds[at] < Infinity && (next < 0 || seconds[at] < seconds[next])) next = at;
         }
         if (next < 0) break;
+        if (entriesLeft() < reserve + 1) { runShort(); break; }
         enter(next);
       }
     }
@@ -223,7 +227,8 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
  * (any of `rooms`, any level of the band, min(floor, 6) treasure rooms). The torches to keep back are settled first, by
  * playing the same maze straight to the exits: enough for the deepest floor a tenth of those runs get to.
  * Returns per floor, to the last one any run gets to: { floor, levels, open: share of rooms meeting the target, arrive:
- * share of runs that get to it, cross: share of those that find its exit, and the averages of those that get to it:
+ * share of runs that get to it, cross: share of those that find its exit, short: share of those whose torches first fall
+ * short there (an open room or the exit given up for want of them), and the averages of those that get to it:
  * torches, shrouds, treasure, chests, boxes (both kinds), combatBoxes, tokens (outside boxes), runes, minutes, and
  * cleared: { room: the levels of those cleared, summed } }.
  * shortcut: every floor is seen whole, as if beacons never ran out (15 of 9 rooms cover the way on three or four
@@ -245,9 +250,23 @@ export function runDepth(secondsAt, { rooms = LAB_ROOMS, runs = 500, maxFloor = 
     const mean = (key) => there.reduce((sum, tally) => sum + Number(tally[key]), 0) / there.length;
     let open = 0;
     for (const room of rooms) for (let level = levels[0]; level <= levels[1]; level += 1) if (secondsAt(room, level) < Infinity) open += 1;
-    return { floor, levels, open: open / (rooms.length * LEVELS_PER_FLOOR), arrive: there.length / runs, cross: mean('crossed'), torches: mean('torches'),
+    return { floor, levels, open: open / (rooms.length * LEVELS_PER_FLOOR), arrive: there.length / runs, cross: mean('crossed'), short: mean('short'), torches: mean('torches'),
       shrouds: mean('shrouds'), treasure: mean('treasure'), chests: mean('chests'), boxes: mean('boxes'),
       combatBoxes: mean('combatBoxes'), tokens: mean('tokens'), runes: mean('runes'), minutes: mean('seconds') / 60,
       cleared: Object.fromEntries(rooms.map((room) => [room, there.reduce((sum, tally) => sum + (tally.cleared[room] ?? 0), 0) / there.length])) };
   });
+}
+
+/** Torches run out when they fall short in more than this share of runs. */
+export const SHORT_RUNS = 0.05;
+/** Share of runs whose torches fall short on any floor of runDepth. */
+export const shortShare = (floors) => floors.reduce((sum, f) => sum + f.arrive * f.short, 0);
+/** The lowest rush floor above `options.rushFloor` at which the torches of runDepth last, or null when none does. */
+export function rushThatLasts(secondsAt, options) {
+  let [low, high] = [options.rushFloor + 1, MAX_FLOOR + 1];
+  while (low < high) { // more rushing never costs more torches, so bisect
+    const rushFloor = Math.floor((low + high) / 2);
+    if (shortShare(runDepth(secondsAt, { ...options, rushFloor })) <= SHORT_RUNS) high = rushFloor; else low = rushFloor + 1;
+  }
+  return low <= MAX_FLOOR ? low : null;
 }

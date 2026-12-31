@@ -61,6 +61,17 @@ test('runDepth: past the rush floor whole floors are cleared, but not at the cos
   assert.ok(total(clear, 'torches') <= 400 && total(clear, 'torches') > 350);
 });
 
+test('rushThatLasts: the lowest rush floor whose runs do not run out of torches', () => {
+  const options = { runs: 100, rushFloor: 1 };
+  const short = (rushFloor, more) => lab.shortShare(lab.runDepth(openTo(219), { ...options, rushFloor, ...more }));
+  assert.ok(short(1) > 0.5);
+  assert.equal(short(1, { torches: 5000 }), 0);
+  const rush = lab.rushThatLasts(openTo(219), options);
+  assert.ok(rush > 1 && rush < 12, `rush ${rush}`);
+  assert.ok(short(rush) <= lab.SHORT_RUNS && short(rush - 1) > lab.SHORT_RUNS);
+  assert.equal(lab.rushThatLasts(openTo(219), { ...options, torches: 10 }), null, 'too few even straight to the exits');
+});
+
 test('rewards: exit and room tokens, boxes by kind, and what the boxes hold', async () => {
   const { default: loot } = await import('../../src/combatsimulator/data/openableLootDropMap.json', { with: { type: 'json' } });
   const run = (rooms) => lab.runDepth(openTo(139), { rooms, runs: 20, rushFloor: 0, torches: 5000, shrouds: 0 });
@@ -145,6 +156,9 @@ test('Full Run: one range per loadout, split only where the two differ, and unkn
   assert.ok(Math.abs(half['/skills/melee'] / plain['/skills/melee'] - 1.5) < 1e-9);
   assert.equal(half['/skills/milking'], plain['/skills/milking']);
   assert.ok(result.deepest >= 12, 'every room to 230 and twelve shrouds: past floor 11');
+  assert.equal(result.torchesShort, null);
+  const few = await runLab(prepareLabRun({ ...body, supplies: { torches: 250 } }), { evaluate: fakePool((job) => (job.labyrinthConfig.roomLevel <= 230 ? 60 : 500)), seedBase: 1, onProgress() {} });
+  assert.ok(few.torchesShort.share > lab.SHORT_RUNS && few.torchesShort.rushFloor > few.supplies.rushFloor);
   assert.equal(result.deepest, Math.max(...result.floors.filter((f) => f.arrive > 0).map((f) => f.floor)), 'the last floor any run gets to');
   assert.deepEqual(result.supplies, lab.DEFAULT_SUPPLIES);
   assert.equal(prepareLabRun({ ...body, supplies: { rushFloor: 6, torch: 'x' } }).echo.supplies.rushFloor, 6);
