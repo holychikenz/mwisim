@@ -65,7 +65,7 @@ impl Words {
         })
     }
 
-    fn name(&self, ability: Option<&str>) -> String {
+    pub fn name(&self, ability: Option<&str>) -> String {
         let Some(hrid) = ability else { return "empty".into() };
         named(&self.abilities, Some(&hrid.into()))
     }
@@ -93,7 +93,7 @@ impl Words {
 }
 
 /// `map[hrid].name`, or the hrid of what the map does not have.
-fn named(map: &Value, hrid: Option<&Value>) -> String {
+pub fn named(map: &Value, hrid: Option<&Value>) -> String {
     let Some(hrid) = given(hrid) else { return String::new() };
     let hrid = js::to_text(Some(hrid));
     given(map.get(&hrid).and_then(|detail| detail.get("name"))).map_or(hrid, |name| js::to_text(Some(name)))

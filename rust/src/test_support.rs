@@ -3,10 +3,12 @@
 //! level 1, index 1; regenerate it from builds.mjs if a build there is renamed).
 
 use crate::buff::Buff;
+use crate::api::Failure;
 use crate::catalog::Catalog;
 use crate::data::GameData;
 use crate::request::PlayerDto;
-use crate::unit::Unit;
+use crate::optimizer::exec::{Event, Job, JobResult, Search};
+use crate::unit::{Unit, LEVEL_NAMES};
 use crate::zone::Zone;
 use serde_json::Value;
 
@@ -41,6 +43,40 @@ pub fn catalog() -> &'static Catalog {
 pub fn two_slot_build() -> Vec<Value> {
     let worn = |hrid: &str| serde_json::json!({ "hrid": hrid, "enhancementLevel": 0 });
     vec![serde_json::json!({ "hrid": "player1", "equipment": { "/equipment_types/head": worn("/items/cheese_helmet"), "/equipment_types/main_hand": worn("/items/cheese_sword") } })]
+}
+
+/// A level-100 player of a labyrinth, with one weapon.
+pub fn lab_player(weapon: &str) -> Value {
+    let mut player = serde_json::json!({ "hrid": "player1", "equipment": { "/equipment_types/main_hand": { "hrid": weapon, "enhancementLevel": 0 } }, "abilities": [null, null, null, null, null], "food": [], "drinks": [], "houseRooms": {}, "achievements": {} });
+    for skill in LEVEL_NAMES {
+        player[format!("{skill}Level")] = 100.into();
+    }
+    player
+}
+
+pub fn room_level(job: &Job) -> f64 {
+    job.labyrinth.as_ref().and_then(|room| room["roomLevel"].as_f64()).expect("a room level")
+}
+
+/// The metrics of a room cleared in `seconds` on average.
+pub fn room_clears(seconds: f64) -> Value {
+    serde_json::json!({ "clearRatePercent": f64::min(100.0, 6000.0 / seconds), "clearsPerHour": 3600.0 / seconds })
+}
+
+/// Runs `search` to its end on a pool that answers at once: `metrics(job)`, or why it failed.
+pub fn answer(mut search: Search, mut metrics: impl FnMut(&Job) -> Result<Value, String>) -> Result<Value, Failure> {
+    let mut done = Vec::new();
+    loop {
+        let step = search.step(std::mem::take(&mut done), false)?;
+        if let Some(end) = step.finished {
+            return end;
+        }
+        for event in step.events {
+            if let Event::Batch(batch, jobs) = event {
+                done.push((batch, jobs.iter().map(|job| JobResult { id: job.id.clone(), outcome: metrics(job) }).collect()));
+            }
+        }
+    }
 }
 
 /// A bench build's DTO as JSON, at `level` in every skill, named `player<index>`.

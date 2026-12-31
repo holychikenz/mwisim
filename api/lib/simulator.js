@@ -28,11 +28,6 @@ const { selectTwinFromEnv } = await import('./twin/index.mjs');
 
 /**
  * Build extra buffs based on options
- *
- * Exported so the trigger optimiser (api/lib/triggerSearch/) resolves `extra`
- * to buffs exactly once, up front, and hands the resulting array to every
- * candidate simulation — rather than re-deriving it per run, or worse, deriving
- * it differently and scoring candidates against a subtly different build.
  */
 export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
 

@@ -292,7 +292,7 @@ ranking of noise.
    steps from the ceiling rather than fixing them.
 4. **Correct bounds for `self`.** They default anything that is not
    `targeted_enemy`/`all_allies` to the *enemy's* total HP. For `self` + `current_hp`
-   the ceiling is the *player's* maximum, which `api/lib/labStats.js` already knew
+   the ceiling is the *player's* maximum, which the lab stats (`rust/src/lab_stats.rs`) already knew
    how to compute.
 5. **Validity filtering.** `Trigger.isActive` dispatches on the dependency's
    `isSingleTarget`; pairing `self` with a multi-target condition throws. Neither
@@ -642,5 +642,5 @@ every figure a lower bound.
 - **Lab-shop upgrades** ride inside the `labyrinth` object rather than on
   `extra.mwixLabUpgrades` + `extra.mwixMaze`, because on this path there is no maze
   toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself is
-  `rust/src/buffs_config.rs` for every caller, `labStats.js` included — two copies of a mirror of
+  `rust/src/buffs_config.rs` for every caller, `lab_stats.rs` included — two copies of a mirror of
   `ui/src/workers/simWorker.js` was one too many to keep honest.

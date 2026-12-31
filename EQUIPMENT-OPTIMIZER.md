@@ -177,17 +177,15 @@ the paired design is for.
 
 ## 6. What it reuses
 
-Unchanged, by import: `triggerSearch/pool.js` (worker pool and job translation),
-`poolWorker.js`, `rust/src/optimizer/job.rs` (one seeded job, scored where it
+Unchanged: `ui/src/workers/poolCore.js` (the worker pool), `rust/src/optimizer/job.rs` (one seeded job, scored where it
 ran), `rust/src/optimizer/score.rs` (metrics, objectives, ranking, deltas),
-`rust/src/costs.rs`, and `buildExtraBuffs` from
-`rust/src/optimizer/target.rs`. None of that machinery ever knew what a trigger was; the
+`rust/src/costs.rs`, and the community and seal buffs of
+`rust/src/buffs_config.rs`. None of that machinery ever knew what a trigger was; the
 job shape is `{ id, playersData, zoneConfig, extraBuffs, consumableCosts,
 simulationTimeLimit, seed }` and enhancement levels ride inside the DTO.
 
-The single edit to existing code is a `cancelMessage` option on
-`makePoolEvaluator`, so a cancelled scan does not report itself as a cancelled
-trigger optimisation.
+Each search names itself in its `Evaluator` (`rust/src/optimizer/exec.rs`), so a
+cancelled scan does not report itself as a cancelled trigger optimisation.
 
 The objective is the same one, for the same reason: **effective encounters per
 hour** — encounters per hour of *total* time, combat plus the production owed for

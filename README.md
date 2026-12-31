@@ -19,23 +19,23 @@ cd ui && npm run dev  # http://localhost:5173
 | `rust/src/` | The engine (`run`) and every rule around it as JSON calls (`api.rs`); native and wasm. `rust/crates/mwi-econ`: item values, enhancing, alchemy |
 | `src/combatsimulator/data/` | The game's own data, and nothing else. SCLIRoster, cow-server and MWIX read it here |
 | `ui/` | The page. Its web workers are in `ui/src/workers/`: `simWorker.js` runs one simulation, `multiWorker.js` and `allZonesWorker.js` spread many over a pool of it, `twinWasm.js` loads the engine into each |
-| `api/` | The optimisers (`api/lib/`), the tests and the parity gates |
+| `api/` | The tests, the parity gates, and the few files SCLIRoster imports (`api/lib/`) |
 | `shared/` | The JavaScript side of calling Rust (`wasm.js`, `twinEngine.js`), and two files that SCLIRoster imports. Each header says when it can go |
 
 ## Labyrinth tools
 
 Under the Lab target, on top of the single-room tools:
 
-- **Full Run** (`api/lib/tools/labRun.js`): the highest level every room, skilling included, still meets a target at
+- **Full Run** (`rust/src/optimizer/tools/lab_run.rs`): the highest level every room, skilling included, still meets a target at
   (average clear time or clear chance), and how deep that carries a run on its torches and shrouds, rushing for the exit up
   to a set floor, with the chests it finds.
-- **Lab Builds** (`api/lib/tools/labBuild.js`): the best build per monster from owned gear and abilities, one or two per
+- **Lab Builds** (`rust/src/optimizer/tools/lab_build.rs`): the best build per monster from owned gear and abilities, one or two per
   monster with a swap floor: below it the fastest on average over the rooms a run clears, from it on the deepest.
 
 Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later; talismans need 0.6.0.
 In Full Run, a skill's name opens its gear, which can be changed for the lab only, and the community buff levels can be set.
 The maze, its loot and the skilling odds are the Rust module `rust/src/labyrinth.rs` (`csim_twin::labyrinth`, public, so
-cow-server can call it too); the searches are `api/lib/labSearch.js`.
+cow-server can call it too); the searches are `rust/src/optimizer/lab.rs`.
 
 ## Refreshing game data
 

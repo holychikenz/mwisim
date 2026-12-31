@@ -8,7 +8,7 @@ import assert from 'node:assert';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { combatMonsterDetailMap } from '../lib/data.js';
+import combatMonsterDetailMap from '../../src/combatsimulator/data/combatMonsterDetailMap.json' with { type: 'json' };
 import { NATIVE_BIN, nativeBackend } from '../lib/twin/native.mjs';
 import { wasmBackend, wasmTestHooks } from '../lib/twin/wasm.mjs';
 

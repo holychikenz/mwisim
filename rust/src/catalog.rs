@@ -5,7 +5,8 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-#[derive(Default)]
+/// A copy shares the maps.
+#[derive(Clone, Default)]
 pub struct Catalog {
     maps: HashMap<String, Rc<Value>>,
 }

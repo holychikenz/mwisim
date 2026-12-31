@@ -2,9 +2,7 @@
 // unitDetails — a player's or monster's derived combat stats from the wasm twin
 // (rust/src/lib.rs `player_details` / `monster_details`), synchronously.
 //
-// Portable: api/lib/labStats.js runs in Node and in the browser's
-// optimiser workers. Node loads api/lib/twin/wasm.mjs (fs), the browser
-// ui/src/workers/twinWasm.js; the Node path is a non-literal import so Vite never bundles it.
+// For Node (SCLIRoster, the tests), on api/lib/twin/wasm.mjs.
 //
 //   playerDetails(dtos, { partyBuffs, zoneBuffs, bare }) -> [entry]
 //     each player as a zone run builds it at combat start: zoneBuffs, then
@@ -25,21 +23,14 @@ let runSync = null;
 let reload = null; // a fresh instance after a trap (the loaders drop a trapped one)
 let loadError = null;
 try {
-  if (globalThis.process?.versions?.node) {
-    const nodeLoader = './twin/wasm.mjs';
-    const m = await import(/* @vite-ignore */ nodeLoader);
-    // m.runSync reads the module's current instance on every call.
-    reload = async () => { await m.wasmBackend(); runSync = m.runSync; };
-    await reload();
-  } else {
-    const { loadWasmTwin } = await import('../../ui/src/workers/twinWasm.js');
-    reload = async () => { runSync = (await loadWasmTwin()).runSync; };
-    await reload();
-  }
+  const m = await import('./twin/wasm.mjs');
+  // m.runSync reads the module's current instance on every call.
+  reload = async () => { await m.wasmBackend(); runSync = m.runSync; };
+  await reload();
 } catch (e) {
   // Not thrown here: a build without rust/pkg must still load every module that imports this one.
   // Native alone cannot stand in: these calls are synchronous and native is a child process.
-  loadError = new Error(`Unit stats (labyrinth stats) need the wasm engine, even when simulations run on native: ${e?.message ?? e}`);
+  loadError = new Error(`Unit stats need the wasm engine, even when simulations run on native: ${e?.message ?? e}`);
 }
 
 function call(request) {
@@ -49,7 +40,7 @@ function call(request) {
     out = runSync(JSON.stringify(request));
   } catch (e) {
     // This call fails; re-instantiate in the background. Until that lands, calls fail cleanly rather than run
-    // on the unsound instance (the browser's runSync is bound to it; Node's already refuses a dropped one).
+    // on the unsound instance.
     if (e instanceof WebAssembly.RuntimeError) {
       runSync = null;
       loadError = new Error('The wasm engine is reloading after a crash; try again.');

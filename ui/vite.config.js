@@ -30,8 +30,8 @@ export default defineConfig({
       allow: ['..']
     },
   },
-  // ES-module workers: the optimiser host (src/workers/optimizerHost.js) bundles
-  // api/lib, whose modules load the engine's data with top-level await.
+  // ES-module workers: the optimiser host (src/workers/optimizerHost.js) loads
+  // the game data with a dynamic import.
   worker: {
     format: 'es'
   }

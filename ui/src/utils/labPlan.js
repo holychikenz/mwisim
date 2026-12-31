@@ -233,7 +233,7 @@ export function labPayload({ character, snapshot: asOfGame, picks, gearEdits, pl
 /** The name a build is saved under; saving again replaces it. */
 export const buildName = (row, monsterName, swapFloor) => `Lab ${monsterName}${row.depth ? ` F${swapFloor}+` : ''}`;
 
-/** A build (engine shape, api/lib/labSearch.js bestBuild) as a stored loadout. */
+/** A build (engine shape, rust/src/optimizer/lab.rs best_build) as a stored loadout. */
 export function buildLoadout({ equipment, abilities, talismans }) {
   const slots = [0, 1, 2, 3, 4].map((i) => (abilities?.[i]?.hrid ? { hrid: abilities[i].hrid, triggers: abilities[i].triggers || [] } : null));
   return {

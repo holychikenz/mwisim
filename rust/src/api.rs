@@ -4,12 +4,12 @@
 
 use crate::catalog::Catalog;
 use crate::data::GameData;
-use crate::optimizer::descent::{self, Changes};
-use crate::optimizer::exec::{Evaluator, Event, Io, Job, JobResult, Planned, Running, Search};
-use crate::optimizer::tool::{Fidelity, DEFAULT_FIDELITY};
-use crate::optimizer::{ability, bounds, candidates, grids, job, params, progress, scan, search, score, stats, swap, target, tool, tools};
+use crate::optimizer::exec::{Evaluator, Event, Job, JobResult, Running, Search};
+use crate::optimizer::tool::DEFAULT_FIDELITY;
+use crate::optimizer::tools::lab_run;
+use crate::optimizer::{ability, bounds, candidates, grids, job, lab as labs, params, progress, scan, search, score, stats, swap, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
-use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
+use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, lab_stats, roi, trial_stats};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -111,11 +111,6 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "lab.skillingRoom" => {
             let odds = lab::skilling_room(text(&args, "skillHrid")?, float(&args, "roomLevel")?, &skill_stats(&args)?);
             Ok(obj!({ "chance": num(odds.chance), "seconds": num(odds.seconds) }))
-        }
-        // The highest level in low..=high at which a skilling room meets the target.
-        "lab.skillingLimit" => {
-            let (skill, stats, target) = (text(&args, "skillHrid")?, skill_stats(&args)?, target(&args)?);
-            Ok(lab::highest_level(float(&args, "low")? as i64, float(&args, "high")? as i64, |level| target.met(&lab::skilling_room(skill, level as f64, &stats))).into())
         }
         "lab.roomsAtLevel" => Ok(num(lab::rooms_at_level(float(&args, "level")?, float(&args, "rushFloor")?))),
         "lab.runDepth" => Ok(lab::run_depth(seconds_at(&args)?, &run_options(&args)?).iter().map(floor_json).collect()),
@@ -315,7 +310,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let run = scan::Run { players: Rc::default(), candidates: Vec::new(), objective: String::new(), fidelity: DEFAULT_FIDELITY, seed_base: 0.0 };
             let scans = name == "scan.scanEquipment";
             let run = move |io| -> Running { Box::pin(async move { if scans { scan::scan(&io, run).await } else { scan::rank(&io, run).await } }) };
-            Search::new(no_target(""), Box::new(run)).step(Vec::new(), false)?.finished.unwrap_or(Ok(Value::Null))
+            Search::new(no_target(), Box::new(run)).step(Vec::new(), false)?.finished.unwrap_or(Ok(Value::Null))
         }
         "grids.niceStep" => Ok(num(grids::nice_step(defined(&args, "raw").and_then(score::finite).unwrap_or(f64::NAN)))),
         "grids.coarseAbsoluteStep" => Ok(num(grids::coarse_absolute_step(to_number(args.get("maxValue")), target_points(&args)?))),
@@ -389,17 +384,11 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let reply = tools::preview(data, &session.catalog, text(&args, "path")?, of(&args, "body"), of(&args, "poolSize"));
             Ok(obj!({ "status": reply.status, "json": reply.json }))
         }
-        // `{ path, body }`: a tool's run. Or `{ rank: { ids, objective, hours, replicates, alpha, seedBase, cancelled } }`: the ranking of
-        // candidates only the caller knows, for the tools that are still JavaScript; its jobs have no players. Or
-        // `{ descend }` ([`descend_only`]). Answers `{ handle, start }`, or `{ status, json }` for a request that is refused.
+        // `{ path, body }`: a tool's run. Answers `{ handle, start }`, or `{ status, json }` for a request that is refused.
         "search.start" => {
-            let planned = match (args.get("rank"), args.get("descend")) {
-                (Some(rank), _) => rank_only(rank)?,
-                (_, Some(descent)) => descend_only(&session.catalog, descent)?,
-                _ => match tools::plan(data, &session.catalog, text(&args, "path")?, of(&args, "body")) {
-                    Ok(planned) => planned,
-                    Err(reply) => return Ok(obj!({ "status": reply.status, "json": reply.json })),
-                },
+            let planned = match tools::plan(data, &session.catalog, text(&args, "path")?, of(&args, "body")) {
+                Ok(planned) => planned,
+                Err(reply) => return Ok(obj!({ "status": reply.status, "json": reply.json })),
             };
             session.last_search += 1;
             session.searches.insert(session.last_search, Search::new(planned.evaluator, planned.run));
@@ -407,8 +396,28 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         }
         "abilities.labelOf" => Ok(ability::label_of(text(&args, "coordinate")?).into()),
         "abilities.triggersText" => Ok(ability::Words::of(&session.catalog)?.triggers(of(&args, "ability")).into()),
-        "abilities.otherTriggers" => Ok(ability::Words::of(&session.catalog)?.other_triggers(of(&args, "was"), of(&args, "is")).into()),
         "swaps.labelOf" => Ok(swap::label_of(text(&args, "coordinate")?).into()),
+        // For fixtures/golden alone, down to labRun.combatXp: the parts of the two labyrinth tools.
+        "labSearch.clamp" => Ok(num(labs::clamp(defined(&args, "value"), float(&args, "fallback")?, float(&args, "min")?, float(&args, "max")?))),
+        "labSearch.depthRanges" => {
+            let swap_floor = given(args.get("swapFloor")).map(|floor| to_number(Some(floor)) as u32);
+            Ok(labs::depth_ranges(swap_floor).into_iter().map(labs::DepthRange::to_json).collect())
+        }
+        "labSearch.secondsAtLevel" => Ok(num(found(&args)?.seconds_at(float(&args, "level")? as i64))),
+        "labSearch.averageSeconds" => Ok(num(found(&args)?.average_seconds(float(&args, "low")? as i64, float(&args, "rushFloor")?))),
+        "labSearch.levelsToAverage" => Ok(json!(labs::levels_to_average(float(&args, "low")? as i64, float(&args, "high")? as i64, float(&args, "rushFloor")?))),
+        "labSearch.changesFrom" => labs::changes_from(&session.catalog, of(&args, "a"), of(&args, "b")).map(Value::Array),
+        "labSearch.findLimits" => find_limit(&args),
+        "labRun.combatXp" => {
+            let shares = lab_run::combat_xp(engine(data)?, of(&args, "dto"), float(&args, "bonus")?).map_err(Failure::Error)?;
+            Ok(shares.into_iter().map(|(skill, share)| (skill, num(share))).collect())
+        }
+        // api/lab-parity.mjs, through api/lib/labStats.js.
+        "labStats.computeLabMonsterStats" => lab_stats::monster_stats(engine(data)?, &session.catalog, text(&args, "monsterHrid")?, float(&args, "roomLevel")?),
+        "labStats.computeLabPlayerStats" => {
+            let crates = option(&args, "crates").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+            lab_stats::player_stats(engine(data)?, &session.catalog, of(&args, "dto"), crates, option(&args, "labUpgrades"))
+        }
         "search.step" => search_step(session, &args),
         // Forgets a search before its end. One that has ended is forgotten already.
         "search.drop" => Ok(session.searches.remove(&handle(&args)?).is_some().into()),
@@ -454,54 +463,56 @@ fn handle(args: &Map<String, Value>) -> Result<u32, Failure> {
     Ok(float(args, "handle")? as u32)
 }
 
-/// For a run whose jobs do not leave as they are.
-fn no_target(cancelled: &str) -> Evaluator {
-    Evaluator { zone: Value::Null, labyrinth: Value::Null, extra_buffs: Vec::new(), consumable_costs: Value::Null, drop_credit_costs: Value::Null, cancelled: cancelled.into() }
+/// `found`: `{ limit, samples: [{ level, seconds }] }`.
+fn found(args: &Map<String, Value>) -> Result<labs::Found, Failure> {
+    let found = object(args, "found")?;
+    let sample = |s: &Value| {
+        let s = s.as_object().ok_or_else(|| wrong("samples", "objects"))?;
+        Ok(labs::Sample { level: float(s, "level")? as i64, odds: RoomOdds { chance: 1.0, seconds: float(s, "seconds")? }, ok: true })
+    };
+    Ok(labs::Found { party: Rc::default(), limit: float(found, "limit")? as i64, samples: list(found, "samples")?.iter().map(sample).collect::<Result<_, Failure>>()? })
 }
 
-fn rank_only(options: &Value) -> Result<Planned, Failure> {
-    let options = options.as_object().ok_or_else(|| wrong("rank", "an object"))?;
-    let candidates = strings(options.get("ids"), "ids")?.into_iter().map(|id| (obj!({ "id": id }), Rc::default())).collect();
-    let fidelity = Fidelity { hours: float(options, "hours")?, replicates: float(options, "replicates")?, alpha: float(options, "alpha")? };
-    if fidelity.replicates > 1000.0 {
-        return Err(wrong("replicates", "at most 1000")); // each is a column of every candidate's table
-    }
-    let run = scan::Run { players: Rc::default(), candidates, objective: text(options, "objective")?.into(), fidelity, seed_base: float(options, "seedBase")? };
-    Ok(Planned { start: obj!({}), evaluator: no_target(text(options, "cancelled")?), run: Box::new(move |io| Box::pin(async move { scan::rank(&io, run).await })) })
+/// For a search whose jobs nobody runs.
+fn no_target() -> Evaluator {
+    Evaluator { zone: Value::Null, labyrinth: Value::Null, extra_buffs: Vec::new(), consumable_costs: Value::Null, drop_credit_costs: Value::Null, cancelled: String::new() }
 }
 
-/// For labSearch.js, which has a ranking of its own: one pass over what one player can change. `changes`: "gear" or "abilities", as `subject`
-/// owns them (`owned`, and for abilities `triggerMemory`); `player`: where the descent starts. Each batch is one ranking: the player to
-/// beat, `baseline`, then every candidate. Its one result is the best of them, with `{ delta, deltaPct, significant }` as its metrics.
-/// Answers `{ steps }`.
-fn descend_only(catalog: &Catalog, options: &Value) -> Result<Planned, Failure> {
-    let (subject, owned) = (options.get("subject").unwrap_or(&Value::Null), options.get("owned"));
-    let (changes, coordinates): (Box<dyn Changes>, Vec<&str>) = match options.get("changes").and_then(Value::as_str) {
-        Some("gear") => {
-            let all = owned.and_then(Value::as_array).into_iter().flatten().filter_map(|o| o.get("itemHrid")?.as_str().map(String::from)).collect();
-            (Box::new(swap::Swaps::of(catalog, subject, owned, Some(all), false, |_| false)?), swap::gear().collect())
+/// One range searched against a made-up pool, which clears half its attempts everywhere, in a minute each up to `limit` and in six above it.
+/// `options.fill`: true, or a list of levels. Answers `{ found, asked: [[job id, time limit]] }`.
+fn find_limit(args: &Map<String, Value>) -> Result<Value, Failure> {
+    let (limit, shown) = (float(args, "limit")?, object(args, "range")?.clone());
+    let whole = |key: &str| float(&shown, key).map(|level| level as i64);
+    let monster = lab::LAB_MONSTERS.iter().find(|m| shown.get("monster").is_some_and(|v| v == **m)).ok_or_else(|| wrong("monster", "one of the labyrinth's"))?;
+    let range = labs::Range { id: text(&shown, "id")?.into(), monster, party: Rc::default(), low: whole("low")?, high: whole("high")?, hint: shown.get("hint").and_then(number) };
+    let fill = match option(args, "fill") {
+        Some(Value::Array(_)) => labs::Fill::At(finite(object(args, "options")?, "fill").into_iter().map(|level| level as i64).collect()),
+        all => if truthy(all) { labs::Fill::Steps } else { labs::Fill::No },
+    };
+    let mut search = Search::new(no_target(), Box::new(move |io| Box::pin(async move {
+        let look = labs::Look { target: Target::Time(120.0), attempts: 100.0, crates: &json!([]), seed: 1.0, fill };
+        let found = labs::find_limits(&io, &[range], look, |_, _, _| {}).await?;
+        let one = |found: labs::Found| {
+            let mut one = shown.clone();
+            put(&mut one, "limit", found.limit.into());
+            put(&mut one, "samples", found.samples.into_iter().map(labs::Sample::to_json).collect());
+            Value::Object(one)
+        };
+        Ok(found.into_iter().map(one).collect())
+    })));
+    let (mut asked, mut done) = (Vec::new(), Vec::new());
+    loop {
+        let step = search.step(std::mem::take(&mut done), false)?;
+        if let Some(found) = step.finished {
+            return Ok(obj!({ "found": found?, "asked": asked }));
         }
-        Some("abilities") => (Box::new(ability::Abilities::of(catalog, subject, owned, options.get("triggerMemory"))?), ability::COORDINATES.to_vec()),
-        _ => return Err(wrong("changes", "gear or abilities")),
-    };
-    let player = options.get("player").cloned().unwrap_or_default();
-    let run = move |io: Io| -> Running {
-        Box::pin(async move {
-            let rank = async |player: &Value, rows: Vec<Value>, label: String| {
-                io.progress(obj!({ "label": label }));
-                let job = |id: String, player: Value| Job { id, players: Rc::new(vec![player]), labyrinth: None, time_limit: 0.0, seed: 0.0 };
-                let candidates = rows.iter().map(|row| job(js::to_text(row.get("id")), changes.apply(player, row)));
-                let ranked = io.evaluate([job("baseline".into(), player.clone())].into_iter().chain(candidates).collect()).await?;
-                let best = ranked.into_iter().next().and_then(|r| Some((rows.into_iter().find(|row| row["id"] == *r.id)?, r.outcome.ok()?)));
-                let Some((Value::Object(mut best), measured)) = best else { return Err(Failure::Error("csim search: a ranking has no best candidate".into())) };
-                best.extend(entries(Some(&measured)).into_iter().map(|(key, value)| (key.clone(), value.clone())));
-                Ok(best.into())
-            };
-            let (_, steps) = descent::descend(&*changes, player, &coordinates, 1.0, "significant", rank).await?;
-            Ok(obj!({ "steps": steps }))
-        })
-    };
-    Ok(Planned { start: obj!({}), evaluator: no_target(""), run: Box::new(run) })
+        for event in step.events {
+            let Event::Batch(batch, jobs) = event else { continue };
+            asked.extend(jobs.iter().map(|job| json!([job.id, num(job.time_limit)])));
+            let clears = |job: &Job| if job.labyrinth.as_ref().is_some_and(|room| to_number(room.get("roomLevel")) <= limit) { 60 } else { 10 };
+            done.push((batch, jobs.iter().map(|job| JobResult { id: job.id.clone(), outcome: Ok(obj!({ "clearRatePercent": 50, "clearsPerHour": clears(job) })) }).collect()));
+        }
+    }
 }
 
 /// `{ handle, done?: [{ batch, results: [{ id, metrics } | { id, error }] }], abort? }` -> `{ events: [{ frame } | { batch, jobs }], finished }`.
@@ -668,7 +679,7 @@ fn run_options(args: &Map<String, Value>) -> Result<RunOptions, Failure> {
     })
 }
 
-fn floor_json(f: &FloorReport) -> Value {
+pub fn floor_json(f: &FloorReport) -> Value {
     obj!({
         "floor": f.floor, "levels": <[u32; 2]>::from(f.levels), "open": num(f.open), "arrive": num(f.arrive), "cross": num(f.cross), "short": num(f.short), "torches": num(f.torches),
         "shrouds": num(f.shrouds), "treasure": num(f.treasure), "chests": num(f.chests), "boxes": num(f.boxes), "combatBoxes": num(f.combat_boxes),
@@ -911,30 +922,5 @@ mod tests {
         }
         assert_eq!(call(None, &mut s, "{\"fn\":\"catalog.load\",\"args\":{\"maps\":{\"a\":{}}}}"), "{\"ok\":true,\"value\":null}");
         assert!(s.catalog.get("a").is_ok());
-    }
-
-    #[test]
-    fn a_descent_asks_for_a_ranking_at_a_time_and_takes_what_is_sure() {
-        let mut s = Session::new(Catalog::from_dir(crate::DATA_DIR).unwrap());
-        let mut ask = |name: &str, args: Value| dispatch(None, &mut s, name, args.as_object().unwrap().clone());
-        for bad in [Value::Null, json!(3), json!({}), json!({ "changes": "food" })] {
-            assert!(ask("search.start", json!({ "descend": bad })).is_err(), "{bad}");
-        }
-        let player = json!({ "attackLevel": 100, "meleeLevel": 100, "equipment": { "/equipment_types/main_hand": { "hrid": "/items/cheese_sword", "enhancementLevel": 1 } } });
-        let start = json!({ "descend": { "changes": "gear", "subject": player, "player": player, "owned": [{ "itemHrid": "/items/verdant_sword", "enhancementLevel": 4 }] } });
-        let sword = "/equipment_types/main_hand:/items/verdant_sword";
-        for (best, significant, taken) in [(sword, true, Some(true)), (sword, false, Some(false)), ("nobody", true, None)] {
-            let handle = ask("search.start", start.clone()).unwrap()["handle"].clone();
-            let asked = ask("search.step", json!({ "handle": handle })).unwrap()["events"].take();
-            assert_eq!(asked[0]["frame"]["label"], "pass 1 · Main Hand");
-            assert_eq!((&asked[1]["jobs"][0]["playersData"][0], &asked[1]["jobs"][1]["id"]), (&player, &json!(sword)));
-            assert_eq!(asked[1]["jobs"][1]["playersData"][0]["equipment"]["/equipment_types/main_hand"], json!({ "hrid": "/items/verdant_sword", "enhancementLevel": 4.0 }));
-            let results = json!([{ "id": best, "metrics": { "delta": 1, "deltaPct": 0.5, "significant": significant } }]);
-            let end = ask("search.step", json!({ "handle": handle, "done": [{ "batch": asked[1]["batch"], "results": results }] })).unwrap()["events"][0]["frame"].take();
-            match taken {
-                Some(taken) => assert_eq!((&end["result"]["steps"][0]["taken"], &end["result"]["steps"][0]["deltaPct"]), (&json!(taken), &json!(0.5))),
-                None => assert_eq!(end["type"], "error"),
-            }
-        }
     }
 }

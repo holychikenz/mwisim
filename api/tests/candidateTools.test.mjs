@@ -1,7 +1,7 @@
 // =============================================================================
-// The Loadout and Abilities tools: the UI's pure helpers (whose slot, which
+// The one-player and labyrinth tools: the UI's pure helpers (whose slot, which
 // loadouts), and a tiny seeded end-to-end run of
-// both routes on the real pool (fly T0, 0.1 h, 2 replicates, 1 worker).
+// the tools on the real engine (fly T0, 0.1 h, 2 replicates).
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,8 +10,7 @@ import { fileURLToPath } from 'url';
 
 import { loadEngine } from '../eval/engine.mjs';
 import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import '../lib/optimizerRules.js'; // hands Rust the game data, as in the host
-import { createSimulationPool } from '../lib/triggerSearch/pool.js';
+import '../../ui/src/workers/optimizerData.js'; // hands Rust the game data, as in the host
 import { call } from '../../shared/wasm.js';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
@@ -90,7 +89,7 @@ test('loadoutCandidates: every OTHER saved loadout as a plain DTO', () => {
 });
 
 // ---------------------------------------------------------------------------
-// end to end, real pool
+// end to end, real engine
 // ---------------------------------------------------------------------------
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -101,11 +100,13 @@ const bare = toCsimPlayer(BUILDS.bare, { level: 100, index: 1, items, abilityDat
 const ranged = toCsimPlayer(BUILDS.ranged, { level: 100, index: 1, items, abilityData });
 const BASE_BODY = { zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 0 }, scan: { hours: 0.1, replicates: 2 }, workers: 1 };
 
-/** Plan and run a tool as the UI's host does, on the real pool, and return its frames, in order. */
+/** The real engine in place of the page's workers. */
+const createPool = async () => ({ run: async (jobs) => jobs.map((job) => ({ id: job.id, ...call('optimizer.job', { job }) })), async destroy() {} });
+
+/** Plan and run a tool as the UI's host does, and return its frames, in order. */
 async function frames(path, body) {
   const sent = [];
-  const io = { poolSize: 1, send: (f) => sent.push(f), signal: new AbortController().signal, createPool: (size) => createSimulationPool({ size }) };
-  assert.equal(await runSearch({ path, body, ...io }), undefined);
+  assert.equal(await runSearch({ path, body, poolSize: 1, send: (f) => sent.push(f), createPool }), undefined);
   return sent;
 }
 
@@ -141,7 +142,7 @@ test('Loadout route end to end: preview, ranked rows on paired seeds, determinis
   assert.deepEqual(again.rows, result.rows);
 });
 
-test('drop credit rides the pool: rows carry the breakdown only when the table is posted beside a cost table', async (t) => {
+test('drop credit rides the run: rows carry the breakdown only when the table is posted beside a cost table', async (t) => {
   // Rats drop sugar and wheat; the build's coffee is all that is priced, at a second each.
   const body = { ...BASE_BODY, zone: { zoneHrid: '/actions/combat/rat', difficultyTier: 0 }, players: [melee], subjectIndex: 0,
     candidates: [{ name: 'same', player: melee }], consumableCosts: { '/items/ultra_melee_coffee': 1 } };
@@ -259,6 +260,16 @@ test('Swaps route end to end: owned consumables and gear, default ticks, determi
   for (const row of result.rows) assert.ok(row.changes?.length, row.id);
   const again = assertRunShape(await frames(swapTool, body));
   assert.deepEqual(again.rows, result.rows);
+});
+
+test('both labyrinth tools run end to end on the real engine', async () => {
+  const BETTER = '/items/azure_sword';
+  const body = { kits: { A: { player: melee } }, rooms: { '/monsters/siren': ['A', null] }, monsters: ['/monsters/siren'], starts: 1, attempts: 50,
+    owned: [{ itemHrid: BETTER, enhancementLevel: 0 }], ownedAbilities: { '/abilities/cleave': 50 }, target: { mode: 'time', value: 300 } };
+  const [row] = assertRunShape(await frames('lab-run', body)).rows;
+  assert.ok(row.limit >= 20 && row.limit < 500, `limit ${row.limit}`);
+  const [build] = assertRunShape(await frames('lab-build', body)).rows;
+  assert.ok(build.after.limit >= build.before.limit);
 });
 
 test('applySwapChanges writes only the changed slots, in the store\'s shape, without mutating the player', () => {

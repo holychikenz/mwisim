@@ -1,9 +1,12 @@
 //! The optimiser's tools, by the path the page asks for: a preview, which says what a run would do and cost, and the plan of a run.
 //! Adding one: a module with `prepare` for a tool that varies one player (loadout.rs), or else `preview` and `plan` (equipment.rs),
-//! and its line in [`tool_of`]. Only the trigger search needs the engine's own data, for its bounds.
+//! and its line in [`tool_of`]. Only the trigger search, for its bounds, and the full labyrinth run, for its experience, need the engine's
+//! own data.
 
 pub mod abilities;
 pub mod equipment;
+pub mod lab_build;
+pub mod lab_run;
 pub mod loadout;
 pub mod progress;
 pub mod swaps;
@@ -24,6 +27,8 @@ use std::rc::Rc;
 enum Tool {
     Equipment,
     Triggers,
+    LabRun,
+    LabBuild,
     Subject(&'static Subject),
 }
 
@@ -35,6 +40,8 @@ fn tool_of(path: &str) -> Option<Tool> {
         "optimize-progress" => Tool::Subject(&progress::TOOL),
         "optimize-swaps" => Tool::Subject(&swaps::TOOL),
         "optimize-triggers" => Tool::Triggers,
+        "lab-run" => Tool::LabRun,
+        "lab-build" => Tool::LabBuild,
         _ => return None,
     })
 }
@@ -71,6 +78,8 @@ pub fn preview(data: Option<&GameData>, catalog: &Catalog, path: &str, body: &Va
         None => return Reply::unknown(path),
         Some(Tool::Equipment) => equipment::preview(catalog, body),
         Some(Tool::Triggers) => engine(data).and_then(|data| triggers::preview(data, catalog, body)),
+        Some(Tool::LabRun) => lab_run::preview(catalog, body),
+        Some(Tool::LabBuild) => lab_build::preview(catalog, body),
         Some(Tool::Subject(tool)) => tool.prepared(catalog, body).map(|(setup, prepared)| tool.echo(&setup, &prepared, body)),
     };
     match shown {
@@ -90,6 +99,8 @@ pub fn plan(data: Option<&GameData>, catalog: &Catalog, path: &str, body: &Value
         None => return Err(Reply::unknown(path)),
         Some(Tool::Equipment) => equipment::plan(catalog, body),
         Some(Tool::Triggers) => engine(data).and_then(|data| triggers::plan(data, catalog, body)),
+        Some(Tool::LabRun) => lab_run::plan(data, catalog, body),
+        Some(Tool::LabBuild) => lab_build::plan(catalog, body),
         Some(Tool::Subject(tool)) => tool.plan(catalog, body),
     };
     planned.map_err(|failure| Reply::error(failure, 400))
@@ -192,8 +203,9 @@ fn with_player(players: &[Value], k: usize, player: Value) -> Rc<Vec<Value>> {
 mod tests {
     use super::*;
     use crate::optimizer::exec::{Event, JobResult, Search};
-    use crate::test_support::{catalog, data, two_slot_build};
+    use crate::test_support::{answer, catalog, data, lab_player, room_clears, room_level, two_slot_build};
 
+    const LAB: [&str; 2] = ["lab-run", "lab-build"];
     const PATHS: [&str; 6] = ["optimize-abilities", "optimize-equipment", "optimize-loadout", "optimize-progress", "optimize-swaps", "optimize-triggers"];
 
     fn body(more: Value) -> Value {
@@ -247,6 +259,83 @@ mod tests {
                 }
                 let step = running.step(done, true).unwrap();
                 assert!(matches!(step.finished, Some(Err(Failure::Abort(m))) if m == message), "{path} {search}");
+            }
+        }
+    }
+
+    fn lab_body() -> Value {
+        let kit = |weapon: &str| json!({ "player": lab_player(weapon), "triggerMemory": {} });
+        json!({ "kits": { "A": kit("/items/cheese_sword"), "B": kit("/items/azure_sword") }, "rooms": { "/monsters/siren": ["A", "B"], "/monsters/cyclops": ["A", null] }, "swapFloor": 10,
+            "skills": { "/skills/milking": { "level": 100, "efficiency": 0, "speed": 0, "success": 0, "double": 0 } }, "combatXpBonus": 0.5,
+            "owned": [{ "itemHrid": "/items/verdant_sword" }], "ownedAbilities": { "/abilities/poke": 1 }, "monsters": ["/monsters/siren", "/monsters/cyclops"] })
+    }
+
+    #[test]
+    fn a_labyrinth_search_cancelled_midway_ends_and_says_which_it_was() {
+        for (path, message) in [("lab-run", "Full run cancelled"), ("lab-build", "Lab build search cancelled")] {
+            for steps in [0, 1, 4, 12] {
+                let planned = plan(Some(data()), catalog(), path, &lab_body()).unwrap();
+                let mut running = Search::new(planned.evaluator, planned.run);
+                let mut done = Vec::new();
+                for _ in 0..steps {
+                    let step = running.step(std::mem::take(&mut done), false).unwrap();
+                    if step.finished.is_some() {
+                        panic!("{path} ended within {steps} steps");
+                    }
+                    for event in step.events {
+                        if let Event::Batch(batch, jobs) = event {
+                            // Not all of what is asked for side by side is back.
+                            if batch % 4 != 3 {
+                                done.push((batch, jobs.into_iter().map(|job| JobResult { outcome: Ok(room_clears(room_level(&job) / 2.0)), id: job.id }).collect()));
+                            }
+                        }
+                    }
+                }
+                let step = running.step(done, true).unwrap();
+                assert!(matches!(step.finished, Some(Err(Failure::Abort(m))) if m == message), "{path} after {steps}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_labyrinth_body_panics() {
+        let junk = [Value::Null, json!(1), json!("x"), json!([]), json!({}), json!([[null]]), json!({ "a": { "b": null } }), json!(-0.5), json!(1e300), json!(true), json!("@undefined"), json!("@NaN")];
+        // Whatever is accepted also starts, on a pool that soon fails.
+        let run = |path: &str, body: &Value, value: &Value| {
+            preview(Some(data()), catalog(), path, body, value);
+            if let Ok(planned) = plan(Some(data()), catalog(), path, body) {
+                let mut jobs = 0;
+                let _ = answer(Search::new(planned.evaluator, planned.run), |job| {
+                    jobs += 1;
+                    if jobs < 12 { Ok(room_clears(room_level(job))) } else { Err("enough".into()) }
+                });
+            }
+        };
+        for path in LAB {
+            for value in &junk {
+                preview(Some(data()), catalog(), path, value, &json!(1));
+                assert!(plan(Some(data()), catalog(), path, value).is_err());
+                // Junk for metrics.
+                let planned = plan(Some(data()), catalog(), path, &lab_body()).unwrap();
+                let _ = answer(Search::new(planned.evaluator, planned.run), |_| Ok(value.clone()));
+                for key in ["kits", "rooms", "swapFloor", "target", "attempts", "supplies", "skills", "crates", "upgrades", "extra", "combatXpBonus", "monsters", "starts", "owned", "ownedAbilities", "seedBase"] {
+                    let mut body = lab_body();
+                    body[key] = value.clone();
+                    run(path, &body, value);
+                }
+                let own = [("kits", json!({ "A": value })), ("kits", json!({ "A": { "player": lab_player("/items/cheese_sword"), "triggerMemory": value } })), ("rooms", json!({ "/monsters/siren": value })),
+                    ("rooms", json!({ "/monsters/siren": [value, value] })), ("target", json!({ "mode": "clear", "value": value })), ("supplies", json!({ "rushFloor": value, "torches": value, "shrouds": value, "torch": value })),
+                    ("skills", json!({ "/skills/milking": { "level": value, "efficiency": value, "speed": value, "success": value, "double": value, "xp": value } })), ("crates", json!([value])), ("owned", json!([{ "itemHrid": value, "enhancementLevel": value }]))];
+                for (key, inside) in own {
+                    let mut body = lab_body();
+                    body[key] = inside;
+                    run(path, &body, value);
+                }
+                for key in ["equipment", "abilities", "food", "talismans", "intelligenceLevel", "hrid"] {
+                    let mut body = lab_body();
+                    body["kits"]["A"]["player"][key] = value.clone();
+                    run(path, &body, value);
+                }
             }
         }
     }

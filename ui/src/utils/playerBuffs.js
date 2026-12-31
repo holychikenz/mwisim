@@ -15,7 +15,7 @@
 //
 // The result lands on the DTO as `extraBuffs`, which its consumers concatenate
 // onto their shared list: ui/src/workers/simWorker.js (both cases), api/lib/simulator.js
-// `runSimulation`, and the trigger search's poolWorker and bounds.
+// `runSimulation`, and the optimiser's jobs and trigger bounds.
 //
 // ONE consumer deliberately does not: `runGuildTrialSimulation` in
 // api/lib/simulator.js still OVERWRITES `extraBuffs`, because SCLIRoster folds

@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { withSeed } from '../lib/determinism.mjs';
 import { runGuildTrialSimulation, runSimulation } from '../lib/simulator.js';
 import { wasmBackend } from '../lib/twin/wasm.mjs';
+import { checkPlayerDto } from '../lib/unitDetails.js';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm, loadData } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
+import { clampPoolSize } from '../../ui/src/workers/poolCore.js';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -41,6 +43,8 @@ const runners = {
     if (handle) call('search.drop', { handle });
     return { preview: call('optimizer.preview', { path, body, poolSize }), plan };
   },
+  'pool.clampPoolSize': ({ workers, fallback }) => clampPoolSize(workers, fallback),
+  'unitDetails.checkPlayerDto': ({ dto }) => checkPlayerDto(dto),
   'optimizer.job': async (args) => (await wasmBackend()).call('optimizer.job', args),
 };
 
@@ -75,17 +79,26 @@ for (const file of files.filter((f) => f.endsWith('.jsonl') && !isPending(f))) {
 /**
  * One recorded run of a tool, again, through the page's own loop. Each batch must be the next one recorded, job for job, asked for
  * after as many frames; it is answered with what was recorded, first in, first out. Then the frames and the result.
+ * lab-build looks for four builds side by side: there a batch or a frame out of its place must be the next one of its own build
+ * (why: rust/src/golden_tests.rs `replay`).
  */
 async function replay({ dtos }, path, { body, start, common, batches, frames, result }) {
   const same = (got, want, what) => assert.equal(JSON.stringify(encode(got)), JSON.stringify(want), what);
   const sent = [];
   let [asked, answered] = [0, Promise.resolve()];
+  const [sideBySide, left] = [path === 'lab-build', [...batches]];
+  const buildOf = (jobs) => jobs[0]?.id.split('|')[0];
+  const nameOfBuild = (id) => { const [, monster, depth] = /([^/]*):(\d+)$/.exec(id); return monster.replaceAll('_', ' ') + (depth === '0' ? '' : ` from floor ${body.swapFloor}`); };
+  const labels = (all, name) => all.filter((f) => f.type === 'progress' && f.label.split(' · ')[0] === name).map((f) => f.label);
   const pool = {
     run(jobs) {
-      const batch = batches[asked];
+      const own = sideBySide ? buildOf(jobs) : undefined;
+      const at = left.findIndex((b) => !sideBySide || buildOf(b.jobs) === own);
+      const batch = at < 0 ? undefined : left.splice(at, 1)[0];
       const label = `batch ${asked++}`;
       assert.ok(batch, `${label} is not in the recording`);
-      assert.equal(sent.length, batch.after, `${label}: frames sent before it`);
+      if (own) assert.deepEqual(labels(sent, nameOfBuild(own)), labels(frames.slice(0, batch.after - 1), nameOfBuild(own)), `${label}: frames of its build sent before it`);
+      else if (!sideBySide) assert.equal(sent.length, batch.after, `${label}: frames sent before it`);
       for (const [i, { labyrinthConfig, ...job }] of jobs.entries()) {
         assert.ok(batch.jobs[i], `${label}, job ${i} (${job.id}) is not in the recording`);
         const { players, labyrinthConfig: room, ...own } = batch.jobs[i];
@@ -104,7 +117,13 @@ async function replay({ dtos }, path, { body, start, common, batches, frames, re
   const last = sent.at(-1);
   if (last.type === 'error' && frames.at(-1).type !== 'error') assert.fail(last.error);
   same(sent[0], { type: 'start', poolSize: 3, ...start }, 'start');
-  same(sent.slice(1).map((frame, i, all) => (i === all.length - 1 && frame.type === 'result' ? { type: 'result' } : frame)), frames, 'frames');
+  const got = sent.slice(1).map((frame, i, all) => (i === all.length - 1 && frame.type === 'result' ? { type: 'result' } : frame));
+  if (sideBySide && JSON.stringify(encode(got)) !== JSON.stringify(frames)) {
+    const byBuild = (all) => [...new Set(frames.map((f) => f.label?.split(' · ')[0]))].map((name) => labels(all, name));
+    assert.deepEqual(byBuild(got), byBuild(frames), 'frames by build');
+    assert.equal(got.length, frames.length, 'frames');
+    same(got.at(-1), frames.at(-1), 'last frame');
+  } else same(got, frames, 'frames');
   if (last.type === 'result') same(last.result, result, 'result');
   assert.equal(asked, batches.length, 'batches');
 }

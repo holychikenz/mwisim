@@ -1,12 +1,3 @@
 [
-  "cli.jsonl",
-  "optimizer.jsonl labRun.",
-  "optimizer.jsonl labSearch.",
-  "optimizer.jsonl labStats.",
-  "optimizer.jsonl pool.",
-  "optimizer.jsonl unitDetails.",
-  "plan.jsonl lab-build",
-  "plan.jsonl lab-run",
-  "tool-lab-build.json",
-  "tool-lab-run.json"
+  "cli.jsonl"
 ]

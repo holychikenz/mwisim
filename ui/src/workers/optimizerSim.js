@@ -1,7 +1,6 @@
 // =============================================================================
-// optimizerSim — one worker of the in-browser optimiser pool (browserPool.js):
-// the browser twin of api/lib/triggerSearch/poolWorker.js. `init` loads the
-// wasm twin once; then each `run` is one seeded, scored job
+// optimizerSim — one worker of the in-browser optimiser pool (browserPool.js).
+// `init` loads the wasm twin once; then each `run` is one seeded, scored job
 // (rust/src/optimizer/job.rs), answered as a `result`.
 // =============================================================================
 
@@ -35,7 +34,7 @@ onmessage = async ({ data }) => {
         const { metrics } = twin.call("optimizer.job", { job });
         postMessage({ type: "result", id: job.id, metrics });
     } catch (error) {
-        // As poolWorker: a candidate that throws reports and does not compete.
+        // A candidate that throws (an invalid trigger shape, a stalled clock) reports and does not compete; the run goes on.
         postMessage({ type: "result", id: job.id, error: error?.message || String(error) });
     }
 };

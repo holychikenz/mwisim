@@ -63,31 +63,45 @@ struct Shared {
     aborted: bool,
 }
 
+type Evaluated = Pin<Box<dyn Future<Output = Result<Vec<JobResult>, Failure>>>>;
+
 /// A search's only way out. Never hold a borrow of it across an await.
 #[derive(Clone)]
 pub struct Io {
     shared: Rc<RefCell<Shared>>,
     cancelled: Rc<str>,
-    /// What a frame becomes on its way out.
-    frame: Option<Rc<dyn Fn(Value) -> Value>>,
+    /// What a frame becomes on its way out; None, and it stays in.
+    frame: Option<Rc<dyn Fn(Value) -> Option<Value>>>,
+    /// What evaluates a batch instead of the pool.
+    through: Option<Rc<dyn Fn(Vec<Job>) -> Evaluated>>,
 }
 
 impl Io {
     /// The same way out for one part of a search, whose frames say where in the whole it is.
     pub fn framed(&self, frame: impl Fn(Value) -> Value + 'static) -> Io {
-        Io { frame: Some(Rc::new(frame)), ..self.clone() }
+        Io { frame: Some(Rc::new(move |f| Some(frame(f)))), ..self.clone() }
+    }
+
+    /// The same way out for a part whose own frames mean nothing outside it, and whose batches `evaluate` passes on in its own terms.
+    pub fn through(&self, evaluate: impl Fn(Vec<Job>) -> Evaluated + 'static) -> Io {
+        Io { frame: Some(Rc::new(|_| None)), through: Some(Rc::new(evaluate)), ..self.clone() }
     }
 
     pub fn progress(&self, frame: Value) {
         let frame = match &self.frame {
             Some(of) => of(frame),
-            None => frame,
+            None => Some(frame),
         };
-        self.shared.borrow_mut().events.push(Event::Progress(frame));
+        if let Some(frame) = frame {
+            self.shared.borrow_mut().events.push(Event::Progress(frame));
+        }
     }
 
     /// The jobs' results, in the order the pool gives them. An Abort once the run is cancelled, before the batch or during it.
     pub async fn evaluate(&self, jobs: Vec<Job>) -> Result<Vec<JobResult>, Failure> {
+        if let Some(through) = &self.through {
+            return through(jobs).await;
+        }
         let mut jobs = Some(jobs);
         let mut batch = 0;
         poll_fn(|_| {
@@ -114,6 +128,28 @@ impl Io {
     }
 }
 
+/// Runs all of them side by side until each has ended, or one has failed.
+pub async fn join_all(running: Vec<impl Future<Output = Result<(), Failure>>>) -> Result<(), Failure> {
+    let mut running: Vec<_> = running.into_iter().map(Box::pin).collect();
+    poll_fn(|cx| {
+        let mut failed = None;
+        running.retain_mut(|one| {
+            if failed.is_some() {
+                return true;
+            }
+            let Poll::Ready(end) = one.as_mut().poll(cx) else { return true };
+            failed = end.err();
+            false
+        });
+        match failed {
+            Some(failure) => Poll::Ready(Err(failure)),
+            None if running.is_empty() => Poll::Ready(Ok(())),
+            None => Poll::Pending,
+        }
+    })
+    .await
+}
+
 pub type Running = Pin<Box<dyn Future<Output = Result<Value, Failure>>>>;
 
 /// A run ready to start.
@@ -138,7 +174,7 @@ pub struct Step {
 
 impl Search {
     pub fn new(evaluator: Evaluator, run: Box<dyn FnOnce(Io) -> Running>) -> Search {
-        let io = Io { shared: Rc::default(), cancelled: evaluator.cancelled.as_str().into(), frame: None };
+        let io = Io { shared: Rc::default(), cancelled: evaluator.cancelled.as_str().into(), frame: None, through: None };
         Search { running: run(io.clone()), io, evaluator }
     }
 
@@ -146,23 +182,33 @@ impl Search {
         &self.evaluator
     }
 
-    /// Hands over the batches that are done, in any order, and runs the search until it needs another. An error: a batch it is not waiting for.
+    /// Hands over the batches that are done and runs the search until it needs another. An error: a batch it is not waiting for.
+    /// One at a time: of several searches side by side, the one whose batch came back first goes on first.
     pub fn step(&mut self, done: Vec<(u32, Vec<JobResult>)>, abort: bool) -> Result<Step, Failure> {
-        {
-            let mut shared = self.io.shared.borrow_mut();
+        self.io.shared.borrow_mut().aborted |= abort;
+        let mut finished = None;
+        if done.is_empty() || abort {
+            finished = self.poll();
+        } else {
             for (batch, results) in done {
-                match shared.waiting.get_mut(&batch) {
+                match self.io.shared.borrow_mut().waiting.get_mut(&batch) {
                     Some(slot @ None) => *slot = Some(results),
                     _ => return Err(Failure::Error(format!("csim search: batch {batch} is not awaited"))),
                 }
+                finished = self.poll();
+                if finished.is_some() {
+                    break;
+                }
             }
-            shared.aborted |= abort;
         }
-        let finished = match self.running.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Ok(Step { events: std::mem::take(&mut self.io.shared.borrow_mut().events), finished })
+    }
+
+    fn poll(&mut self) -> Option<Result<Value, Failure>> {
+        match self.running.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
             Poll::Ready(result) => Some(result),
             Poll::Pending => None,
-        };
-        Ok(Step { events: std::mem::take(&mut self.io.shared.borrow_mut().events), finished })
+        }
     }
 }
 
@@ -218,14 +264,14 @@ mod tests {
                         Ok::<_, Failure>(seen)
                     })
                 };
-                let (mut a, mut b, mut got) = (side("a"), side("b"), (None, None));
-                poll_fn(|cx| {
-                    if got.0.is_none() { if let Poll::Ready(r) = a.as_mut().poll(cx) { got.0 = Some(r) } }
-                    if got.1.is_none() { if let Poll::Ready(r) = b.as_mut().poll(cx) { got.1 = Some(r) } }
-                    if got.0.is_some() && got.1.is_some() { Poll::Ready(()) } else { Poll::Pending }
-                })
-                .await;
-                Ok(json!([got.0.unwrap()?, got.1.unwrap()?]))
+                let got = RefCell::new(Vec::new());
+                let keep = async |name| -> Result<(), Failure> {
+                    let seen = side(name).await?;
+                    got.borrow_mut().push(seen);
+                    Ok(())
+                };
+                join_all(vec![keep("a"), keep("b")]).await?;
+                Ok(json!(got.take()))
             })
         }))
     }
@@ -240,9 +286,48 @@ mod tests {
         assert_eq!(shape(&search.step(vec![], false).unwrap()), ["1:a", "2:b"]);
         assert_eq!(shape(&search.step(vec![], false).unwrap()), [""; 0], "nothing came back, so nothing moves");
         assert_eq!(shape(&search.step(vec![done(2, "b")], false).unwrap()), ["b", "3:b"]);
-        assert_eq!(shape(&search.step(vec![done(3, "b"), done(1, "a")], false).unwrap()), ["a", "4:a", "b"]);
+        assert_eq!(shape(&search.step(vec![done(3, "b"), done(1, "a")], false).unwrap()), ["b", "a", "4:a"], "in the order they came back");
         let last = search.step(vec![done(4, "a")], false).unwrap();
-        assert_eq!((shape(&last), last.finished.unwrap().unwrap()), (vec!["a".to_string()], json!([["a", "a"], ["b", "b"]])));
+        assert_eq!((shape(&last), last.finished.unwrap().unwrap()), (vec!["a".to_string()], json!([["b", "b"], ["a", "a"]])));
+    }
+
+    #[test]
+    fn one_that_fails_ends_all_that_run_beside_it() {
+        let mut search = Search::new(evaluator(), Box::new(|io| {
+            Box::pin(async move {
+                let side = async |name: &str| match io.evaluate(vec![job(name)]).await?.remove(0).outcome {
+                    Ok(_) => io.evaluate(vec![job(name)]).await.map(|_| ()),
+                    Err(why) => Err(Failure::Error(why)),
+                };
+                join_all(vec![side("a"), side("b"), side("c")]).await?;
+                Ok(Value::Null)
+            })
+        }));
+        search.step(vec![], false).unwrap();
+        assert!(search.step(vec![done(1, "a")], false).unwrap().finished.is_none());
+        let step = search.step(vec![(2, vec![JobResult { id: "b".into(), outcome: Err("boom".into()) }])], false).unwrap();
+        assert!(matches!(step.finished, Some(Err(Failure::Error(why))) if why == "boom"));
+    }
+
+    #[test]
+    fn a_part_may_send_its_batches_in_other_terms_and_keep_its_frames() {
+        let mut search = Search::new(evaluator(), Box::new(|io| {
+            Box::pin(async move {
+                let whole = io.clone();
+                let part = io.through(move |mut jobs| {
+                    let io = whole.clone();
+                    Box::pin(async move {
+                        jobs[0].id.insert_str(0, "part|");
+                        io.evaluate(jobs).await
+                    })
+                });
+                part.progress(json!("inside"));
+                io.progress(json!("outside"));
+                Ok(part.evaluate(vec![job("a")]).await?.remove(0).id.into())
+            })
+        }));
+        assert_eq!(shape(&search.step(vec![], false).unwrap()), ["outside", "1:part|a"]);
+        assert_eq!(search.step(vec![done(1, "part|a")], false).unwrap().finished.unwrap().unwrap(), "part|a");
     }
 
     #[test]

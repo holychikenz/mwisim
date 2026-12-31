@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { call } from '../../shared/wasm.js';
-import '../../api/lib/optimizerRules.js'; // hands Rust the game data, as in the host
+import '../src/workers/optimizerData.js'; // hands Rust the game data, as in the host
 import { runSearch, stepSearch } from '../src/workers/searchLoop.js';
 
 const player = (level) => ({ hrid: 'player1', meleeLevel: level, attackLevel: level, equipment: {}, abilities: [], food: [], drinks: [] });
@@ -110,7 +110,6 @@ test('a bad call to a search is an error, and the search goes on', () => {
   const { batch, jobs } = events.at(-1);
   for (const done of [[{ batch: 99, results: [] }], [{ batch }], [{ results: [] }], ['x'], [{ batch, results: [1] }]]) assert.throws(() => call('search.step', { handle, done }), JSON.stringify(done));
   for (const args of [{}, { handle: 'x' }, { handle: 1e9 }, { handle: -1 }]) assert.throws(() => call('search.step', args));
-  for (const rank of [null, {}, { ids: 'x' }, { ids: ['a'], objective: 'x', hours: 1, replicates: 1e9, alpha: 0.05, seedBase: 1, cancelled: '' }]) assert.throws(() => call('search.start', { rank }));
   assert.equal(call('search.step', { handle, done: [{ batch, results: scored(jobs) }] }).events.at(-1).jobs.length, 2);
   assert.equal(call('search.drop', { handle }), true);
   assert.throws(() => call('search.step', { handle }), /no search/);
@@ -130,7 +129,7 @@ async function askHost(message) {
 /** A body that ends the instance as it is read, as a panic in Rust does. */
 const trap = () => Object.defineProperty({ workers: 1 }, 'players', { enumerable: true, get() { throw new WebAssembly.RuntimeError('unreachable'); } });
 
-test('the host previews a tool of either kind and names one it does not have', async () => {
+test('the host previews a tool and names one it does not have', async () => {
   for (const path of ['optimize-loadout', 'optimize-abilities']) {
     const { posted, closed } = await askHost({ type: 'preview', id: 7, path, body: { ...LOADOUT.body, workers: 1 } });
     assert.deepEqual([posted.length, posted[0].id, posted[0].status, posted[0].json.success, posted[0].json.poolSize, closed], [1, 7, 200, true, 1, false], path);
@@ -140,7 +139,7 @@ test('the host previews a tool of either kind and names one it does not have', a
   assert.deepEqual((await askHost({ type: 'run', path: 'nope', body: {} })).posted, [{ type: 'refused', status: 404, json: { success: false, error: 'No optimiser tool nope' } }]);
 });
 
-test('a panic during a preview retires the host, whichever kind of tool it was', async () => {
+test('a panic during a preview retires the host', async () => {
   for (const path of ['optimize-loadout', 'optimize-abilities']) {
     const { posted, closed } = await askHost({ type: 'preview', id: 9, path, body: trap() });
     assert.deepEqual([posted.length, posted[0].loadFailed, posted[0].status, closed], [1, true, 500, true], path);

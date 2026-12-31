@@ -1,18 +1,8 @@
 // =============================================================================
-// poolCore — the portable half of the optimiser pool: the job queue over any
-// workers (ui/src/workers/searchLoop.js calls its `run`), the cancellation error,
-// the worker cap, and the `evaluate` bridge labSearch.js is written against.
-// pool.js spawns worker_threads; the browser (ui/src/workers/browserPool.js) spawns Web Workers running the
-// same jobs (rust/src/optimizer/job.rs).
+// poolCore — the optimiser pool's job queue over any workers (searchLoop.js
+// calls its `run`), and the worker cap. browserPool.js gives it Web Workers;
+// what they run is one seeded, scored job (rust/src/optimizer/job.rs).
 // =============================================================================
-
-/** A cancelled optimiser run; runPlanned (optimizerTool.js) answers it as 'cancelled'. */
-export class AbortError extends Error {
-  constructor(message = 'Trigger optimisation cancelled') {
-    super(message);
-    this.name = 'AbortError';
-  }
-}
 
 /** Never spawn more than this, whatever the machine claims. */
 export const MAX_WORKERS = 16;
@@ -176,65 +166,4 @@ export async function startPool(size, spawn) {
     throw error;
   }
   return pool;
-}
-
-/**
- * Build the `evaluate` function labSearch.js expects, backed by a pool.
- *
- * labSearch.js hands us `{ id, playerDTOs, simulationTimeLimit, seed }`; the worker
- * wants `playersData` plus the run-wide target and buffs. Bridging here keeps
- * labSearch.js free of any worker vocabulary, so it can be unit-tested against a
- * synthetic evaluator.
- *
- * `zoneConfig` and `labyrinthConfig` are mutually exclusive and one is always
- * present — the routes resolve that through target.rs before reaching here. Both
- * are passed on every job rather than being resolved into some union type,
- * because the worker builds the engine's own two objects from them and the
- * asymmetry is real: a Zone has a difficulty tier, a Labyrinth has a room level
- * and crates.
- *
- * @param {object} args
- * @param {{run: (jobs: object[]) => Promise<object[]>, destroy: () => unknown}} args.pool
- * @param {{zoneHrid: string, difficultyTier?: number}} [args.zoneConfig]
- * @param {{labyrinthHrid: string, roomLevel: number, crates?: string[]}} [args.labyrinthConfig]
- * @param {object[]} [args.extraBuffs]
- * @param {AbortSignal} [args.signal]
- * @param {string} [args.cancelMessage]  surfaced to the user on cancellation
- * @returns {(jobs: object[]) => Promise<object[]>}
- */
-export function makePoolEvaluator({
-  pool,
-  zoneConfig = null,
-  labyrinthConfig = null,
-  extraBuffs = [],
-  consumableCosts = null,
-  dropCreditCosts = null,
-  signal = null,
-  cancelMessage = 'Trigger optimisation cancelled',
-}) {
-  const aborted = () => new AbortError(cancelMessage);
-  // Mid-batch abort: tearing the pool down settles the batch at once, instead
-  // of only refusing the next one.
-  signal?.addEventListener('abort', () => pool.destroy(), { once: true });
-
-  return async function evaluate(jobs) {
-    if (signal?.aborted) throw aborted();
-
-    const poolJobs = jobs.map((job) => ({
-      id: job.id,
-      playersData: job.playerDTOs,
-      zoneConfig,
-      // The lab tools (labSearch.js) fight a different room in each job.
-      labyrinthConfig: job.labyrinthConfig ?? labyrinthConfig,
-      extraBuffs,
-      consumableCosts,
-      dropCreditCosts,
-      simulationTimeLimit: job.simulationTimeLimit,
-      seed: job.seed,
-    }));
-
-    const results = await pool.run(poolJobs);
-    if (signal?.aborted) throw aborted();
-    return results;
-  };
 }

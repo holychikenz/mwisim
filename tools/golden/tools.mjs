@@ -86,7 +86,8 @@ function bodies(p, js) {
 }
 
 async function loaded(js, data) {
-  const old = await js('api/lib/optimizerTool.js');
+  const old = await jsModule(js, 'api/lib/optimizerTool.js');
+  await jsModule(js, 'ui/src/workers/optimizerData.js');
   const { runSearch } = (await jsModule(js, 'ui/src/workers/searchLoop.js')) ?? {};
   const { call } = (await jsModule(js, 'shared/wasm.js')) ?? {};
   const resolveSealBuffs = await rule(js, 'shared/personalBuffs.js', 'resolveSealBuffs', (call) => (hrids) => call('buffs.resolveSealBuffs', { hrids }));
@@ -437,7 +438,7 @@ async function optimizer({ js, data, put, player }) {
   }
   await tool('costTables', ['body', 'options'], [[undefined, {}]]);
 
-  const pool = await lib('triggerSearch/poolCore');
+  const pool = (await lib('triggerSearch/poolCore')) ?? (await js('ui/src/workers/poolCore.js'));
   await calls(put, 'pool', pool)('clampPoolSize', ['workers', 'fallback'], ODD.map((v) => [v, 3]));
 
   const progress = calls(put, 'progress', await lib('progressSearch'), call);
@@ -455,7 +456,7 @@ async function optimizer({ js, data, put, player }) {
   await constants(put, 'swaps', swaps, call);
   await calls(put, 'swaps', swaps, call)('labelOf', ['coordinate'], (swaps ?? call('constants', { module: 'swaps' })).COORDINATES.map((c) => [c]));
 
-  const labSearch = calls(put, 'labSearch', await lib('labSearch'));
+  const labSearch = calls(put, 'labSearch', await lib('labSearch'), call);
   await labSearch('clamp', ['value', 'fallback', 'min', 'max'], ODD.map((v) => [v, 7, 1, 4]));
   await labSearch('depthRanges', ['swapFloor'], [[null], [undefined], [2], [10], [24]]);
   const samples = [[20, 10], [60, Infinity], [100, 50.5], [140, 90], [180, Infinity]].map(([level, seconds]) => ({ level, seconds }));
@@ -472,12 +473,12 @@ async function optimizer({ js, data, put, player }) {
   await labSearch('changesFrom', ['a', 'b'], [[a, a], [a, cast('invincible', 'berserk', 'toughness', 'puncture', 'frenzy')], [a, cast('insanity', 'precision', 'berserk', 'puncture', 'frenzy')], [a, cast('insanity', 'berserk', 'precision', 'puncture')], [a, cast(null, 'precision', 'odd', 'berserk')], [a, other], [other, a],
     [a, sword], [sword, a], [sword, { ...sword, equipment: { [MAIN]: { hrid: '/items/cheese_sword', enhancementLevel: 2 } } }], [{}, a], [a, { ...a, talismans: [1] }]]);
   // A target met up to `limit`, from any hint: which levels are looked at, and what is found.
-  const { findLimits } = await lib('labSearch');
+  const findLimits = (await lib('labSearch'))?.findLimits;
   for (const [limit, range_, options] of [[20, {}, {}], [19, {}, {}], [87, { hint: 480 }, { fill: true }], [333, { hint: 20 }, { fill: [20, 60, 330, 333, 400] }], [500, { hint: 480 }, { fill: true }], [499, {}, {}], [21, { low: 21, high: 21 }, {}], [0, { hint: 200 }, {}], [230, { high: 300, hint: 999 }, {}]]) {
     const asked = [];
     const spec = { id: 'a', monster: SIREN, dto: {}, low: 20, high: 500, ...range_ };
     const evaluate = async (jobs) => jobs.map((job) => { const level = job.labyrinthConfig.roomLevel; asked.push([job.id, job.simulationTimeLimit]); return { id: job.id, metrics: { clearRatePercent: 50, clearsPerHour: level <= limit ? 60 : 10 } }; });
-    await put('labSearch.findLimits', { limit, range: spec, options }, async () => ({ found: await findLimits([spec], { target: { mode: 'time', value: 120 }, attempts: 100, crates: [], seed: 1, evaluate, ...options }), asked }));
+    await put('labSearch.findLimits', { limit, range: spec, options }, async () => (!findLimits ? call('labSearch.findLimits', { limit, range: spec, options }) : { found: await findLimits([spec], { target: { mode: 'time', value: 120 }, attempts: 100, crates: [], seed: 1, evaluate, ...options }), asked }));
   }
 
   await calls(put, 'unitDetails', await lib('unitDetails'))('checkPlayerDto', ['dto'], [[p.fighter], [{ ...p.bare, hrid: 5 }], [{ hrid: 'player1' }], [null], ['x'], [p.odd], [{ ...p.bare, houseRooms: { nope: 1 } }], [{ ...p.bare, meleeLevel: '60' }]]);
@@ -486,7 +487,7 @@ async function optimizer({ js, data, put, player }) {
   const ls = calls(put, 'labStats', stats);
   await ls('computeLabMonsterStats', ['monsterHrid', 'roomLevel'], [[SIREN, 150], ['/monsters/mimic', 33], ['/monsters/nope', 5]]);
   await ls('computeLabPlayerStats', ['dto', 'options'], [[p.fighter], [player('magic', 137), { crates: ['/items/expert_coffee_crate'], labUpgrades: { castSpeed: 7 } }], [{ hrid: 'player1' }]]);
-  const { combatXp } = await js('api/lib/tools/labRun.js');
+  const combatXp = await rule(js, 'api/lib/tools/labRun.js', 'combatXp', (call) => (dto, bonus) => call('labRun.combatXp', { dto, bonus }));
   for (const [name, dto] of Object.entries({ fighter: p.fighter, caster: p.caster, focused: player('mid-melee', 60), tank: player('tank', 200), broken: { hrid: 'player1' } })) await put('labRun.combatXp', { name, dto, bonus: 0.35 }, () => combatXp(dto, 0.35));
 }
 

@@ -103,6 +103,18 @@ fn run_guild_trial(session: &mut Session, args: &Value) -> Option<Value> {
     Some(json!({ "value": { "aggregate": ask("trial.aggregateTrialResults", &json!({ "summaries": summaries, "opts": opts })), "summaries": summaries } }))
 }
 
+/// api/lib/unitDetails.js checkPlayerDto, which takes any hrid.
+fn check_player(dto: &Value) -> Value {
+    let mut dto = dto.clone();
+    if let Some(dto) = dto.as_object_mut() {
+        let hrid = crate::js::to_text(dto.get("hrid"));
+        dto.insert("hrid".into(), hrid.into());
+    }
+    let reply: Value = serde_json::from_str(&crate::run(data(), &json!({ "kind": "player_details", "players": [dto], "bare": true }).to_string(), None)).unwrap();
+    let unit = &reply["units"][0];
+    json!({ "value": if unit["ok"] == true { json!({ "ok": true }) } else { json!({ "ok": false, "error": unit["error"] }) } })
+}
+
 /// A tool's two answers to one body.
 fn plan_and_preview(args: &Value) -> Value {
     let path = args["path"].as_str().unwrap();
@@ -146,6 +158,10 @@ fn every_ported_golden() {
             } else if name == "trial.runGuildTrialSimulation" {
                 let Some(reply) = run_guild_trial(&mut session, &want["args"]) else { continue };
                 reply
+            } else if name == "pool.clampPoolSize" {
+                continue; // it stays JavaScript (ui/src/workers/poolCore.js)
+            } else if name == "unitDetails.checkPlayerDto" {
+                check_player(&want["args"]["dto"])
             } else if name == "optimizer.plan" {
                 plan_and_preview(&want["args"])
             } else {
@@ -163,6 +179,10 @@ fn every_ported_golden() {
 
 /// One recorded run of a tool, again: its first difference. Each batch must be the next one recorded, asked for after as many frames,
 /// and it is answered with what was recorded, first in, first out.
+///
+/// lab-build looks for four builds side by side, and which of two went on first hung on how many promises JavaScript had to settle. So
+/// there a batch or a frame out of its place must be the next one of its own build, asked for after as many frames of that build. A build
+/// takes nothing from another, so the result is the same.
 fn replay(path: &str, dtos: &[Value], run: &Value) -> Option<String> {
     let planned = tools::plan(Some(data()), catalog(), path, &run["body"]).unwrap_or_else(|refused| panic!("refused: {}", refused.json));
     if let Some(d) = differs("", "", &planned.start, &run["start"]) {
@@ -172,21 +192,48 @@ fn replay(path: &str, dtos: &[Value], run: &Value) -> Option<String> {
     let mut search = Search::new(planned.evaluator, planned.run);
     // `sent` counts the start frame.
     let (mut asked, mut sent, mut answers) = (0, 1, std::collections::VecDeque::new());
+    let side_by_side = path == "lab-build";
+    let mut labels: Vec<String> = Vec::new();
+    let mut taken = vec![false; batches.len()];
+    let build = |id: Option<&str>| id.and_then(|id| id.split_once('|')).map(|(build, _)| build.to_string());
+    let label = |frame: &Value| frame["label"].as_str().unwrap_or_default().to_string();
+    // The frames that build `name` ("siren", "siren from floor 10") has among `all`.
+    let of_build = |all: &[String], name: &str| all.iter().filter(|l| l.split(" · ").next() == Some(name)).cloned().collect::<Vec<_>>();
+    let recorded_labels: Vec<String> = frames.iter().map(label).collect();
     loop {
         let step = search.step(answers.pop_front().into_iter().collect(), false).unwrap();
         for event in step.events {
             match event {
                 Event::Progress(mut frame) => {
                     frame.as_object_mut().unwrap().shift_insert(0, "type".into(), "progress".into());
+                    labels.push(label(&frame));
                     if let Some(d) = differs("", "", &frame, frames.get(sent - 1).unwrap_or(&Value::Null)) {
-                        return Some(format!("frame {sent}{d}"));
+                        let name = labels[sent - 1].split(" · ").next().unwrap();
+                        if !side_by_side || !of_build(&recorded_labels, name).starts_with(&of_build(&labels, name)) {
+                            return Some(format!("frame {sent}{d}"));
+                        }
                     }
                     sent += 1;
                 }
                 Event::Batch(number, jobs) => {
-                    let Some(batch) = batches.get(asked) else { return Some(format!("batch {asked} is not in the recording")) };
-                    if batch["after"] != sent {
-                        return Some(format!("batch {asked} after {sent} frames, want {}", batch["after"]));
+                    let own = build(jobs.first().map(|job| job.id.as_str()));
+                    let at = if side_by_side { (0..batches.len()).find(|i| !taken[*i] && build(batches[*i]["jobs"][0]["id"].as_str()) == own) } else { Some(asked) };
+                    let Some(batch) = at.and_then(|at| batches.get(at)) else { return Some(format!("batch {asked} is not in the recording")) };
+                    let before = batch["after"].as_u64().unwrap() as usize;
+                    let in_place = match &own {
+                        Some(id) if side_by_side => {
+                            let (monster, depth) = id.rsplit_once(':').unwrap();
+                            let monster = monster.rsplit('/').next().unwrap().replace('_', " ");
+                            let name = if depth == "0" { monster } else { format!("{monster} from floor {}", run["body"]["swapFloor"]) };
+                            of_build(&labels, &name) == of_build(&recorded_labels[..before - 1], &name)
+                        }
+                        _ => before == sent || side_by_side,
+                    };
+                    if !in_place {
+                        return Some(format!("batch {asked} after {sent} frames, want {before}"));
+                    }
+                    if let Some(at) = at {
+                        taken[at] = true;
                     }
                     let recorded = batch["jobs"].as_array().unwrap();
                     for (i, job) in jobs.iter().enumerate() {
@@ -253,9 +300,6 @@ fn every_recorded_run_of_a_ported_tool() {
     let mut wrong = Vec::new();
     for tool in ["triggers", "equipment", "loadout", "abilities", "progress", "swaps", "lab-run", "lab-build"] {
         let path = if tool.starts_with("lab-") { tool.to_string() } else { format!("optimize-{tool}") };
-        if !tools::knows(&path) {
-            continue;
-        }
         let recorded: Value = serde_json::from_str(&read(&format!("fixtures/golden/tool-{tool}.json"))).unwrap();
         for run in recorded["runs"].as_array().unwrap() {
             wrong.extend(replay(&path, recorded["dtos"].as_array().unwrap(), run).map(|d| format!("{tool}, {}: {d}", run["name"])));

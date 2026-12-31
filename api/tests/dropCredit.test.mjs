@@ -21,7 +21,7 @@ import {
 } from '../../ui/src/utils/consumableCosts.js';
 import { formatNetSeconds } from '../../ui/src/utils/triggerOptimizer.js';
 
-const { itemDetailMap } = await import('../lib/data.js');
+const { default: itemDetailMap } = await import('../../src/combatsimulator/data/itemDetailMap.json', { with: { type: 'json' } });
 
 /** One player, one hour, `kills` gummy bears (sugar 1 × 20-100, five gummies 0.5 × 1), 120 donuts eaten. */
 const bear = (encounters, kills) => ({
