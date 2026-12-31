@@ -1,7 +1,7 @@
 // =============================================================================
 // twinWasm — the browser worker's loader for the wasm Rust twin (rust/pkg/,
-// built by `./build.sh wasm`). The globs are empty in a checkout without that
-// build, so the UI still builds; loadWasmTwin() then throws instead.
+// built by `./build.sh wasm`). The page needs that build to start at all
+// (ui/src/main.jsx); loadWasmTwin() throws if it is missing.
 // No top-level await here: it is statically imported by src/worker.js, whose onmessage must be set before any await.
 // =============================================================================
 

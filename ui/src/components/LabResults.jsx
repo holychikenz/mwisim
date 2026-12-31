@@ -4,7 +4,7 @@ import { EntityIcon } from './EntityIcon';
 import { ClearResultsButton, NumTd, StatCard } from './ResultParts';
 import { runDrops } from '../utils/labPlan';
 import { compact } from '../utils/candidateOptimizer';
-import { floorCleared, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import { floorCleared, LAB_SKILLS } from '../engine.js';
 import openableLootDropMap from '../../../src/combatsimulator/data/openableLootDropMap.json';
 
 // =============================================================================

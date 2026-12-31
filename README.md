@@ -24,7 +24,8 @@ Under the Lab target, on top of the single-room tools:
 
 Room loadouts, crates and lab-shop levels come from the game through `userscript/csim-import.user.js` 0.5.0 or later; talismans need 0.6.0.
 In Full Run, a skill's name opens its gear, which can be changed for the lab only, and the community buff levels can be set.
-The maze and skilling odds are `shared/labyrinth.js`; the searches are `api/lib/labSearch.js`.
+The maze, its loot and the skilling odds are the Rust module `rust/src/labyrinth.rs` (`csim_twin::labyrinth`, public, so
+cow-server can call it too); the searches are `api/lib/labSearch.js`.
 
 ## Refreshing game data
 

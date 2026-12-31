@@ -9,7 +9,9 @@
 import { bestBuild, depthRanges, labSetup, MAX_ROUNDS } from '../labSearch.js';
 import { Refusal } from '../optimizerTool.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { LAB_MONSTERS } from '../../../shared/labyrinth.js';
+import { call } from '../../../shared/wasm.js';
+
+const { LAB_MONSTERS } = call('constants', { module: 'labyrinth' });
 
 const CANCELLED = 'Lab build search cancelled';
 const SIDE_BY_SIDE = 4;

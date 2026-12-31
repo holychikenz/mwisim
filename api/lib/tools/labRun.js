@@ -3,15 +3,17 @@
 // highest level its loadout still meets the target at (average clear time, or
 // share of attempts cleared), and how deep those limits carry a run on its
 // torches and shrouds, what it finds, and the experience. Monsters are simulated (labSearch.js findLimits); skilling rooms are exact
-// (shared/labyrinth.js), from the stats the page resolved for each skill.
+// (rust/src/labyrinth.rs), from the stats the page resolved for each skill.
 // =============================================================================
 import { depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
 import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
 import { MAX_ROOM_LEVEL } from '../target.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
-import { floorLevels, highestLevel, LAB_MONSTERS, LAB_SKILLS, meetsTarget, runDepth, rushThatLasts, SHORT_RUNS, shortShare, skillingRoom, XP_PER_ROOM_LEVEL } from '../../../shared/labyrinth.js';
+import { call } from '../../../shared/wasm.js';
 
+const { LAB_MONSTERS, LAB_SKILLS, SHORT_RUNS, XP_PER_ROOM_LEVEL } = call('constants', { module: 'labyrinth' });
+const floorLevels = (floor) => call('lab.floorLevels', { floor });
 const { combatStyleDetailMap } = await import('../../../shared/dataProvider.js');
 
 const CANCELLED = 'Full run cancelled';
@@ -71,8 +73,8 @@ function runXp(floors, ranges, skills, bonus) {
 }
 
 function skillRow({ hrid, name, stats }, target) {
-  const at = (level) => skillingRoom(hrid, level, stats);
-  const limit = highestLevel(LOWEST, MAX_ROOM_LEVEL, (level) => meetsTarget(target, at(level)));
+  const at = (roomLevel) => call('lab.skillingRoom', { skillHrid: hrid, roomLevel, options: stats });
+  const limit = call('lab.skillingLimit', { skillHrid: hrid, low: LOWEST, high: MAX_ROOM_LEVEL, options: stats, target });
   return { hrid, kind: 'skilling', depth: 0, low: LOWEST, high: MAX_ROOM_LEVEL, kit: name ?? null, limit,
     at: limit >= LOWEST ? { level: limit, ...at(limit) } : { level: LOWEST, ...at(LOWEST) }, secondsAt: (level) => (level > limit ? Infinity : at(level).seconds) };
 }
@@ -86,18 +88,17 @@ async function run({ setup, ranges, skills, xpBonus, echo }, { evaluate, seedBas
       at: range.samples.findLast((s) => s.level <= Math.max(range.low, range.limit)), samples: range.samples, secondsAt: (level) => secondsAtLevel(range, level) })),
   ];
   // Every room at every level once: the runs ask for millions.
-  const table = {};
+  const tables = {};
   for (const row of rows) {
-    const cells = (table[row.hrid] ??= new Float64Array(MAX_ROOM_LEVEL + 1).fill(Infinity));
+    const cells = (tables[row.hrid] ??= Array(MAX_ROOM_LEVEL + 1).fill(Infinity));
     for (let level = row.low; level <= row.high; level += 1) cells[level] = row.secondsAt(level);
   }
   // Rooms with nothing assigned are left out of the draw (and named in `missing`), not counted as closed.
-  const secondsAt = (room, level) => table[room][level];
-  const options = { rooms: Object.keys(table), ...echo.supplies };
-  const floors = runDepth(secondsAt, options);
-  const short = shortShare(floors);
+  const maze = { tables, options: { rooms: Object.keys(tables), ...echo.supplies } };
+  const floors = call('lab.runDepth', maze);
+  const short = call('lab.shortShare', { floors });
   return { rows: rows.map(({ secondsAt: _SECONDS_AT, ...row }) => row), floors,
-    torchesShort: short > SHORT_RUNS ? { share: short, rushFloor: rushThatLasts(secondsAt, options) } : null,
+    torchesShort: short > SHORT_RUNS ? { share: short, rushFloor: call('lab.rushThatLasts', maze) } : null,
     xp: runXp(floors, ranges, skills, xpBonus),
     // The last floor any run gets to, as the game counts its highest floor: arriving is enough.
     deepest: floors.at(-1).floor, ...echo };

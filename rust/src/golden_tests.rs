@@ -36,6 +36,18 @@ fn differs(name: &str, field: &str, got: &Value, want: &Value) -> Option<String>
     }
 }
 
+/// A recorded call as api.rs takes it: the maze goldens give each room's seconds as a line up to a limit, not level by level.
+fn expand(mut args: Value) -> Value {
+    if let Some(Value::Object(table)) = args.get_mut("table").map(Value::take) {
+        let seconds = |room: &Value| -> Value {
+            let of = |key: &str| room[key].as_f64().unwrap();
+            (0..=500).map(f64::from).map(|level| api::num(if level <= of("limit") { of("base") + of("slope") * level } else { f64::INFINITY })).collect()
+        };
+        args["tables"] = table.iter().map(|(room, line)| (room.clone(), seconds(line))).collect::<serde_json::Map<_, _>>().into();
+    }
+    args
+}
+
 #[test]
 fn every_ported_golden() {
     let pending: Vec<String> = serde_json::from_str(&read("tools/golden/pending.json")).unwrap();
@@ -49,7 +61,7 @@ fn every_ported_golden() {
         for (i, line) in read(&format!("fixtures/golden/{file}")).lines().enumerate() {
             let want: Value = serde_json::from_str(line).unwrap();
             let name = want["fn"].as_str().unwrap();
-            let reply: Value = serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": want["args"] }).to_string())).unwrap();
+            let reply: Value = serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap();
             let bad = match want.get("error") {
                 None => reply.get("value").map_or(Some(format!(": {reply}")), |got| differs(name, "", got, &want["value"])),
                 Some(_) => ["error", "errorKind", "status", "extra"].iter().find_map(|k| (reply.get(k) != want.get(k)).then(|| format!(": {reply}"))),

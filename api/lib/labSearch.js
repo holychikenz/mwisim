@@ -2,18 +2,22 @@
 // labSearch — what the two labyrinth tools share: how high a room level each
 // loadout still meets the target at (a dynamic step: gallop until it fails,
 // then bisect), and the best build one character's own gear and abilities make
-// for a monster. The maze itself is shared/labyrinth.js; a run is any
+// for a monster. The maze itself is rust/src/labyrinth.rs; a run is any
 // `evaluate(jobs)` whose jobs may carry their own labyrinthConfig (poolCore.js).
 // =============================================================================
 import { Refusal } from './optimizerTool.js';
 import { buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, stripConsumables } from './target.js';
 import { buildCommunityBuffs } from '../../shared/communityBuffs.js';
-import { DEFAULT_SUPPLIES, floorLevels, LAB_MONSTERS, MAX_FLOOR, meetsTarget, ROOM_SECONDS, roomsAtLevel, TORCH_PRESERVE } from '../../shared/labyrinth.js';
+import { call } from '../../shared/wasm.js';
 import { rankCandidates } from './equipmentScan/scan.js';
 import { descend } from './descent.js';
 import * as swaps from './swapSearch.js';
 import * as skills from './abilitySearch.js';
 
+const { DEFAULT_SUPPLIES, LAB_MONSTERS, MAX_FLOOR, ROOM_SECONDS, TORCH_PRESERVE } = call('constants', { module: 'labyrinth' });
+const floorLevels = (floor) => call('lab.floorLevels', { floor });
+const meetsTarget = (target, options) => call('lab.meetsTarget', { target, options });
+const roomsAtLevel = (level, rushFloor) => call('lab.roomsAtLevel', { level, rushFloor });
 const { abilityDetailMap, itemDetailMap } = await import('../../shared/dataProvider.js');
 
 export const clamp = (value, fallback, min, max) => {

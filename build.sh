@@ -6,7 +6,8 @@
 #   1. tools/genRustTables.mjs -> rust/src/generated.rs  (code generation)
 #   2. vite (ui/)     -> ui/dist/                            (React UI)
 #      `ui` first rebuilds the wasm twin (rust/pkg/) when wasm-pack is on PATH,
-#      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is.
+#      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is,
+#      or fails if there is none: the page cannot start without its engine.
 # plus api/, which has no build step but does own the tests and parity gates.
 #
 # NOTE ON api/: the api npm scripts run with api/ as the working directory,
@@ -18,7 +19,7 @@
 #   (no target)  same as: install gen ui
 #   install      npm ci/install in ui/ and api/
 #   gen          regenerate rust/src/generated.rs
-#   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns)
+#   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns, or fails with no rust/pkg)
 #   lint         eslint in ui/
 #   test         api unit tests
 #   check        api test + sim:check + eval:check + twin-quick (what CI runs)
@@ -31,8 +32,8 @@
 #                rebuilds native, and wasm when wasm-pack is on PATH (else native only);
 #                SKIPs (and passes) without cargo or a built csim-native
 #   clean        remove ui/dist/
-# rust, wasm and twin are deliberately NOT in the default or in `all`, so a machine
-# without Rust keeps building (`ui` only rebuilds wasm when wasm-pack is present).
+# rust, wasm and twin are deliberately NOT in the default or in `all`: with a rust/pkg/ built elsewhere,
+# a machine without Rust keeps building (`ui` only rebuilds wasm when wasm-pack is present).
 # =============================================================================
 set -euo pipefail
 
@@ -62,13 +63,15 @@ t_gen() {
 }
 
 t_ui() {
-  # Never bundle a stale rust/pkg (the glue's exports must match the JS that calls them); without wasm-pack, build without the engine.
+  # Never bundle a stale rust/pkg (the glue's exports must match the JS that calls them), nor a page without its engine: it cannot start.
   if command -v wasm-pack >/dev/null; then
     say "wasm-pack (rust/ -> rust/pkg/)"
     # Explicit `if !`: set -e does not fire inside a function called from a condition.
     if ! wasm_fresh; then echo "ui: wasm build FAILED" >&2; return 1; fi
+  elif [ -f rust/pkg/csim_twin.js ] && [ -f rust/pkg/csim_twin_bg.wasm ]; then
+    say "WARN: wasm-pack not on PATH; ui/dist bundles rust/pkg as it is, which may be stale"
   else
-    say "WARN: wasm-pack not on PATH; ui/dist bundles rust/pkg as it is (no wasm engine if never built)"
+    echo "ui: no engine: rust/pkg is not built and wasm-pack is not on PATH. Install Rust and wasm-pack (cargo install wasm-pack), then run ./build.sh wasm ui" >&2; return 1
   fi
   say "vite -> ui/dist/"; (cd ui && npm run build)
 }

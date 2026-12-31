@@ -4,7 +4,7 @@
 // what a skilling loadout is worth inside the maze, the request the tools take
 // and the loadouts a build search writes back. Framework-free (api/tests).
 // =============================================================================
-import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../engine.js';
 import { resolvePlayer } from './characterStore';
 import { toPlayerDTO } from './playerDTO';
 
@@ -141,7 +141,7 @@ const standingXp = (snapshot, action) => num(snapshot.characterInfo?.labyrinthEx
 const crateXp = (crates, crateBuffs, kind) => crates.flatMap((c) => crateBuffs?.[c] || [])
   .reduce((sum, b) => sum + (b?.uniqueHrid === `/buff_uniques/labyrinth_crate_${kind}_xp` ? num(b.flatBoost) : 0), 0);
 /**
- * A skill's totals inside the maze, as shared/labyrinth.js skillingRoom takes them, or null without its level: the
+ * A skill's totals inside the maze, as rust/src/labyrinth.rs skilling_room takes them, or null without its level: the
  * loadout's gear, the character's standing buffs, the crates and the lab-shop skilling upgrades. No tea: the game takes
  * it at the door. The model is cowstuff's labyrinth.rs (mods_from_items, build_run_config).
  */

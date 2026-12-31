@@ -19,6 +19,10 @@ const DATA = 'src/combatsimulator/data';
 await initWasm();
 ensureCatalog(Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)])));
 
+/** The maze goldens give each room's seconds as a line up to a limit, not level by level (also in golden_tests.rs). */
+const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEntries(Object.entries(table).map(([room, { limit, base, slope }]) =>
+  [room, Array.from({ length: 501 }, (_, level) => (level <= limit ? base + slope * level : Infinity))])) } : args);
+
 const pending = json('tools/golden/pending.json');
 const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input
 
@@ -30,7 +34,7 @@ for (const file of files.filter((f) => !pending.includes(f))) {
       const { fn, args, ...want } = JSON.parse(line);
       let got;
       try {
-        got = { value: encode(call(fn, reviveTwinResult(args))) };
+        got = { value: encode(call(fn, expand(reviveTwinResult(args)))) };
       } catch (e) {
         got = { error: e.message, errorKind: e.name, ...(e.status !== undefined && { status: e.status, extra: encode(e.extra) }) };
       }

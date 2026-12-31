@@ -14,6 +14,7 @@ pub mod generated;
 pub mod guild_trial;
 pub mod heap;
 pub mod js;
+pub mod labyrinth;
 pub mod monster;
 pub mod player;
 pub mod request;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { call } from '../../shared/wasm.js';
 
-const lab = await import('../../shared/labyrinth.js');
+const lab = call('constants', { module: 'labyrinth' });
 const { averageSeconds, depthRanges, findLimits, levelsToAverage, secondsAtLevel, bestBuild, changesFrom } = await import('../lib/labSearch.js');
 const { combatXp, prepareLabRun, runLab } = await import('../lib/tools/labRun.js');
 const { default: labBuild } = await import('../lib/tools/labBuild.js');
@@ -10,78 +11,10 @@ const { default: items } = await import('../../src/combatsimulator/data/itemDeta
 const { default: crateBuffs } = await import('../../src/combatsimulator/data/labyrinthCrateDetailMap.json', { with: { type: 'json' } });
 const { default: multipliers } = await import('../../src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json', { with: { type: 'json' } });
 
-// -- the maze --------------------------------------------------------------------
+// The maze itself is tested in rust/src/labyrinth.rs.
 
-test('floors: bands of twenty, and a floor counts only when its last level is covered', () => {
-  assert.deepEqual(lab.floorLevels(10), [200, 219]);
-  assert.deepEqual([38, 39, 218, 219].map(lab.floorCleared), [0, 1, 9, 10]);
-});
-
-test('a skilling room matches the binomial, and enhancing is worse for losing a level', () => {
-  // Level 100 at level 100: p = 0.7, 100 work a success, 1000 wanted: 10 of the 12 actions that fit in 120 s.
-  const { chance, seconds } = lab.skillingRoom('/skills/milking', 100, { level: 100 });
-  const choose = (n, k) => (k ? (choose(n, k - 1) * (n - k + 1)) / k : 1);
-  const exact = [10, 11, 12].reduce((sum, k) => sum + choose(12, k) * 0.7 ** k * 0.3 ** (12 - k), 0);
-  assert.ok(Math.abs(chance - exact) < 1e-12);
-  assert.ok(seconds > 100 / chance && seconds < 120 / chance);
-  const at = (stats) => lab.skillingRoom('/skills/enhancing', 200, { level: 200, ...stats }).chance;
-  assert.ok(at({ success: 0.2 }) > at({}));
-});
-
-const openTo = (limit) => (_room, level) => (level <= limit ? 30 : Infinity);
-const total = (floors, key) => floors.reduce((sum, f) => sum + f.arrive * f[key], 0);
-
-test('runDepth: rushing spends one torch a room on the shortest way; without shrouds a closed floor ends the run', () => {
-  const floors = lab.runDepth(openTo(59), { runs: 50, rushFloor: 24, torch: '/items/basic_torch', shrouds: 0 });
-  assert.deepEqual(floors.slice(0, 2).map((f) => [f.open, f.arrive, f.cross, f.torches, f.shrouds]), [[1, 1, 1, 6, 0], [1, 1, 1, 8, 0]]);
-  assert.equal(floors[2].arrive, 1);
-  assert.ok(floors[2].cross < 0.2, 'only treasure rooms are left on floor 3');
-  // Corner to corner on the 4x4 grid is five rooms between; at most one is a free treasure room.
-  assert.ok(floors[0].minutes <= 2.5 && floors[0].minutes >= 2);
-});
-
-test('runDepth: shrouds cross closed floors, cost no torch and are never overspent', () => {
-  const run = (shrouds) => lab.runDepth(openTo(59), { runs: 100, rushFloor: 24, torch: '/items/basic_torch', shrouds });
-  assert.ok(run(24).length > run(0).length);
-  const floors = run(24);
-  assert.ok(total(floors, 'shrouds') <= 24);
-  // Floor 3 is 6x6: ten rooms entered, shrouded or by torch.
-  assert.ok(Math.abs(floors[2].torches + floors[2].shrouds - 10) < 1e-9);
-});
-
-test('runDepth: past the rush floor whole floors are cleared, but not at the cost of depth', () => {
-  const [rush, clear] = [24, 1].map((rushFloor) => lab.runDepth(openTo(219), { runs: 100, rushFloor }));
-  const last = (floors) => floors.findLast((f) => f.arrive >= 0.5).floor;
-  assert.equal(last(clear), last(rush));
-  // Floor 2 is 5x5: 24 rooms, two of them treasure, at 80% of a torch each.
-  assert.ok(Math.abs(clear[1].torches - 24 * 0.8) < 1);
-  assert.equal(clear[1].treasure, 2);
-  assert.deepEqual([4, 5, 8].map((i) => clear[i].chests.toFixed(6)), ['0.000000', '1.000000', '1.600000']); // floors 5, 6 and 9
-  assert.ok(total(clear, 'boxes') > total(rush, 'boxes'));
-  assert.ok(total(clear, 'torches') <= 400 && total(clear, 'torches') > 350);
-});
-
-test('rushThatLasts: the lowest rush floor whose runs do not run out of torches', () => {
-  const options = { runs: 100, rushFloor: 1 };
-  const short = (rushFloor, more) => lab.shortShare(lab.runDepth(openTo(219), { ...options, rushFloor, ...more }));
-  assert.ok(short(1) > 0.5);
-  assert.equal(short(1, { torches: 5000 }), 0);
-  const rush = lab.rushThatLasts(openTo(219), options);
-  assert.ok(rush > 1 && rush < 12, `rush ${rush}`);
-  assert.ok(short(rush) <= lab.SHORT_RUNS && short(rush - 1) > lab.SHORT_RUNS);
-  assert.equal(lab.rushThatLasts(openTo(219), { ...options, torches: 10 }), null, 'too few even straight to the exits');
-});
-
-test('rewards: exit and room tokens, boxes by kind, and what the boxes hold', async () => {
+test('rewards: what the boxes hold', async () => {
   const { default: loot } = await import('../../src/combatsimulator/data/openableLootDropMap.json', { with: { type: 'json' } });
-  const run = (rooms) => lab.runDepth(openTo(139), { rooms, runs: 20, rushFloor: 0, torches: 5000, shrouds: 0 });
-  const [skills, monsters] = [run(lab.LAB_SKILLS), run(lab.LAB_MONSTERS)];
-  // Floor 6, 8x8: 56 rooms at 30% of a token, 6 treasure rooms of 6, the exit's 30 + 5; boxes 56 * 6% + 6 * 60% + 3.
-  assert.ok(Math.abs(skills[5].tokens - (56 * 0.3 + 36 + 35)) < 1e-6);
-  assert.ok(Math.abs(skills[5].boxes - 9.96) < 1e-6);
-  assert.ok(Math.abs(skills[5].combatBoxes - 3.3) < 1e-6);
-  assert.ok(Math.abs(monsters[5].combatBoxes - 6.66) < 1e-6);
-  assert.ok(Math.abs(skills[5].cleared['/skills/milking'] / 129.5 - 5.6) < 2.5, 'about a tenth of 56 rooms, at level 120-139');
   const got = plan.runDrops({ tokens: 1000, runes: 0.1, chests: 10, boxes: 100, combatBoxes: 40 }, loot);
   const want = { '/items/labyrinth_token': 1175, '/items/pathbreaker_lodestone': 0.4, '/items/explorers_compass': 1.2, '/items/seal_of_efficiency': 9, '/items/seal_of_damage': 6,
     '/items/seal_of_wisdom': 7.5, '/items/labyrinth_refinement_shard': 18.75, '/items/purity_rune': 0.1 };
@@ -205,9 +138,7 @@ test('Lab Builds: a build keeps the assigned loadout\'s charm and never lists on
   }
 });
 
-test('rooms a run clears: the way between the corners up to the rush floor, every room but the treasure after it', () => {
-  assert.deepEqual([20, 39, 80, 100, 199].map((level) => lab.roomsAtLevel(level, 4)), [5, 5, 11, 57, 56]);
-  assert.equal(lab.roomsAtLevel(20, 0), 13);
+test('rooms a run clears: averages count each level as often as a run clears a room of it', () => {
   // Two bands of 20 levels, 5 and 7 rooms: the average of the level itself, up to the limit.
   const itself = (limit) => ({ limit, samples: [20, limit].map((level) => ({ level, seconds: level })) });
   assert.ok(Math.abs(averageSeconds(itself(59), 20, 4) - (5 * 29.5 + 7 * 49.5) / 12) < 1e-9);

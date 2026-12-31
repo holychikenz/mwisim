@@ -10,14 +10,17 @@
 // One run per host; useOptimizerRun starts a fresh host for each.
 // =============================================================================
 
+import { initWasm } from "../../../shared/wasm.js";
+
 // Loaded after onmessage is set, not by static imports: a module worker drops the messages that arrive while
 // its imports evaluate, and api/lib's top-level awaits make that long enough to lose the first request.
-const loaded = Promise.all([
+// The Rust comes first: the tools read its constants as they load.
+const loaded = initWasm().then(() => Promise.all([
     import("../../../api/lib/optimizerTool.js"),
     import("../../../api/lib/triggerSearch/poolCore.js"),
     import("./browserPool.js"),
     ...["abilities", "equipment", "labBuild", "labRun", "loadout", "progress", "swaps", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
-]).then(([optimizerTool, poolCore, browserPool, ...tools]) => ({
+])).then(([optimizerTool, poolCore, browserPool, ...tools]) => ({
     ...optimizerTool,
     ...poolCore,
     ...browserPool,

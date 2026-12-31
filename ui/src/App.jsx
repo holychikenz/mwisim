@@ -144,7 +144,7 @@ import { isTool, toTargetPayload } from './utils/optimizerTarget';
 import {
   DEFAULT_LAB_PLAN, buildLoadout, buildName, gameLabConfig, isLabGear, isLabPicks, isLabPlan, labPayload, monsterKits
 } from './utils/labPlan';
-import { LAB_MONSTERS } from '../../shared/labyrinth.js';
+import { LAB_MONSTERS } from './engine.js';
 import { loadSession, SESSION_KEY } from './utils/session';
 import {
   DEFAULT_ZONE_HRID,
