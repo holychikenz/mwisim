@@ -13,6 +13,13 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+/// `obj!({ "key": value, … })` is `json!` for wide objects, whose values are moved in. json! writes the insertion out again for every
+/// field, some 300 bytes of wasm each; this fills them in one shared function.
+macro_rules! obj {
+    ({ $($key:literal: $value:expr),* $(,)? }) => { $crate::api::object_of(&mut [$(($key, serde_json::Value::from($value))),*]) };
+}
+pub(crate) use obj;
+
 /// What a call throws in JS.
 #[derive(Debug)]
 pub enum Failure {
@@ -72,11 +79,11 @@ pub fn call(data: Option<&GameData>, session: &mut Session, request: &str) -> St
         .map_err(|e| Failure::Error(format!("csim call: {e}")))
         .and_then(|c| dispatch(data, session, &c.name, c.args));
     match answer {
-        Ok(value) => json!({ "ok": true, "value": value }),
-        Err(Failure::Refusal { message, status, extra }) => json!({ "ok": false, "error": message, "errorKind": "Error", "status": status, "extra": extra }),
-        Err(Failure::Type(m)) => json!({ "ok": false, "error": m, "errorKind": "TypeError" }),
-        Err(Failure::Range(m)) => json!({ "ok": false, "error": m, "errorKind": "RangeError" }),
-        Err(Failure::Error(m) | Failure::Abort(m)) => json!({ "ok": false, "error": m, "errorKind": "Error" }),
+        Ok(value) => obj!({ "ok": true, "value": value }),
+        Err(Failure::Refusal { message, status, extra }) => obj!({ "ok": false, "error": message, "errorKind": "Error", "status": status, "extra": extra }),
+        Err(Failure::Type(m)) => obj!({ "ok": false, "error": m, "errorKind": "TypeError" }),
+        Err(Failure::Range(m)) => obj!({ "ok": false, "error": m, "errorKind": "RangeError" }),
+        Err(Failure::Error(m) | Failure::Abort(m)) => obj!({ "ok": false, "error": m, "errorKind": "Error" }),
     }
     .to_string()
 }
@@ -102,7 +109,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         }
         "lab.skillingRoom" => {
             let odds = lab::skilling_room(text(&args, "skillHrid")?, float(&args, "roomLevel")?, &skill_stats(&args)?);
-            Ok(json!({ "chance": num(odds.chance), "seconds": num(odds.seconds) }))
+            Ok(obj!({ "chance": num(odds.chance), "seconds": num(odds.seconds) }))
         }
         // The highest level in low..=high at which a skilling room meets the target.
         "lab.skillingLimit" => {
@@ -123,7 +130,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "costs.isKnownCost" => Ok(costs::known_cost(args.get("value")).is_some().into()),
         "costs.sumConsumablesUsed" => {
             let tally = costs::sum_consumables_used(of(&args, "consumablesUsed"));
-            Ok(json!({ "byItem": number_map(&tally.by_item), "total": num(tally.total) }))
+            Ok(obj!({ "byItem": number_map(&tally.by_item), "total": num(tally.total) }))
         }
         "costs.consumableSecondsUsed" => Ok(bill_json(costs::consumable_seconds_used(args.get("byItem"), of(&args, "costs")))),
         "costs.partyConsumableSeconds" => {
@@ -133,7 +140,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "costs.partyNetConsumableSeconds" => {
             let (players, hours) = party(args.get("options"))?;
             let net = costs::party_net_consumable_seconds(of(&args, "consumablesUsed"), of(&args, "costs"), of(&args, "creditByPlayer"), &players, hours);
-            Ok(json!({ "seconds": num(net.seconds), "credit": num(net.credit), "floored": net.floored }))
+            Ok(obj!({ "seconds": num(net.seconds), "credit": num(net.credit), "floored": net.floored }))
         }
         "costs.partyBills" => party_bills(session, &args),
         "costs.effectiveRatePerHour" => Ok(num(costs::effective_rate_per_hour(number_or_zero(args.get("ratePerHour")), number_or_zero(args.get("consumableSecondsPerHour"))))),
@@ -150,7 +157,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "drops.calculateExpectedDrops" => {
             let (monsters, items) = (map(session, &args, "monsters", "combatMonsterDetailMap")?, map(session, &args, "items", "itemDetailMap")?);
             let player = defined(&args, "playerHrid").and_then(Value::as_str).unwrap_or("player1");
-            let row = |d: drops::Drop| json!({ "itemHrid": d.item_hrid, "name": d.name, "amount": num(d.amount), "sellPrice": num(d.sell_price) });
+            let row = |d: drops::Drop| obj!({ "itemHrid": d.item_hrid, "name": d.name, "amount": num(d.amount), "sellPrice": num(d.sell_price) });
             Ok(drops::expected_drops(of(&args, "simResult"), &monsters, &items, player).into_iter().map(row).collect())
         }
         // For each of `runs`, how many of each of `itemHrids` one player is expected to get.
@@ -170,7 +177,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "roi.forcedProtectLevel" => Ok(num_or_null(roi::forced_protect_level(option(&args, "protectionPricing"), option(&args, "protectAt")))),
         "roi.pickProtectionRow" => {
             let row = |r: roi::ProtectionRow| {
-                json!({
+                obj!({
                     "protectAt": num(r.protect_at), "totalCost": num(r.total_cost), "protects": num_or_null(r.protects),
                     "requestedProtectAt": num_or_null(r.requested_protect_at), "clamped": r.clamped,
                 })
@@ -206,7 +213,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "trial.computeTrialRewards" => {
             let (builders_hall, treasury) = trial_stats::reward_bonuses(of(&args, "options"));
             let paid = trial_stats::compute_trial_rewards(to_number(args.get("tiersCleared")), builders_hall, treasury, trial_stats::progress(option(&args, "finalTierHpRemovedFrac")));
-            Ok(json!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
+            Ok(obj!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
         }
         "trial.aggregateTrialResults" => Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, of(&args, "opts"))),
         // One simulated and scored candidate: the only call that needs `load_data`.
@@ -220,7 +227,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         }
         "score.coefficientOfVariation" => {
             let noise = score::coefficient_of_variation(&finite(&args, "values"));
-            Ok(json!({ "mean": num(noise.mean), "sd": num(noise.sd), "cv": num(noise.cv), "samples": noise.samples }))
+            Ok(obj!({ "mean": num(noise.mean), "sd": num(noise.sd), "cv": num(noise.cv), "samples": noise.samples }))
         }
         "score.scaleCoefficientOfVariation" => {
             let of = |key| to_number(args.get(key));
@@ -230,7 +237,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
             let floors = (of("rankFloor", score::DEFAULT_RANK_EPSILON), of("insensitivityFloor", score::DEFAULT_INSENSITIVITY_EPSILON));
             let e = score::noise_aware_epsilons(of("cv", f64::NAN), of("fromHours", f64::NAN), of("toHours", f64::NAN), floors.0, floors.1);
-            Ok(json!({ "rank": num(e.rank), "insensitivity": num(e.insensitivity), "cvAtStage": num(e.cv_at_stage) }))
+            Ok(obj!({ "rank": num(e.rank), "insensitivity": num(e.insensitivity), "cvAtStage": num(e.cv_at_stage) }))
         }
         "score.costsKnown" => Ok(score::costs_known(of(&args, "consumableCosts"), of(&args, "dropCreditCosts")).into()),
         "score.reportedMetricsFor" => {
@@ -295,7 +302,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "tool.sanitiseFidelity" => Ok(tool::Fidelity::sanitised(of(&args, "input")).to_json()),
         "tool.costTables" => {
             let costs = tool::Costs::of(of(&args, "body"), truthy(option(&args, "labyrinth")), option(&args, "simPlayers").and_then(Value::as_array).map_or(&[], Vec::as_slice));
-            Ok(json!({ "consumableCosts": costs.consumables, "dropCreditCosts": costs.drop_credit, "consumableCostsKnown": costs.known }))
+            Ok(obj!({ "consumableCosts": costs.consumables, "dropCreditCosts": costs.drop_credit, "consumableCostsKnown": costs.known }))
         }
         // Whether a ranking by `options` (as `tool.setup` answers) counts this consumable as free for want of a price.
         "tool.countsAsFree" => {
@@ -307,10 +314,11 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "tool.setup" => {
             let (body, subject) = (of(&args, "body"), truthy(args.get("subject")));
             let setup = tool::Setup::of(&session.catalog, body, subject)?;
-            Ok(json!({
-                "target": setup.target, "reportedMetrics": tool::metrics_of(&setup.target), "simPlayers": setup.players, "extraBuffs": setup.extra_buffs, "objective": setup.objective,
+            let metrics = tool::metrics_of(&setup.target);
+            Ok(obj!({
+                "target": setup.target, "reportedMetrics": metrics, "simPlayers": setup.players, "extraBuffs": setup.extra_buffs, "objective": setup.objective,
                 "consumableCosts": setup.costs.consumables, "dropCreditCosts": setup.costs.drop_credit, "consumableCostsKnown": setup.costs.known,
-                "scan": tool::Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null)).to_json(), "subjectIndex": body.get("subjectIndex"),
+                "scan": tool::Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null)).to_json(), "subjectIndex": body.get("subjectIndex").cloned(),
             }))
         }
         "scan.estimateWorkload" => {
@@ -335,7 +343,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "progress.withCosts" => Ok(progress::with_costs(object(&args, "row")?.clone()).into()),
         "optimizer.preview" => {
             let reply = tools::preview(&session.catalog, text(&args, "path")?, of(&args, "body"), of(&args, "poolSize"));
-            Ok(json!({ "status": reply.status, "json": reply.json }))
+            Ok(obj!({ "status": reply.status, "json": reply.json }))
         }
         // `{ path, body }`: a tool's run. Or `{ rank: { ids, objective, hours, replicates, alpha, seedBase, cancelled } }`: the ranking of
         // candidates only the caller knows, for the tools that are still JavaScript; its jobs have no players. Answers `{ handle, start }`,
@@ -345,12 +353,12 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
                 Some(rank) => rank_only(rank)?,
                 None => match tools::plan(&session.catalog, text(&args, "path")?, of(&args, "body")) {
                     Ok(planned) => planned,
-                    Err(reply) => return Ok(json!({ "status": reply.status, "json": reply.json })),
+                    Err(reply) => return Ok(obj!({ "status": reply.status, "json": reply.json })),
                 },
             };
             session.last_search += 1;
             session.searches.insert(session.last_search, Search::new(planned.evaluator, planned.run));
-            Ok(json!({ "handle": session.last_search, "start": planned.start }))
+            Ok(obj!({ "handle": session.last_search, "start": planned.start }))
         }
         "search.step" => search_step(session, &args),
         // Forgets a search before its end. One that has ended is forgotten already.
@@ -390,13 +398,13 @@ fn no_target(cancelled: &str) -> Evaluator {
 
 fn rank_only(options: &Value) -> Result<Planned, Failure> {
     let options = options.as_object().ok_or_else(|| wrong("rank", "an object"))?;
-    let candidates = strings(options.get("ids"), "ids")?.into_iter().map(|id| (json!({ "id": id }), Rc::default())).collect();
+    let candidates = strings(options.get("ids"), "ids")?.into_iter().map(|id| (obj!({ "id": id }), Rc::default())).collect();
     let fidelity = Fidelity { hours: float(options, "hours")?, replicates: float(options, "replicates")?, alpha: float(options, "alpha")? };
     if fidelity.replicates > 1000.0 {
         return Err(wrong("replicates", "at most 1000")); // each is a column of every candidate's table
     }
     let run = scan::Run { players: Rc::default(), candidates, objective: text(options, "objective")?.into(), fidelity, seed_base: float(options, "seedBase")? };
-    Ok(Planned { start: json!({}), evaluator: no_target(text(options, "cancelled")?), run: Box::new(move |io| Box::pin(async move { scan::rank(&io, run).await })) })
+    Ok(Planned { start: obj!({}), evaluator: no_target(text(options, "cancelled")?), run: Box::new(move |io| Box::pin(async move { scan::rank(&io, run).await })) })
 }
 
 /// `{ handle, done?: [{ batch, results: [{ id, metrics } | { id, error }] }], abort? }` -> `{ events: [{ frame } | { batch, jobs }], finished }`.
@@ -416,24 +424,24 @@ fn search_step(session: &mut Session, args: &Map<String, Value>) -> Result<Value
     let search = session.searches.get_mut(&handle).ok_or_else(|| Failure::Error(format!("csim search: no search {handle}")))?;
     let step = search.step(done, truthy(args.get("abort")))?;
     let event = |event: Event| match event {
-        Event::Batch(batch, jobs) => json!({ "batch": batch, "jobs": jobs.iter().map(|job| search.evaluator().job_json(job)).collect::<Vec<_>>() }),
+        Event::Batch(batch, jobs) => obj!({ "batch": batch, "jobs": jobs.iter().map(|job| search.evaluator().job_json(job)).collect::<Vec<_>>() }),
         Event::Progress(progress) => {
             let mut frame = Map::from_iter([("type".to_string(), json!("progress"))]);
             frame.extend(entries(Some(&progress)).into_iter().map(|(k, v)| (k.clone(), v.clone())));
-            json!({ "frame": frame })
+            obj!({ "frame": frame })
         }
     };
     let mut events: Vec<Value> = step.events.into_iter().map(event).collect();
     let finished = step.finished.is_some();
     if let Some(end) = step.finished {
-        events.push(json!({ "frame": match end {
-            Ok(result) => json!({ "type": "result", "result": result }),
-            Err(Failure::Abort(message)) => json!({ "type": "cancelled", "error": message }),
-            Err(failure) => json!({ "type": "error", "error": failure.message().0 }),
+        events.push(obj!({ "frame": match end {
+            Ok(result) => obj!({ "type": "result", "result": result }),
+            Err(Failure::Abort(message)) => obj!({ "type": "cancelled", "error": message }),
+            Err(failure) => obj!({ "type": "error", "error": failure.message().0 }),
         } }));
         session.searches.remove(&handle);
     }
-    Ok(json!({ "events": events, "finished": finished }))
+    Ok(obj!({ "events": events, "finished": finished }))
 }
 
 /// A JS module's exported constants.
@@ -441,8 +449,8 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
     match module {
         "labyrinth" => {
             let supplies = RunOptions::default();
-            Ok(json!({
-                "DEFAULT_SUPPLIES": { "rushFloor": supplies.rush_floor, "torches": supplies.torches, "torch": supplies.torch, "shrouds": supplies.shrouds },
+            Ok(obj!({
+                "DEFAULT_SUPPLIES": obj!({ "rushFloor": supplies.rush_floor, "torches": supplies.torches, "torch": supplies.torch, "shrouds": supplies.shrouds }),
                 "LAB_MONSTERS": lab::LAB_MONSTERS,
                 "LAB_ROOMS": supplies.rooms,
                 "LAB_SKILLS": lab::LAB_SKILLS,
@@ -454,19 +462,19 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
             }))
         }
         // Modules with nothing but functions.
-        "communityBuffs" | "drops" | "monsterAbilities" => Ok(json!({})),
-        "abilities" => Ok(json!({ "MONSTER_ABILITIES": buffs_config::MONSTER_ABILITIES })),
-        "labUpgrades" => Ok(json!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
-        "personalBuffs" => Ok(json!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
-        "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
-        "target" => Ok(json!({ "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL, "MAX_ROOM_LEVEL": target::MAX_ROOM_LEVEL, "MIN_ROOM_LEVEL": target::MIN_ROOM_LEVEL })),
-        "candidates" => Ok(json!({ "DEFAULT_STEP": candidates::DEFAULT_STEP, "MAX_ENHANCEMENT_LEVEL": candidates::Multipliers::of(&session.catalog)?.max_level() })),
+        "communityBuffs" | "drops" | "monsterAbilities" => Ok(obj!({})),
+        "abilities" => Ok(obj!({ "MONSTER_ABILITIES": buffs_config::MONSTER_ABILITIES })),
+        "labUpgrades" => Ok(obj!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
+        "personalBuffs" => Ok(obj!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
+        "consumableCost" => Ok(obj!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
+        "target" => Ok(obj!({ "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL, "MAX_ROOM_LEVEL": target::MAX_ROOM_LEVEL, "MIN_ROOM_LEVEL": target::MIN_ROOM_LEVEL })),
+        "candidates" => Ok(obj!({ "DEFAULT_STEP": candidates::DEFAULT_STEP, "MAX_ENHANCEMENT_LEVEL": candidates::Multipliers::of(&session.catalog)?.max_level() })),
         "scan" => {
             let d = DEFAULT_FIDELITY;
-            Ok(json!({ "DEFAULT_SCAN": { "hours": num(d.hours), "replicates": num(d.replicates), "step": num(candidates::DEFAULT_STEP), "alpha": num(d.alpha) }, "DEFAULT_SEED_BASE": num(scan::DEFAULT_SEED_BASE) }))
+            Ok(obj!({ "DEFAULT_SCAN": obj!({ "hours": num(d.hours), "replicates": num(d.replicates), "step": num(candidates::DEFAULT_STEP), "alpha": num(d.alpha) }), "DEFAULT_SEED_BASE": num(scan::DEFAULT_SEED_BASE) }))
         }
-        "progress" => Ok(json!({ "DEFAULT_LEVELS": num(progress::DEFAULT_LEVELS), "EXTRA_STATS": progress::EXTRA_STATS, "MAX_LEVEL": num(progress::Tables::of(&session.catalog)?.max_level()) })),
-        "score" => Ok(json!({
+        "progress" => Ok(obj!({ "DEFAULT_LEVELS": num(progress::DEFAULT_LEVELS), "EXTRA_STATS": progress::EXTRA_STATS, "MAX_LEVEL": num(progress::Tables::of(&session.catalog)?.max_level()) })),
+        "score" => Ok(obj!({
             "ALL_REPORTED_METRICS": score::all_reported_metrics(),
             "COMPLETION_OBJECTIVES": score::COMPLETION_OBJECTIVES,
             "COSTED_OBJECTIVES": score::COSTED_OBJECTIVES,
@@ -481,11 +489,11 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
             "RANK_SIGMA_MULTIPLIER": score::RANK_SIGMA_MULTIPLIER,
             "REPORTED_METRICS": score::REPORTED_METRICS,
         })),
-        "enhancementRoi" => Ok(json!({
+        "enhancementRoi" => Ok(obj!({
             "MIRROR_OF_PROTECTION": roi::MIRROR_OF_PROTECTION,
-            "PROTECTION_PRICING": { "CHEAPEST": roi::CHEAPEST, "MIRROR": roi::MIRROR, "FREE": roi::FREE },
+            "PROTECTION_PRICING": obj!({ "CHEAPEST": roi::CHEAPEST, "MIRROR": roi::MIRROR, "FREE": roi::FREE }),
         })),
-        "dungeonRuns" => Ok(json!({
+        "dungeonRuns" => Ok(obj!({
             "BATCH_BUDGET_HOURS": dungeon_runs::BATCH_BUDGET_HOURS,
             "DEFAULT_CONCURRENCY": dungeon_runs::DEFAULT_CONCURRENCY,
             "DEFAULT_DUNGEON_RUNS": dungeon_runs::DEFAULT_DUNGEON_RUNS,
@@ -501,12 +509,12 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
             "MIN_RUN_HOURS": dungeon_runs::MIN_RUN_HOURS,
             "ONE_HOUR_NS": dungeon_runs::ONE_HOUR_NS,
         })),
-        "guildTrialStats" => Ok(json!({
+        "guildTrialStats" => Ok(obj!({
             "SELF_UPKEEP_SOURCES": trial_stats::SELF_UPKEEP_SOURCES,
             "TOKENS_BASE_POINTS_SHARE": trial_stats::TOKENS_BASE_POINTS_SHARE,
             "TOKENS_PARTICIPATION_MULTIPLIER": trial_stats::TOKENS_PARTICIPATION_MULTIPLIER,
         })),
-        "trialLadder" => Ok(json!({
+        "trialLadder" => Ok(obj!({
             "TRIAL_DURATION_NS": guild_trial::TRIAL_DURATION_NS,
             "TRIAL_MAX_TIER": guild_trial::MAX_TIER,
             "TRIAL_START_TIER": guild_trial::START_TIER,
@@ -552,8 +560,8 @@ fn run_options(args: &Map<String, Value>) -> Result<RunOptions, Failure> {
 }
 
 fn floor_json(f: &FloorReport) -> Value {
-    json!({
-        "floor": f.floor, "levels": f.levels, "open": num(f.open), "arrive": num(f.arrive), "cross": num(f.cross), "short": num(f.short), "torches": num(f.torches),
+    obj!({
+        "floor": f.floor, "levels": <[u32; 2]>::from(f.levels), "open": num(f.open), "arrive": num(f.arrive), "cross": num(f.cross), "short": num(f.short), "torches": num(f.torches),
         "shrouds": num(f.shrouds), "treasure": num(f.treasure), "chests": num(f.chests), "boxes": num(f.boxes), "combatBoxes": num(f.combat_boxes),
         "tokens": num(f.tokens), "runes": num(f.runes), "minutes": num(f.minutes),
         "cleared": f.cleared.iter().map(|(room, levels)| (room.clone(), num(*levels))).collect::<Map<_, _>>(),
@@ -561,7 +569,7 @@ fn floor_json(f: &FloorReport) -> Value {
 }
 
 fn bill_json(bill: costs::Bill) -> Value {
-    json!({ "seconds": num(bill.seconds), "priced": bill.priced, "unpriced": bill.unpriced })
+    obj!({ "seconds": num(bill.seconds), "priced": bill.priced, "unpriced": bill.unpriced })
 }
 
 /// `{ players?, hours? }`: who shares a bill, and over how many hours (1).
@@ -580,15 +588,16 @@ fn party_bills(session: &Session, args: &Map<String, Value>) -> Result<Value, Fa
         let monsters = if truthy(run.get("drops")) && truthy(Some(credit_costs)) { Some(session.catalog.get("combatMonsterDetailMap")?) } else { None };
         let drops = monsters.as_ref().map(|monsters| (of(run, "drops"), &**monsters, credit_costs));
         let bill = costs::party_bill(of(run, "consumablesUsed"), of(args, "costs"), drops, &strings(run.get("players"), "players")?, to_number(run.get("hours")));
-        Ok(json!({
+        let effective: Vec<Value> = rows(run, "rates").iter().map(|rate| num(bill.on_clock(number_or_zero(Some(rate))))).collect();
+        Ok(obj!({
             "unitsPerHour": num(bill.units),
             "unitsPerHourByItem": number_map(&bill.units_by_item),
             "secondsPerHour": num(bill.seconds),
             "timeShare": num(bill.time_share),
             "priced": bill.priced,
             "unpriced": bill.unpriced,
-            "net": bill.net.as_ref().map(|net| json!({ "creditSecondsPerHour": num(net.credit), "secondsPerHour": num(net.seconds), "floored": net.floored })),
-            "effective": rows(run, "rates").iter().map(|rate| num(bill.on_clock(number_or_zero(Some(rate))))).collect::<Vec<_>>(),
+            "net": bill.net.as_ref().map(|net| obj!({ "creditSecondsPerHour": num(net.credit), "secondsPerHour": num(net.seconds), "floored": net.floored })),
+            "effective": effective,
         }))
     };
     list(args, "runs")?.iter().map(run).collect()
@@ -623,16 +632,15 @@ fn sort(args: &Map<String, Value>) -> Result<Value, Failure> {
     Ok(json!(order))
 }
 
-/// `obj!({ "key": value, … })` is `json!` for wide objects, whose values are moved in. json! writes the insertion out again for every
-/// field, some 300 bytes of wasm each; this fills them in one shared function.
-macro_rules! obj {
-    ({ $($key:literal: $value:expr),* $(,)? }) => { $crate::api::object_of(&mut [$(($key, serde_json::Value::from($value))),*]) };
-}
-pub(crate) use obj;
-
 #[inline(never)]
 pub fn object_of(fields: &mut [(&str, Value)]) -> Value {
     fields.iter_mut().map(|(key, value)| (key.to_string(), value.take())).collect()
+}
+
+/// `m[key] = value`, shared for the same reason.
+#[inline(never)]
+pub fn put(m: &mut Map<String, Value>, key: &str, value: Value) {
+    m.insert(key.into(), value);
 }
 
 /// A number for the reply.

@@ -1,7 +1,7 @@
 //! The buffs a run gets from outside the fight: community and MooPass, lab-shop upgrades, and the seven combat seals.
 //! Finished buff objects, in the shape the engine and the page both read. Shrines are the page's guildBuffs.js.
 
-use crate::api::{num, number_or_zero, to_number, truthy, wrong, Failure};
+use crate::api::{num, number_or_zero, obj, to_number, truthy, wrong, Failure};
 use crate::js;
 use serde_json::{json, Value};
 
@@ -55,7 +55,7 @@ impl Seal {
 }
 
 fn buff(unique: &str, type_hrid: &str, ratio: f64, flat: f64) -> Value {
-    json!({
+    obj!({
         "uniqueHrid": format!("/buff_uniques/{unique}"),
         "typeHrid": type_hrid,
         "ratioBoost": num(ratio),

@@ -264,8 +264,8 @@ pub(crate) fn passes(data: &GameData, req: &Request, mut progress: Option<&mut d
             for c in l.crates.iter().flatten() {
                 let entry = data.labyrinth_crates.get(c).ok_or_else(|| twin_only(format!("twin: unknown labyrinth crate {c:?}")))?;
                 let raws: Vec<data::RawBuff> = match entry {
-                    serde_json::Value::Array(_) => serde_json::from_value(entry.clone()),
-                    _ => serde_json::from_value(entry.clone()).map(|b| vec![b]),
+                    serde_json::Value::Array(_) => request::from_json(entry),
+                    _ => request::from_json(entry).map(|b| vec![b]),
                 }
                 .map_err(|e| twin_only(format!("twin: labyrinth crate {c:?}: {e}")))?;
                 for b in &raws {
@@ -383,7 +383,7 @@ fn details(data: &GameData, kind: &str, request: &str) -> Result<String, String>
             .enumerate()
             .map(|(i, v)| {
                 let built = (|| {
-                    let dto = <request::PlayerDto as serde::Deserialize>::deserialize(v).map_err(|e| format!("players[{i}]: {e}"))?;
+                    let dto = request::from_json::<request::PlayerDto>(v).map_err(|e| format!("players[{i}]: {e}"))?;
                     let mut extra = party.clone();
                     // createFromDTO never read extraBuffs, so bare mode must not refuse on them.
                     if !req.bare {

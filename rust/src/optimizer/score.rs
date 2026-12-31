@@ -8,7 +8,7 @@
 //!      optimiser advised "change this threshold from 1 to 45" about two values it had measured as identical;
 //!   5. the raw objective, then the id, so that the output is deterministic.
 
-use crate::api::{entries, num, number_map, number_or_zero, truthy};
+use crate::api::{self, entries, num, number_map, number_or_zero, truthy};
 use crate::catalog::Catalog;
 use crate::{api::Failure, costs, js, trial_stats};
 use serde_json::{json, Map, Value};
@@ -151,9 +151,7 @@ pub fn score_sim_result(sim: &Value, catalog: &Catalog, consumable_costs: &Value
     let out_of_mana = all("playerRanOutOfManaTime").into_iter().fold(0.0, |sum, (_, time)| sum + number_or_zero(time.get("totalTimeForOutOfMana")) / 1e9);
 
     let mut m = Map::new();
-    let mut put = |key: &str, value: Value| {
-        m.insert(key.into(), value);
-    };
+    let mut put = |key: &str, value: Value| api::put(&mut m, key, value);
     // A labyrinth's and a dungeon's own metrics are absent from any other run: zeroes would look like measurements.
     if truthy(sim.get("isLabyrinth")) {
         // Resolved rooms only: labyAttemptCount also has the one still in progress when time ran out, which would bias the rate down.

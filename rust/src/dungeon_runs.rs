@@ -7,7 +7,7 @@
 //! The engine does not simulate the few seconds between one run and the next: a run starts from a full reset, so the gap changes
 //! only the clock. `add_run_idle_time` adds them once, to the final total; shards and batches stay raw.
 
-use crate::api::{entries, num, number_or_zero, to_number, truthy, Failure};
+use crate::api::{entries, num, number_or_zero, obj, to_number, truthy, Failure};
 use crate::js;
 use crate::roi::is_missing;
 use serde_json::{json, Map, Value};
@@ -281,11 +281,11 @@ fn time_spent_alive(parts: &[Part]) -> Value {
         for e in p.value.as_array().into_iter().flatten() {
             let i = out.iter().position(|seen| seen["name"] == e["name"]);
             let sum = |key: &str| num(i.map_or(0.0, |i| number_or_zero(out[i].get(key))) + to_number(e.get(key)));
-            let now = json!({
-                "name": e["name"],
+            let now = obj!({
+                "name": e["name"].clone(),
                 "timeSpentAlive": sum("timeSpentAlive"),
                 "spawnedAt": num(to_number(e.get("spawnedAt")) + p.offset),
-                "alive": e["alive"],
+                "alive": e["alive"].clone(),
                 "count": sum("count"),
             });
             match i {

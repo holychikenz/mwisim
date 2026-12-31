@@ -2,8 +2,8 @@
 //! It asks [`Io`] to evaluate a batch and waits; the caller takes the batch from [`Search::step`], simulates it, and hands the
 //! results to the next step. No runtime and no waker: a step polls once, after what could have changed did.
 
-use crate::api::{num, Failure};
-use serde_json::{json, Value};
+use crate::api::{num, obj, Failure};
+use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::future::{poll_fn, Future};
@@ -39,9 +39,9 @@ pub struct Evaluator {
 impl Evaluator {
     /// `job` as job.rs run_job reads it.
     pub fn job_json(&self, job: &Job) -> Value {
-        json!({
-            "id": job.id, "playersData": *job.players, "zoneConfig": self.zone, "labyrinthConfig": job.labyrinth.as_ref().unwrap_or(&self.labyrinth),
-            "extraBuffs": self.extra_buffs, "consumableCosts": self.consumable_costs, "dropCreditCosts": self.drop_credit_costs,
+        obj!({
+            "id": job.id.as_str(), "playersData": job.players.as_slice(), "zoneConfig": self.zone.clone(), "labyrinthConfig": job.labyrinth.as_ref().unwrap_or(&self.labyrinth).clone(),
+            "extraBuffs": self.extra_buffs.as_slice(), "consumableCosts": self.consumable_costs.clone(), "dropCreditCosts": self.drop_credit_costs.clone(),
             "simulationTimeLimit": num(job.time_limit), "seed": num(job.seed),
         })
     }
@@ -178,6 +178,7 @@ pub fn drive(planned: Planned, mut evaluate: impl FnMut(Vec<Job>) -> Vec<JobResu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn evaluator() -> Evaluator {
         Evaluator { zone: json!({ "zoneHrid": "z" }), labyrinth: Value::Null, extra_buffs: vec![], consumable_costs: Value::Null, drop_credit_costs: Value::Null, cancelled: "Stopped".into() }

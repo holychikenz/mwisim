@@ -5,7 +5,7 @@
 //! game takes at the door (a simulator that lets the build eat predicts clear rates that are too high); supply crates and lab-shop
 //! upgrades, which nothing else has; and a 120 s limit per room, so that a run has attempts as well as clears.
 
-use crate::api::{number_or_zero, truthy, Failure};
+use crate::api::{number_or_zero, obj, truthy, Failure};
 use crate::buffs_config::{lab_upgrade_buffs, LAB_UPGRADE_DEFS, MAX_LAB_UPGRADE_LEVEL};
 use crate::catalog::Catalog;
 use crate::js;
@@ -63,7 +63,7 @@ pub fn extra_buffs(target: &Value) -> Vec<Value> {
 /// objectives and different bounds.
 pub fn normalise(catalog: &Catalog, body: &Value) -> Result<Value, Failure> {
     let given = |kind: &str, hrid: &str| body.get(kind).filter(|t| truthy(t.get(hrid)));
-    let failed = |kind: &str, error: String| Ok(json!({ "kind": kind, "zone": null, "labyrinth": null, "error": error }));
+    let failed = |kind: &str, error: String| Ok(obj!({ "kind": kind, "zone": Value::Null, "labyrinth": Value::Null, "error": error }));
     match (given("zone", "zoneHrid"), given("labyrinth", "labyrinthHrid")) {
         (Some(_), Some(_)) => failed("zone", "Send either a zone or a labyrinth, not both".into()),
         (None, None) => failed("zone", "Zone or labyrinth configuration is required".into()),
@@ -74,7 +74,7 @@ pub fn normalise(catalog: &Catalog, body: &Value) -> Result<Value, Failure> {
             // The engine scales monsters by formula, so a tier out of range would give a plausible row for a fight the game lacks.
             let max_tier = action.get("maxDifficulty").and_then(Value::as_f64).unwrap_or(5.0);
             let tier = js::min(max_tier, js::max(0.0, number_or_zero(zone.get("difficultyTier")).floor()));
-            Ok(json!({ "kind": "zone", "zone": { "zoneHrid": hrid, "difficultyTier": tier }, "labyrinth": null, "error": null }))
+            Ok(obj!({ "kind": "zone", "zone": obj!({ "zoneHrid": hrid, "difficultyTier": tier }), "labyrinth": Value::Null, "error": Value::Null }))
         }
         (None, Some(labyrinth)) => {
             let hrid = js::to_text(labyrinth.get("labyrinthHrid"));
@@ -93,9 +93,9 @@ pub fn normalise(catalog: &Catalog, body: &Value) -> Result<Value, Failure> {
             let bought = |field: &str| number_or_zero(labyrinth.get("upgrades").and_then(|u| u.get(field))).floor();
             let upgrades: Map<String, Value> =
                 LAB_UPGRADE_DEFS.iter().map(|[field, ..]| (field.to_string(), js::min(MAX_LAB_UPGRADE_LEVEL, js::max(0.0, bought(field))).into())).collect();
-            Ok(json!({
-                "kind": "labyrinth", "zone": null,
-                "labyrinth": { "labyrinthHrid": hrid, "roomLevel": level, "crates": crates, "upgrades": upgrades }, "error": null,
+            Ok(obj!({
+                "kind": "labyrinth", "zone": Value::Null,
+                "labyrinth": obj!({ "labyrinthHrid": hrid, "roomLevel": level, "crates": crates, "upgrades": upgrades }), "error": Value::Null,
             }))
         }
     }

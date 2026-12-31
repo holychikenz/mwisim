@@ -212,6 +212,15 @@ pub struct Request {
     pub reply: Option<String>,
 }
 
+/// `v` as a `T`, read from its text: from_value would be a second copy of every deserializer in the wasm. The error is from_value's,
+/// without the place in the text.
+pub fn from_json<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, String> {
+    serde_json::from_str(&v.to_string()).map_err(|e| {
+        let (text, place) = (e.to_string(), format!(" at line {} column {}", e.line(), e.column()));
+        text.strip_suffix(&place).map(String::from).unwrap_or(text)
+    })
+}
+
 /// `player_details` / `monster_details`: derived stats only, no simulation.
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]

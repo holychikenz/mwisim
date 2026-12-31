@@ -3,10 +3,10 @@
 //!
 //! A summary may have been stored as JSON in between (SCLIRoster caches them), so a number may read null.
 
-use crate::api::{entries, num, number_or_zero, to_number, truthy};
+use crate::api::{entries, num, number_or_zero, obj, to_number, truthy};
 use crate::guild_trial::{MAX_TIER, START_TIER, TIER_STEP};
 use crate::js::{self, OrderedMap};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
 const ONE_SECOND_NS: f64 = 1e9;
 
@@ -65,9 +65,9 @@ pub fn extract_trial_summary(sim_result: &Value) -> Value {
     let players: Vec<&str> = entries(sim_result.get("manaUsed")).into_iter().map(|(hrid, _)| hrid.as_str()).collect();
     let per_player = |f: &dyn Fn(&str) -> f64| -> Value { players.iter().map(|&hrid| (hrid.to_string(), num(f(hrid)))).collect::<Map<_, _>>().into() };
     let field = |key: &str| given(sim_result.get(key)).cloned();
-    let or_zero = |key: &str| field(key).unwrap_or_else(|| json!(0));
+    let or_zero = |key: &str| field(key).unwrap_or_else(|| 0.into());
     let in_js_order = |key: &str| -> Value { entries(sim_result.get(key)).into_iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Map<_, _>>().into() };
-    json!({
+    obj!({
         "maxTierCleared": or_zero("trialMaxTierCleared"),
         "tiersCleared": or_zero("trialTiersCleared"),
         "endReason": field("trialEndReason").unwrap_or_else(|| "unknown".into()), // "wipe" | "timeout" | "completed"
@@ -226,7 +226,7 @@ pub fn aggregate_trial_results(summaries: &[Value], options: &Value) -> Value {
     // The ladder is climbed in order, so a tier was cleared if a higher one was.
     let clear_chance = tiers.iter().map(|t| (js::num_str(*t), summaries.iter().filter(|s| max_tier(s) >= *t).count() as f64)).collect();
     let count_of = |counts: &OrderedMap<f64>, key: &str| counts.get(key).copied().unwrap_or(f64::NAN);
-    json!({
+    obj!({
         "iterations": n,
         "startTier": num(start_tier),
         "tierStep": TIER_STEP,
@@ -258,6 +258,7 @@ pub fn aggregate_trial_results(summaries: &[Value], options: &Value) -> Value {
 mod tests {
     use super::*;
     use crate::test_support::{data, read};
+    use serde_json::json;
 
     fn rewards(cleared: f64, builders_hall: f64, treasury: f64, progress: f64) -> [f64; 3] {
         let r = compute_trial_rewards(cleared, builders_hall, treasury, progress);

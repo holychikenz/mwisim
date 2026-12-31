@@ -2,7 +2,7 @@
 //! sweep the same random stream, which is what makes them comparable; and a dozen numbers go back, not a SimResult.
 
 use super::score::score_sim_result;
-use crate::api::{to_number, truthy, Failure};
+use crate::api::{obj, to_number, truthy, Failure};
 use crate::catalog::Catalog;
 use crate::data::GameData;
 use crate::{js, passes};
@@ -36,7 +36,7 @@ pub fn run_job(data: &GameData, catalog: &Catalog, mut job: Value) -> Result<Val
         }
     }
     let kind = if truthy(zone.as_ref()) { "zone" } else { "labyrinth" };
-    let request = plain(json!({
+    let request = plain(obj!({
         "kind": kind,
         "players": take("playersData").unwrap_or_default(),
         "partyBuffs": take("extraBuffs").unwrap_or_else(|| json!([])),
@@ -57,7 +57,7 @@ pub fn run_job(data: &GameData, catalog: &Catalog, mut job: Value) -> Result<Val
         Ok(())
     })
     .map_err(|(message, range, _)| Failure::thrown(message, range))?;
-    Ok(json!({ "metrics": score_sim_result(&result, catalog, &consumable_costs, &drop_credit_costs)? }))
+    Ok(obj!({ "metrics": score_sim_result(&result, catalog, &consumable_costs, &drop_credit_costs)? }))
 }
 
 #[cfg(test)]
