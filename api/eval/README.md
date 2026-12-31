@@ -5,8 +5,8 @@ difference between them is the whole point:
 
 | harness | question |
 |---|---|
-| `fixtures/lab` (`lab-parity.mjs`) | *is the simulator right about the game?* |
-| `fixtures/sim` (`sim-parity.mjs`) | *does one deep result tree replay exactly?* |
+| `fixtures/lab` (`csim-tools` `lab.rs`) | *is the simulator right about the game?* |
+| `fixtures/sim` (`csim-tools` `sim.rs`) | *does one deep result tree replay exactly?* |
 | `fixtures/eval` (this) | *does the engine still behave the same across a whole catalogue?* |
 
 ```sh

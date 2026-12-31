@@ -405,7 +405,7 @@ async function cli({ root, put }) {
     ['--zone', '/actions/combat/chimerical_den', '--level', '200', '--time', '3'], ['--zone', '/actions/combat/infernal_abyss', '--level', '1', '--time', '1'], ['--level', '80.9', '--time', '1'], ['--tier', '2x', '--time', '0.5'],
     ['--unknown', '--time', '0.1'], ['--zone', 'nope'], ['--zone'], ['--tier', '6'], ['--tier', '-1'], ['--tier', 'x'], ['--level', '0'], ['--level', '201'], ['--time', '0'], ['--time', ''], ['--time', 'abc'], ['--zone', '/actions/combat/chimerical_den', '--tier', '3']]) {
     await put('cli', { argv, seed: 12345 }, () => {
-      const r = spawnSync(process.execPath, ['--import', at('api/register-loader.js'), '--import', seed, `${root}/api/cli.js`, ...argv], { encoding: 'utf8', env: { ...process.env, CSIM_ENGINE: 'wasm', NODE_NO_WARNINGS: '1' } }); // a Node warning carries the process id
+      const r = spawnSync(process.execPath, ['--import', at('api/register-loader.js'), '--import', seed, `${root}/api/cli.js`, ...argv], { encoding: 'utf8', env: { ...process.env, CSIM_ENGINE: 'wasm', CSIM_RNG_STATE: '12345', NODE_NO_WARNINGS: '1' } }); // a Node warning carries the process id
       return { exitCode: r.status, stdout: r.stdout.replace(/completed in \d+\.\d\ds/, 'completed in 0.00s'), stderr: r.stderr }; // the clock's own seconds
     });
   }

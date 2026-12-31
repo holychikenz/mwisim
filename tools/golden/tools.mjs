@@ -483,8 +483,7 @@ async function optimizer({ js, data, put, player }) {
 
   await calls(put, 'unitDetails', await lib('unitDetails'))('checkPlayerDto', ['dto'], [[p.fighter], [{ ...p.bare, hrid: 5 }], [{ hrid: 'player1' }], [null], ['x'], [p.odd], [{ ...p.bare, houseRooms: { nope: 1 } }], [{ ...p.bare, meleeLevel: '60' }]]);
 
-  const stats = await js('api/lib/labStats.js');
-  const ls = calls(put, 'labStats', stats);
+  const ls = calls(put, 'labStats', await jsModule(js, 'api/lib/labStats.js'), call);
   await ls('computeLabMonsterStats', ['monsterHrid', 'roomLevel'], [[SIREN, 150], ['/monsters/mimic', 33], ['/monsters/nope', 5]]);
   await ls('computeLabPlayerStats', ['dto', 'options'], [[p.fighter], [player('magic', 137), { crates: ['/items/expert_coffee_crate'], labUpgrades: { castSpeed: 7 } }], [{ hrid: 'player1' }]]);
   const combatXp = await rule(js, 'api/lib/tools/labRun.js', 'combatXp', (call) => (dto, bonus) => call('labRun.combatXp', { dto, bonus }));

@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [workspace]
-members = [".", "crates/mwi-econ"]
+members = [".", "crates/csim-tools", "crates/mwi-econ"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]

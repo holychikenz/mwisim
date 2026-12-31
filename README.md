@@ -16,7 +16,7 @@ cd ui && npm run dev  # http://localhost:5173
 
 | Path | What is in it |
 |---|---|
-| `rust/src/` | The engine (`run`) and every rule around it as JSON calls (`api.rs`); native and wasm. `rust/crates/mwi-econ`: item values, enhancing, alchemy |
+| `rust/src/` | The engine (`run`) and every rule around it as JSON calls (`api.rs`); native and wasm. `rust/crates/mwi-econ`: item values, enhancing, alchemy. `rust/crates/csim-tools`: the command line and the gates `sim:check` and `lab:check` |
 | `src/combatsimulator/data/` | The game's own data, and nothing else. SCLIRoster, cow-server and MWIX read it here |
 | `ui/` | The page. Its web workers are in `ui/src/workers/`: `simWorker.js` runs one simulation, `multiWorker.js` and `allZonesWorker.js` spread many over a pool of it, `twinWasm.js` loads the engine into each |
 | `api/` | The tests, the parity gates, and the few files SCLIRoster imports (`api/lib/`) |

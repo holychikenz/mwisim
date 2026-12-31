@@ -160,6 +160,8 @@ fn every_ported_golden() {
                 reply
             } else if name == "pool.clampPoolSize" {
                 continue; // it stays JavaScript (ui/src/workers/poolCore.js)
+            } else if name == "cli" {
+                continue; // rust/crates/csim-tools/src/cli.rs
             } else if name == "unitDetails.checkPlayerDto" {
                 check_player(&want["args"]["dto"])
             } else if name == "optimizer.plan" {

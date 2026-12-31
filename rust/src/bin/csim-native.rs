@@ -11,21 +11,6 @@ use std::time::{Duration, Instant};
 
 const HEARTBEAT: Duration = Duration::from_secs(1);
 
-fn load(dir: &str) -> Result<GameData, String> {
-    let mut text = String::from("{");
-    for (i, name) in csim_twin::generated::TWIN_DATA_NAMES.iter().enumerate() {
-        let path = format!("{dir}/{name}.json");
-        let body = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-        if i > 0 {
-            text.push(',');
-        }
-        text.push_str(&format!("\"{name}\":"));
-        text.push_str(&body);
-    }
-    text.push('}');
-    GameData::from_json(&text)
-}
-
 fn arg(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1).cloned())
 }
@@ -41,7 +26,7 @@ fn main() {
         }
         "run" | "serve" => {
             let dir = arg(&args, "--data").unwrap_or_else(|| "src/combatsimulator/data".into());
-            let data = match load(&dir) {
+            let data = match GameData::from_dir(&dir) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("csim-native: {e}");

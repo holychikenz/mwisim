@@ -2,10 +2,9 @@
 // determinism — the seeded-replay kit: one copy, shared by every harness that
 // needs a simulation run to be a pure function of (inputs, seed).
 //
-// Extracted verbatim from api/sim-parity.mjs, which grew all of this first and
-// now imports it. api/eval/ needs the identical primitives, and two copies of a
-// hash function is two hashes that will eventually disagree for a reason nobody
-// can reconstruct.
+// rust/crates/csim-tools/src/digest.rs is the same kit for the gates that are Rust.
+// This one goes with the last JavaScript gate (twin-parity.mjs); until then both
+// must hash the fixtures' trees alike, which sim:check and twin:check each prove.
 //
 // Any field carrying wall-clock time, a UUID, a process identity, an absolute
 // path or a memory address must be redacted before hashing, or the hash stops
@@ -26,8 +25,8 @@ import { mulberry32 } from './triggerSearch/rng.js';
 // engine knowing anything about seeding.
 //
 // It reaches only THIS realm. A harness that delegates to worker_threads gets
-// an unseeded run and a fixture that never reproduces — which is why both
-// sim-parity and api/eval take the main-thread path deliberately.
+// an unseeded run and a fixture that never reproduces — which is why
+// api/eval takes the main-thread path deliberately.
 export async function withSeed(seed, fn) {
   const real = Math.random;
   Math.random = mulberry32(seed);
@@ -98,24 +97,4 @@ export function headline(result) {
       : null,
     experienceKeys: result?.experienceGained ? Object.keys(result.experienceGained).length : null,
   };
-}
-
-// Walk two canonical trees and report the first few leaf paths that differ.
-// Shared by sim-parity.mjs and twin-parity.mjs.
-export function firstDiffs(a, b, path = '', out = [], limit = 12) {
-  if (out.length >= limit) return out;
-  const sa = JSON.stringify(a);
-  const sb = JSON.stringify(b);
-  if (sa === sb) return out;
-  const isObj = (v) => v !== null && typeof v === 'object';
-  if (!isObj(a) || !isObj(b) || Array.isArray(a) !== Array.isArray(b)) {
-    out.push({ path: path || '(root)', expected: sa, got: sb });
-    return out;
-  }
-  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
-  for (const k of keys) {
-    if (out.length >= limit) break;
-    firstDiffs(a?.[k], b?.[k], path ? `${path}.${k}` : k, out, limit);
-  }
-  return out;
 }

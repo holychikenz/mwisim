@@ -412,7 +412,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let shares = lab_run::combat_xp(engine(data)?, of(&args, "dto"), float(&args, "bonus")?).map_err(Failure::Error)?;
             Ok(shares.into_iter().map(|(skill, share)| (skill, num(share))).collect())
         }
-        // api/lab-parity.mjs, through api/lib/labStats.js.
+        // lab:check (rust/crates/csim-tools/src/lab.rs).
         "labStats.computeLabMonsterStats" => lab_stats::monster_stats(engine(data)?, &session.catalog, text(&args, "monsterHrid")?, float(&args, "roomLevel")?),
         "labStats.computeLabPlayerStats" => {
             let crates = option(&args, "crates").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);

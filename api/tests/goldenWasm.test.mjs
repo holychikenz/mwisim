@@ -2,6 +2,7 @@
 // rust/src/golden_tests.rs does the same natively. tools/golden/pending.json lists what is not ported yet, for both.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -45,6 +46,11 @@ const runners = {
   },
   'pool.clampPoolSize': ({ workers, fallback }) => clampPoolSize(workers, fallback),
   'unitDetails.checkPlayerDto': ({ dto }) => checkPlayerDto(dto),
+  // The command line, at a random stream that starts where the seeded one did; the clock's seconds as the recorder wrote them.
+  cli: ({ argv, seed }) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, 'api/cli.js'), ...argv], { encoding: 'utf8', env: { ...process.env, CSIM_ENGINE: 'wasm', CSIM_RNG_STATE: String(seed) } });
+    return { exitCode: status, stdout: stdout.replace(/completed in \d+\.\d\ds/, 'completed in 0.00s'), stderr };
+  },
   'optimizer.job': async (args) => (await wasmBackend()).call('optimizer.job', args),
 };
 

@@ -4,8 +4,8 @@
 // Kept at this path for SCLIRoster: optimizer/src/csim.js names it, and its
 // sim/engine.js and sim/worker.js import runGuildTrialSimulation and loadGameData.
 // Those two can go once SCLIRoster calls csim's Rust itself (rust/src/lib.rs `run`
-// with `reply: "summaries"`) and reads the data folder. runSimulation and getZones
-// are for api/cli.js, and go when that is Rust.
+// with `reply: "summaries"`) and reads the data folder. runSimulation is
+// for twin:check and the tests, and goes when that is Rust.
 // =============================================================================
 
 import { fileURLToPath } from 'url';
@@ -132,26 +132,4 @@ export function loadGameData(dataName) {
   const filePath = join(SRC_PATH, 'data', `${dataName}.json`);
   const data = JSON.parse(readFileSync(filePath, 'utf-8'));
   return data;
-}
-
-/**
- * Get list of available zones from actionDetailMap
- */
-export function getZones() {
-  const actionDetailMap = loadGameData('actionDetailMap');
-  const zones = [];
-
-  for (const [hrid, action] of Object.entries(actionDetailMap)) {
-    if (action.type === '/action_types/combat' && action.combatZoneInfo) {
-      zones.push({
-        hrid: hrid,
-        name: action.name,
-        isDungeon: action.combatZoneInfo.isDungeon || false,
-        maxDifficulty: action.maxDifficulty ?? 5,
-        combatLevel: action.levelRequirement?.level || 1
-      });
-    }
-  }
-
-  return zones.sort((a, b) => a.combatLevel - b.combatLevel);
 }

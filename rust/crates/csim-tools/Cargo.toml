@@ -1,0 +1,10 @@
+[package]
+name = "csim-tools"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The command line and the parity gates over csim-twin. A binary of its own, so that none of it reaches the wasm."
+
+[dependencies]
+csim-twin = { path = "../.." }
+serde_json = { version = "=1.0.149", features = ["float_roundtrip"] }

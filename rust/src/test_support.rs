@@ -20,11 +20,7 @@ pub fn read(rel: &str) -> String {
 
 /// The game data exactly as csim-native loads it.
 pub fn load_data() -> GameData {
-    let parts: Vec<String> = crate::generated::TWIN_DATA_NAMES
-        .iter()
-        .map(|n| format!("\"{n}\":{}", read(&format!("src/combatsimulator/data/{n}.json"))))
-        .collect();
-    GameData::from_json(&format!("{{{}}}", parts.join(","))).expect("bundled game data")
+    GameData::from_dir(crate::DATA_DIR).expect("bundled game data")
 }
 
 /// One leaked copy per test thread: GameData holds `Rc`s, so it cannot be shared across threads.

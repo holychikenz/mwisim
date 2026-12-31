@@ -24,7 +24,7 @@
 #   test         api and ui tests
 #   check        api test + sim:check + eval:check + twin-quick (what CI runs)
 #   all          everything above
-#   rust         cargo build + test of the Rust twin (rust/) and test of rust/crates/mwi-econ; needs a Rust toolchain
+#   rust         cargo test + build of everything in rust/: the twin, csim-tools (the command line and gates), mwi-econ; needs a Rust toolchain
 #   wasm         wasm-pack build of the twin -> rust/pkg/ (CSIM_ENGINE=wasm, and the UI's engine)
 #   twin         twin:check — the Rust twin against the frozen goldens (fixtures/twin/), bit for bit
 #                (native, plus wasm when rust/pkg/ is built)
@@ -82,7 +82,7 @@ t_check() {
   # The twin is the only engine now, so never test a stale build: rebuild native, and wasm when
   # wasm-pack can, before any test (each a no-op when fresh; wasm at most once per run).
   if command -v cargo >/dev/null; then
-    say "rebuild the twin"; (cd rust && cargo build --release --locked --quiet)
+    say "rebuild the twin"; (cd rust && cargo build --release --locked --workspace --quiet)
     if command -v wasm-pack >/dev/null && ! wasm_fresh; then echo "check: wasm build FAILED" >&2; return 1; fi
   fi
   t_test
@@ -93,7 +93,8 @@ t_check() {
 
 # csim-twin depends on mwi-econ (wasm item_values), so mwi-econ's serde_json preserve_order is always
 # on in the twin; measured harmless (twin:check 278/278, identical hashes, native and wasm).
-t_rust() { say "cargo (rust/)"; (cd rust && cargo build --release --locked && cargo test --release --locked && cargo test --release --locked -p mwi-econ); }
+# Tests first: they overwrite the library with one that unwinds, so a build before them would be repeated by whatever runs next.
+t_rust() { say "cargo (rust/)"; (cd rust && cargo test --release --locked --workspace && cargo build --release --locked --workspace); }
 wasm_build() { (cd rust && wasm-pack "$@" build --release --target web --out-dir pkg --out-name csim_twin -- --locked); }
 # One quiet wasm rebuild per run: `all`/`ui check` would otherwise pay wasm-bindgen + wasm-opt twice.
 wasm_fresh() { [ -n "$wasm_done" ] || { wasm_build --quiet && wasm_done=1; }; }
@@ -114,7 +115,7 @@ t_twin_quick() {
     return 0
   fi
   # Never test a stale build: rebuild native (a no-op when fresh), and wasm when wasm-pack can.
-  (cd rust && cargo build --release --locked --quiet)
+  (cd rust && cargo build --release --locked --workspace --quiet)
   local engines=native
   if command -v wasm-pack >/dev/null; then
     # Explicit: on the left of && a failed build would skip set -e and leave a stale rust/pkg checked by `twin`.
