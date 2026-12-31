@@ -35,7 +35,7 @@ const GEARED_KIT: [&str; 14] = [
 ];
 const GEARED_ABILITIES: [&str; 5] = ["/abilities/aqua_arrow", "/abilities/berserk", "/abilities/cleave", "/abilities/crippling_slash", "/abilities/critical_aura"];
 
-fn triggers_of(detail: &Value) -> Value {
+pub fn triggers_of(detail: &Value) -> Value {
     let keys = ["dependencyHrid", "conditionHrid", "comparatorHrid", "value"];
     let trigger = |t: &Value| keys.iter().filter_map(|k| Some((k.to_string(), t.get(k)?.clone()))).collect::<Map<_, _>>();
     detail["defaultCombatTriggers"].as_array().into_iter().flatten().map(|t| Value::from(trigger(t))).collect()

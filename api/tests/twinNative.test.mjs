@@ -13,10 +13,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { withSeed, canonical, digest } from '../lib/determinism.mjs';
-import { runSimulation, runGuildTrialSimulation, loadGameData } from '../lib/simulator.js';
-import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest } from '../../shared/twinEngine.js';
+import { buildPlayer } from './builds.mjs';
+import { withSeed, canonical, digest } from './determinism.mjs';
+import { runGuildTrialSimulation } from '../lib/simulator.js';
+import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest, twinZoneRequest } from '../../shared/twinEngine.js';
 import { nativeBackend, NATIVE_BIN, lineSplitter } from '../lib/twin/native.mjs';
 
 const skip = !existsSync(NATIVE_BIN) && 'native engine not built';
@@ -36,9 +36,11 @@ test('the native line reader is linear: an 8 MB line in 64-byte chunks splits fa
   assert.equal(lines.at(-1), '3 tail');
 });
 
-const basePlayer = () =>
-  toCsimPlayer(BUILDS.melee, { level: 200, index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') });
+const basePlayer = () => buildPlayer('melee', 200);
 const ZONE = { zoneHrid: '/actions/combat/gobo_planet', difficultyTier: 0 };
+
+/** A zone run on the registered twin. */
+const runSimulation = ({ guildBuffs, ...req }) => runTwin(getTwinBackend(), twinZoneRequest({ partyBuffs: guildBuffs, ...req }));
 
 /** The request on the native twin, under seed 1. */
 async function runOn(req) {

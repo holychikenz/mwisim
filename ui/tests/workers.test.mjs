@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 import { TWIN_DATA_NAMES } from '../../shared/twinEngine.js';
-import { BUILDS, toCsimPlayer } from '../../api/bench/builds.mjs';
+import { buildPlayer } from '../../api/tests/builds.mjs';
 
 // ---- what Vite and the browser provide: `?raw`, `?url`, blob URLs for modules, `self` and Worker
 
@@ -75,7 +75,7 @@ function fakeWorkers(broken = () => null) {
 }
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 3 }, configurable: true });
 
-const player = (level = 60) => toCsimPlayer(BUILDS.starter, { level, index: 1, items: gameData.itemDetailMap, abilityData: gameData.abilityDetailMap });
+const player = (level = 60) => buildPlayer('starter', level);
 const H = 3600e9;
 const fly = { zoneHrid: '/actions/combat/fly', difficultyTier: 0 };
 const zoneRun = { type: 'start_simulation', players: [player()], zone: fly, simulationTimeLimit: H, extra: {}, guildBuffs: [] };

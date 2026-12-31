@@ -20,8 +20,7 @@ await import('../../ui/src/workers/optimizerData.js'); // the crates
 const { call } = await import('../../shared/wasm.js');
 const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 const { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL, resolveGuildBuffs } = await import('../../ui/src/utils/guildBuffs.js');
-const { BUILDS, CASES, LAB_CASES, TRIAL_CASES, partyBuilds } = await import('../eval/cases.mjs');
-const { toCsimPlayer } = await import('../bench/builds.mjs');
+const { BUILDS, buildPlayer } = await import('./builds.mjs');
 
 // ---- the builds ------------------------------------------------------------
 const dtos = [];
@@ -29,12 +28,14 @@ for (const f of readdirSync(new URL('fixtures/sim/', ROOT)).filter((f) => f.ends
   dtos.push(...JSON.parse(readFileSync(new URL(`fixtures/sim/${f}`, ROOT), 'utf8')).request.players);
 }
 const evalBuilds = new Set();
-for (const k of [...CASES, ...TRIAL_CASES]) for (const name of partyBuilds(k)) evalBuilds.add(`${name}|${k.level}`);
-for (const k of LAB_CASES) evalBuilds.add(`${k.build}|${k.level}`);
+for (const f of readdirSync(new URL('fixtures/eval/', ROOT)).filter((f) => f.endsWith('.json'))) {
+  const { party, build, n, level } = JSON.parse(readFileSync(new URL(`fixtures/eval/${f}`, ROOT), 'utf8')).case;
+  for (const name of [party ?? build].flat().slice(0, n)) evalBuilds.add(`${name}|${level}`);
+}
 for (const name of Object.keys(BUILDS)) evalBuilds.add(`${name}|100`);
 for (const key of evalBuilds) {
   const [name, level] = key.split('|');
-  dtos.push(toCsimPlayer(BUILDS[name], { level: Number(level), index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') }));
+  dtos.push(buildPlayer(name, Number(level)));
 }
 const labFixtures = readdirSync(new URL('fixtures/lab/', ROOT))
   .filter((f) => f.endsWith('.json'))

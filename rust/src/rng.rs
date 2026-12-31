@@ -1,4 +1,4 @@
-//! mulberry32, bit-identical to api/lib/determinism.mjs (H5). The whole state is
+//! mulberry32, bit-identical to api/lib/triggerSearch/rng.js (H5). The whole state is
 //! one u32, which is what lets the twin take over a seeded JS stream.
 
 #[derive(Clone, Debug)]
@@ -26,7 +26,7 @@ mod tests {
 
     #[test]
     fn first_outputs_for_seed_12345() {
-        // node -e 'const {mulberry32}=await import("./api/lib/determinism.mjs"); const r=mulberry32(12345); console.log(r(),r(),r())'
+        // node -e 'const {mulberry32}=await import("./api/lib/triggerSearch/rng.js"); const r=mulberry32(12345); console.log(r(),r(),r())'
         let mut r = Mulberry32::new(12345);
         let got = [r.next_f64(), r.next_f64(), r.next_f64()];
         assert_eq!(got, [0.9797282677609473, 0.3067522644996643, 0.484205421525985]);

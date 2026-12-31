@@ -39,7 +39,7 @@ async function preferredNative() {
 let selecting = null;
 
 export function selectTwinFromEnv() {
-  // A backend registered by the caller (setTwinBackend: twin-parity, tests) wins.
+  // A backend registered by the caller (setTwinBackend: tests) wins.
   if (!selecting && getTwinBackend()) return Promise.resolve(getTwinBackend());
   selecting ??= select();
   selecting.catch(() => { selecting = null; });

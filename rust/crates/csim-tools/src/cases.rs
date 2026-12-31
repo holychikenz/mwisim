@@ -1,6 +1,8 @@
-//! What the evaluation corpus runs, and at which seeds.
+//! The catalogue of eval:check, twin:check and the bench (its zone cases): what runs, and at which seeds. What each group is for:
+//! api/bench/README.md.
 //!
-//! The gear is fixtures/golden/builds.json, each build of api/bench/builds.mjs as the engine takes it.
+//! The gear is fixtures/golden/builds.json, each build as the engine takes it at level 1. Do not change a build or a case to make a number look
+//! better: every recorded hash and every earlier reading is of what is here. Adding one is fine; a changed one needs a new name.
 //!
 //! Every case runs for exactly [`EVAL_HOURS`], not for the bench's own `hours`: retuning the benchmark, which is welcome and changes no
 //! behaviour, would otherwise invalidate every recorded hash.
@@ -12,7 +14,7 @@
 use crate::cli::levels;
 use crate::engine::{game_data, read_json, root};
 use csim_twin::{api, js};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// Simulated hours per run.
 pub const EVAL_HOURS: f64 = 1.0;
@@ -104,14 +106,20 @@ pub fn builds() -> Result<Value, String> {
     read_json(&root().join("fixtures/golden/builds.json"))
 }
 
+/// A build as the player in one place of a party, counted from 1.
+pub fn player(builds: &Value, name: &str, level: f64, place: usize) -> Result<Map<String, Value>, String> {
+    let mut player = builds.get(name).and_then(Value::as_object).ok_or_else(|| format!("no such build \"{name}\""))?.clone();
+    player.insert("hrid".into(), format!("player{place}").into());
+    player.extend(levels(level));
+    Ok(player)
+}
+
 /// What the engine is asked for a case. No community, seal or guild buffs anywhere in the corpus: they are a caller's circumstance, not an
 /// engine property. The hours of a trial are the engine's own.
 pub fn request(builds: &Value, case: &Value) -> Result<Value, String> {
     let mut players = Vec::new();
     for (i, name) in builds_of(case).iter().enumerate() {
-        let mut player = builds.get(name).and_then(Value::as_object).ok_or_else(|| format!("no such build \"{name}\""))?.clone();
-        player.insert("hrid".into(), format!("player{}", i + 1).into());
-        player.extend(levels(api::to_number(case.get("level"))));
+        let mut player = player(builds, name, api::to_number(case.get("level")), i + 1)?;
         if case["kind"] == "labyrinth" {
             // The game confiscates food and drinks at the door; supply crates are the only nutrition inside.
             player.insert("food".into(), json!([null, null, null]));
@@ -193,7 +201,9 @@ pub fn validate(builds: &Value, cases: &[Value]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::digest::stringify;
     use crate::engine::json_files;
+    use crate::sim::triggers_of;
 
     // seedsFor() is stable and depends on nothing but the case id. Pinned literals: a change to the hash or the stride renumbers every seed in
     // the corpus and invalidates all 464 digests, which must be a deliberate act that reddens this test first.
@@ -224,6 +234,28 @@ mod tests {
         assert_eq!(cases.len(), 29);
     }
 
+    // evalHarness: eval:check runs the builds of bench/builds.mjs, with the triggers of the current game data. The slots and the triggers are copies of the game's:
+    // after a refresh that moves one, correct fixtures/golden/builds.json (and fixtures/twin/builds.json, a part of it) and record again.
+    #[test]
+    fn the_builds_are_current_game_data() {
+        let (builds, items, abilities) = (builds().unwrap(), game_data("itemDetailMap").unwrap(), game_data("abilityDetailMap").unwrap());
+        for (name, build) in builds.as_object().unwrap() {
+            assert_eq!(stringify(&player(&builds, name, 1.0, 1).unwrap().into()), stringify(build), "{name}: as recorded, player 1 at level 1");
+            for (slot, worn) in build["equipment"].as_object().unwrap() {
+                assert_eq!(items[worn["hrid"].as_str().unwrap()]["equipmentDetail"]["type"], **slot, "{name}: {}", worn["hrid"]);
+            }
+            for (key, of, detail) in [("food", &items, "consumableDetail"), ("drinks", &items, "consumableDetail"), ("abilities", &abilities, "")] {
+                for used in build[key].as_array().unwrap() {
+                    let known = of.get(used["hrid"].as_str().unwrap()).unwrap_or_else(|| panic!("{name}: the game has no {}", used["hrid"]));
+                    assert_eq!(used["triggers"], triggers_of(if detail.is_empty() { known } else { &known[detail] }), "{name}: {}", used["hrid"]);
+                }
+            }
+        }
+        for (name, build) in read_json(&root().join("fixtures/twin/builds.json")).unwrap().as_object().unwrap() {
+            assert_eq!(builds[name], *build, "fixtures/twin/builds.json: {name}");
+        }
+    }
+
     // validateEvalCases() reports every violation, not the first
     #[test]
     fn every_violation_is_reported_at_once() {
@@ -238,7 +270,6 @@ mod tests {
             json!({ "id": "no-trial", "kind": "zone", "zone": "fly", "tier": 9, "n": 1, "party": "bare" }),
             json!({ "id": "odd", "kind": "raid", "n": 1, "party": "bare" }),
         ];
-        // The text: api/eval/cases.mjs validateEvalCases() on the same list.
         assert_eq!(validate(&builds, &bad).unwrap_err().lines().map(str::trim).collect::<Vec<_>>(), [
             "invalid case(s)",
             "too-big: party of 5 but fly allows 1",

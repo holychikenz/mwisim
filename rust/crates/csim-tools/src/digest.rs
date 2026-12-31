@@ -207,7 +207,7 @@ mod tests {
         }
     }
 
-    // The values: node -e of JSON.stringify and api/lib/determinism.mjs canonical(), on the same tree.
+    // The values: node -e of JSON.stringify and api/tests/determinism.mjs canonical(), on the same tree.
     #[test]
     fn json_text_is_javascripts() {
         let tree: Value = serde_json::from_str(r#"{"b":[1.0,1e21,1.5e-7,-0.0,"@-0",[],{}],"10":true,"9":null,"a\"\n\u0001é":"@NaN","B":5e-324}"#).unwrap();

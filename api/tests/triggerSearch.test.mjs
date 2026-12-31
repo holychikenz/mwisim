@@ -1,10 +1,10 @@
-// Seeded randomness in JavaScript (api/lib/triggerSearch/rng.js, api/lib/determinism.mjs). The trigger search is Rust, and tested
+// Seeded randomness in JavaScript (api/lib/triggerSearch/rng.js, determinism.mjs). The trigger search is Rust, and tested
 // there: rust/src/optimizer/search.rs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mulberry32, withSeed } from '../lib/determinism.mjs';
+import { mulberry32, withSeed } from './determinism.mjs';
 
 test('mulberry32 is deterministic per seed and differs across seeds', () => {
   const draw = (seed) => {

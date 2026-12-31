@@ -1,6 +1,6 @@
 //! Shared helpers for the engine's unit tests: the bundled game data and the
-//! api/bench/builds.mjs player DTOs (fixtures/twin/builds.json, toCsimPlayer at
-//! level 1, index 1; regenerate it from builds.mjs if a build there is renamed).
+//! player DTOs of fixtures/twin/builds.json, player 1 at level 1 (a part of
+//! fixtures/golden/builds.json, which csim-tools' cases.rs holds to the game data).
 
 use crate::buff::Buff;
 use crate::api::Failure;

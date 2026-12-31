@@ -1,10 +1,7 @@
 // =============================================================================
-// determinism — the seeded-replay kit: one copy, shared by every harness that
-// needs a simulation run to be a pure function of (inputs, seed).
-//
-// rust/crates/csim-tools/src/digest.rs is the same kit for the gates that are Rust.
-// This one goes with the last JavaScript gate (twin-parity.mjs); until then both
-// must hash the fixtures' trees alike, which sim:check and twin:check each prove.
+// determinism — the seeded-replay kit of the JavaScript tests: a run on the engine
+// is a pure function of (inputs, seed). The gates have theirs in Rust:
+// rust/crates/csim-tools/src/digest.rs.
 //
 // Any field carrying wall-clock time, a UUID, a process identity, an absolute
 // path or a memory address must be redacted before hashing, or the hash stops
@@ -13,20 +10,17 @@
 
 import { createHash } from 'crypto';
 
+import { mulberry32 } from '../lib/triggerSearch/rng.js';
+
 // ---- deterministic randomness ----------------------------------------------
 
-// mulberry32 lives in triggerSearch/rng.js, which SCLIRoster imports
-// without this file's node:crypto.
-export { mulberry32 } from './triggerSearch/rng.js';
-import { mulberry32 } from './triggerSearch/rng.js';
+export { mulberry32 };
 
 // Install over the global Math.random for the duration of `fn`. Every engine
 // call site uses the global, so this captures all 26 of them without the
 // engine knowing anything about seeding.
 //
-// It reaches only THIS realm. A harness that delegates to worker_threads gets
-// an unseeded run and a fixture that never reproduces — which is why
-// twin-parity.mjs takes the main-thread path deliberately.
+// It reaches only THIS realm: what runs in worker_threads is unseeded.
 export async function withSeed(seed, fn) {
   const real = Math.random;
   Math.random = mulberry32(seed);

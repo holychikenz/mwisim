@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { withSeed } from '../lib/determinism.mjs';
-import { runGuildTrialSimulation, runSimulation } from '../lib/simulator.js';
+import { withSeed } from './determinism.mjs';
+import { runGuildTrialSimulation } from '../lib/simulator.js';
 import { wasmBackend } from '../lib/twin/wasm.mjs';
 import { checkPlayerDto } from '../lib/unitDetails.js';
-import { reviveTwinResult } from '../../shared/twinEngine.js';
+import { reviveTwinResult, runTwin, twinZoneRequest } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm, loadData } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
 import { clampPoolSize } from '../../ui/src/workers/poolCore.js';
@@ -27,15 +27,21 @@ await initWasm();
 const maps = Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)]));
 ensureCatalog(maps);
 loadData(maps);
-await (await wasmBackend()).ensureCatalog(maps);
+const wasm = await wasmBackend();
+await wasm.ensureCatalog(maps);
 
 /** The maze goldens give each room's seconds as a line up to a limit, not level by level (also in golden_tests.rs). */
 const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEntries(Object.entries(table).map(([room, { limit, base, slope }]) =>
   [room, Array.from({ length: 501 }, (_, level) => (level <= limit ? base + slope * level : Infinity))])) } : args);
 
-/** What is still a JavaScript entry point over Rust, on a seeded stream. */
+/** What is more than one call: runs on a seeded stream, and the JavaScript entry points that are left. */
 const runners = {
-  'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)),
+  // As rust/src/golden_tests.rs `run_simulation`: the limits, then the engine.
+  'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => {
+    const { players, zone, extra = {}, guildBuffs = [] } = options;
+    const limits = call('dungeon.runLimits', options);
+    return runTwin(wasm, twinZoneRequest({ players, zone, partyBuffs: call('buffs.buildCommunityBuffs', { extra }).concat(guildBuffs), ...limits }));
+  }),
   'trial.runGuildTrialSimulation': ({ seed, options }) => withSeed(seed, () => runGuildTrialSimulation(options)),
   // A tool's two answers to one body.
   // A call, on an instance that has the engine's data.
@@ -51,7 +57,7 @@ const runners = {
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, 'api/cli.js'), ...argv], { encoding: 'utf8', env: { ...process.env, CSIM_ENGINE: 'wasm', CSIM_RNG_STATE: String(seed) } });
     return { exitCode: status, stdout: stdout.replace(/completed in \d+\.\d\ds/, 'completed in 0.00s'), stderr };
   },
-  'optimizer.job': async (args) => (await wasmBackend()).call('optimizer.job', args),
+  'optimizer.job': (args) => wasm.call('optimizer.job', args),
 };
 
 const pending = json('tools/golden/pending.json');

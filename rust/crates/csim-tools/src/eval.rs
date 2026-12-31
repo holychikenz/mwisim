@@ -85,7 +85,7 @@ fn serialise(mut fixture: Value) -> String {
 }
 
 /// Where this runs, as Node names it: its version, and platform/arch.
-fn here() -> Result<(String, String), String> {
+pub fn here() -> Result<(String, String), String> {
     let node = Command::new("node").arg("--version").output().map_err(|e| format!("cannot start node: {e}"))?;
     let platform = match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", os => os };
     let arch = match std::env::consts::ARCH { "aarch64" => "arm64", "x86_64" => "x64", arch => arch };
@@ -106,14 +106,14 @@ fn iso(ms: u128) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
 }
 
-fn now() -> String {
+pub fn now() -> String {
     iso(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis())
 }
 
 // ---- commands
 
 /// The value of `--name=value`.
-fn arg<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+pub fn arg<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter().find_map(|a| a.strip_prefix("--")?.strip_prefix(name)?.strip_prefix('='))
 }
 

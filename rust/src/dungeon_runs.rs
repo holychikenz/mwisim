@@ -662,6 +662,17 @@ mod tests {
         assert!(refused(DEN, json!({ "runLimits": { "maxRunDurationNs": HOUR } })), "no count");
     }
 
+    // dungeonRunMode: audit3-j: runSimulation refuses a non-positive time limit or run duration
+    #[test]
+    fn a_run_with_no_positive_limit_is_refused() {
+        let refused = |runs: Value, duration: Value, limit: Value| matches!(run_limits(Some(&runs), Some(&duration), Some(&limit)), Err(Failure::Range(_)));
+        for limit in [json!(0), json!(-1), json!("@undefined"), json!("@NaN")] {
+            assert!(refused(Value::Null, Value::Null, limit.clone()), "{limit}");
+        }
+        assert!(refused(json!(1), json!(0), Value::Null) && refused(json!(1), json!(-5), Value::Null) && refused(json!(0), Value::Null, Value::Null));
+        assert!(run_limits(None, None, None).is_err() && !refused(json!(1), Value::Null, Value::Null) && !refused(Value::Null, Value::Null, json!(1)));
+    }
+
     fn climbs(seen: &[f64]) -> bool {
         !seen.is_empty() && seen.iter().all(|p| (0.0..=1.0).contains(p)) && seen.windows(2).all(|w| w[0] <= w[1])
     }

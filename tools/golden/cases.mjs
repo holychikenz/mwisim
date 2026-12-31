@@ -218,7 +218,7 @@ const zoneOf = (hrid, difficultyTier = 0) => ({ zoneHrid: `/actions/combat/${hri
 /** runTwin on a seeded stream, as every caller runs it. */
 async function engine(js) {
   const { getTwinBackend, runTwin, twinRunRequest, twinTrialRequest } = await js('shared/twinEngine.js');
-  const { withSeed } = await js('api/lib/determinism.mjs');
+  const { withSeed } = await jsModule(js, 'api/lib/determinism.mjs') ?? await js('api/tests/determinism.mjs');
   return {
     withSeed,
     run: (seed, args) => withSeed(seed, () => runTwin(getTwinBackend(), twinRunRequest(args))),

@@ -6,7 +6,7 @@ engines — can be put in the same table without an argument about whether they
 were measuring the same thing.
 
 ```sh
-npm run bench                                  # csim only, ~15 s
+npm run bench                                  # ~2 s once built
 npm run bench -- --json=bench/records/x.json   # record it
 npm run bench -- --baseline=bench/records/x.json   # show the delta since
 npm run bench -- --only=dungeon-den-600 --reps=9   # zoom in on one case
@@ -57,7 +57,7 @@ is divided into encounters.
   at 3, single-monster zones at 1; only dungeons take 5. csim does not enforce
   this — it will cheerfully simulate five players against a fly — which makes
   such a case measurable but meaningless: it is not a load any player can
-  produce, so a number taken from it describes nothing. `validateCases()` runs
+  produce, so a number taken from it describes nothing. `validate()` runs
   at startup and refuses the whole run rather than let one through.
 - **This is not a parity check.** `npm run sim:check` proves bit-identical
   output across an engine change. The candle proves nothing about correctness
@@ -97,11 +97,16 @@ regression lands somewhere specific instead of being smeared across a mean.
 | `dungeon-*` | the real load: 5 mixed players, 50 waves, deepest queue, most stat recomputation. This is what users wait on. |
 
 The five-player dungeon party is `tank, healer, melee, ranged, magic` —
-`MIXED_PARTY` in `builds.mjs`.
+`MIXED_PARTY` in `cases.rs`.
 
 ## Files
 
-- `builds.mjs` — the catalogue: builds, cases, the legality validator, and the
-  adapter that turns a build declaration into engine input.
-- `candle.mjs` — the runner, the measurement method, and the table.
+In `rust/crates/csim-tools/src/`:
+
+- `cases.rs` — the catalogue: cases, the legality validator and the engine
+  input. The gear is `fixtures/golden/builds.json`.
+- `bench.rs` — the runner, the measurement method, and the table.
+
+Here:
+
 - `records/` — recorded runs, for `--baseline`.

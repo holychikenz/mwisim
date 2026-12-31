@@ -5,11 +5,9 @@
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
 
-import { loadEngine } from '../eval/engine.mjs';
-import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
+import { buildPlayer } from './builds.mjs';
+import { loadGameData } from '../lib/simulator.js';
 import '../../ui/src/workers/optimizerData.js'; // hands Rust the game data, as in the host
 import { call } from '../../shared/wasm.js';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
@@ -92,12 +90,8 @@ test('loadoutCandidates: every OTHER saved loadout as a plain DTO', () => {
 // end to end, real engine
 // ---------------------------------------------------------------------------
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const engine = await loadEngine(ROOT);
-const { itemDetailMap: items, abilityDetailMap: abilityData } = engine.gameData;
-const melee = toCsimPlayer(BUILDS.melee, { level: 100, index: 1, items, abilityData });
-const bare = toCsimPlayer(BUILDS.bare, { level: 100, index: 1, items, abilityData });
-const ranged = toCsimPlayer(BUILDS.ranged, { level: 100, index: 1, items, abilityData });
+const abilityData = loadGameData('abilityDetailMap');
+const [melee, bare, ranged] = ['melee', 'bare', 'ranged'].map((name) => buildPlayer(name, 100));
 const BASE_BODY = { zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 0 }, scan: { hours: 0.1, replicates: 2 }, workers: 1 };
 
 /** The real engine in place of the page's workers. */

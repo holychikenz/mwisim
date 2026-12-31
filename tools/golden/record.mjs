@@ -50,9 +50,9 @@ const js = (path) => import(pathToFileURL(join(root, path)).href);
 await (await js('api/lib/twin/index.mjs')).selectTwinFromEnv();
 const data = (name) => JSON.parse(readFileSync(join(root, 'src', 'combatsimulator', 'data', `${name}.json`), 'utf8'));
 const { mulberry32 } = await js('api/lib/triggerSearch/rng.js');
-const { BUILDS, toCsimPlayer } = await js('api/bench/builds.mjs');
+const { BUILDS, toCsimPlayer, buildPlayer } = await js('api/bench/builds.mjs').catch(() => js('api/tests/builds.mjs'));
 const [items, abilityData] = [data('itemDetailMap'), data('abilityDetailMap')];
-const player = (build, level, index = 1) => toCsimPlayer(BUILDS[build], { level, index, items, abilityData });
+const player = buildPlayer ?? ((build, level, index = 1) => toCsimPlayer(BUILDS[build], { level, index, items, abilityData }));
 
 const files = { ...pure, ...tools };
 const names = Object.keys(files).filter((name) => !only || name === only);

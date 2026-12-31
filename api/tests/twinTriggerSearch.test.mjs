@@ -7,9 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 
-import { loadGameData } from '../lib/simulator.js';
-import { canonical, digest } from '../lib/determinism.mjs';
-import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
+import { buildPlayer } from './builds.mjs';
+import { canonical, digest } from './determinism.mjs';
 import { NATIVE_BIN, nativeBackend } from '../lib/twin/native.mjs';
 import '../../ui/src/workers/optimizerData.js'; // hands Rust the game data, as in the host
 import { call } from '../../shared/wasm.js';
@@ -17,7 +16,7 @@ import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
 const skip = !existsSync(NATIVE_BIN) && 'native engine not built';
 
-const player = toCsimPlayer(BUILDS.melee, { level: 200, index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') });
+const player = buildPlayer('melee', 200);
 const path = 'optimize-triggers';
 const stages = { calibration: { repeats: 2 }, initial: { hours: 0.5, keepPerParam: 2 }, coarse: { hours: 0.5, beamWidth: 2 }, fine: { hours: 0.5, keep: 2 }, verify: { hours: 1 } };
 const body = { players: [player], zone: { zoneHrid: '/actions/combat/gobo_planet', difficultyTier: 0 }, stages, seedBase: 11 };

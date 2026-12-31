@@ -4,8 +4,7 @@
 // Kept at this path for SCLIRoster: optimizer/src/csim.js names it, and its
 // sim/engine.js and sim/worker.js import runGuildTrialSimulation and loadGameData.
 // Those two can go once SCLIRoster calls csim's Rust itself (rust/src/lib.rs `run`
-// with `reply: "summaries"`) and reads the data folder. runSimulation is
-// for twin:check and the tests, and goes when that is Rust.
+// with `reply: "summaries"`) and reads the data folder.
 // =============================================================================
 
 import { fileURLToPath } from 'url';
@@ -21,7 +20,6 @@ const SRC_PATH = join(__dirname, '../../src/combatsimulator');
 const { aggregateTrialResults } = await import('../../shared/guildTrialStats.js');
 const { call } = await import('../../shared/wasm.js');
 const { runTrialIterations } = await import('../../shared/guildTrialRuns.js');
-const { getTwinBackend, runTwin, twinZoneRequest } = await import('../../shared/twinEngine.js');
 // CSIM_ENGINE (native|wasm; unset: native if built, else wasm) picks the Rust twin backend,
 // on the first simulation, not at import: importing this module spawns and loads nothing.
 const { selectTwinFromEnv } = await import('./twin/index.mjs');
@@ -30,27 +28,6 @@ const { selectTwinFromEnv } = await import('./twin/index.mjs');
  * Build extra buffs based on options
  */
 export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
-
-/**
- * Run a combat simulation (main thread)
- *
- * With `maxRuns` (a dungeon only), the dungeon is simulated as that many runs,
- * each failed if still going after `maxRunDurationNs` (default 3 h), in
- * batches merged by the twin (rust/src/dungeon_runs.rs), and the idle between
- * runs is added once, to the merged total. Progress, if asked for (runs mode
- * only), is reported after each batch as { type: 'progress', progress }.
- */
-export async function runSimulation({ players, zone, simulationTimeLimit, extra = {}, guildBuffs = [], maxRuns, maxRunDurationNs }, onProgress = null) {
-  const limits = call('dungeon.runLimits', { maxRuns, maxRunDurationNs, simulationTimeLimit });
-  // Guild SHRINE buffs are permanent character buffs and apply to every fight,
-  // not just guild trials — mirrors the same concat in ui/src/workers/simWorker.js. Guild
-  // BUILDING buffs are excluded here: those are trial-only.
-  const partyBuffs = buildExtraBuffs(extra).concat(guildBuffs);
-
-  await selectTwinFromEnv();
-  return runTwin(getTwinBackend(), twinZoneRequest({ players, partyBuffs, zone, ...limits }),
-    limits.totalRuns && onProgress ? (progress) => onProgress({ type: 'progress', progress }) : undefined);
-}
 
 /**
  * Run a guild-trial simulation headlessly (main thread, no worker).

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 
-import { mulberry32, withSeed } from '../lib/determinism.mjs';
+import { mulberry32, withSeed } from './determinism.mjs';
 import { spawnSync } from 'node:child_process';
 import { reviveTwinResult, runTwin, getTwinBackend, twinZoneRequest, twinLabRequest, twinTrialRequest, twinRunRequest } from '../../shared/twinEngine.js';
 

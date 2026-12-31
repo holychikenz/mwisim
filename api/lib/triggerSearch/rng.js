@@ -6,7 +6,7 @@
 // on it, and writes the end state back (mulberry32 below exposes .state()).
 //
 // So a caller replaces Math.random around a run (SCLIRoster does, and
-// api/lib/determinism.mjs withSeed). The optimiser's own jobs do not: they pass
+// api/tests/determinism.mjs withSeed). The optimiser's own jobs do not: they pass
 // their seed to Rust (rust/src/optimizer/job.rs).
 //
 // WHY IT MATTERS: without a pinned seed, two candidates differ by the spawn
@@ -18,8 +18,6 @@
 //
 // The seed is varied BETWEEN stages, never within one, so a threshold that
 // only wins against one particular spawn sequence gets found out later.
-//
-// api/lib/determinism.mjs re-exports the generator.
 // =============================================================================
 
 // mulberry32 — small, fast, and good enough that a seed change visibly

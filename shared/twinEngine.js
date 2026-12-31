@@ -10,7 +10,7 @@
 // Rust's `run` instead, and csim's own callers do (the optimiser's jobs do: rust/src/optimizer/job.rs).
 //
 // The twin TAKES OVER THE JS RANDOM STREAM rather than being given a seed:
-// under a seeded Math.random (api/lib/determinism.mjs mulberry32, whose whole
+// under a seeded Math.random (api/lib/triggerSearch/rng.js mulberry32, whose whole
 // state is one u32 behind `.state()`), it continues the exact stream and the
 // end state is written back, so a seeded caller's stream stays one continuous sequence.
 // Unseeded, the twin is seeded from one Math.random() draw.

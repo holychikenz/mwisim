@@ -151,6 +151,4 @@ In `rust/crates/csim-tools/src/`:
 
 Here:
 
-- `cases.mjs`, `engine.mjs` — the JavaScript copy that `twin:check` and some
-  tests still use; they go with `api/twin-parity.mjs`.
 - `records/` — past back-run verdicts, matching `bench/records/`.
