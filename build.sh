@@ -22,17 +22,19 @@
 #   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns, or fails with no rust/pkg)
 #   lint         eslint in ui/
 #   test         api and ui tests
-#   check        csim-gen's tests (is generated.rs current) + api test + sim:check + eval:check + twin-quick (what CI runs)
+#   check        the Rust tests (generated.rs is current among them) + api and ui tests + sim:check + eval:check + twin-quick
+#                (what CI runs); without cargo only the api and ui tests run, on rust/pkg as it is
 #   all          everything above
 #   rust         cargo test + build of everything in rust/: the twin, csim-tools (the command line and gates), csim-gen, mwi-econ; needs a Rust toolchain
 #   wasm         wasm-pack build of the twin -> rust/pkg/ (CSIM_ENGINE=wasm, and the UI's engine)
+#   wasm-engine  the same with only the exports MWIX calls, load_data and run -> rust/pkg-engine/ (under half the size)
 #   twin         twin:check — the Rust twin against the frozen goldens (fixtures/twin/), bit for bit
 #                (native, plus wasm when rust/pkg/ is built)
 #   twin-quick   the fast twin subset in `check`: selftest + check --seeds=2;
 #                rebuilds native, and wasm when wasm-pack is on PATH (else native only);
 #                SKIPs (and passes) without cargo or a built csim-native
 #   clean        remove ui/dist/
-# rust, wasm and twin are deliberately NOT in the default or in `all`: with a rust/pkg/ built elsewhere,
+# rust, wasm, wasm-engine and twin are deliberately NOT in the default or in `all`: with a rust/pkg/ built elsewhere,
 # a machine without Rust keeps building (`ui` only rebuilds wasm when wasm-pack is present).
 # =============================================================================
 set -euo pipefail
@@ -90,6 +92,7 @@ t_check() {
     if command -v wasm-pack >/dev/null && ! wasm_fresh; then echo "check: wasm build FAILED" >&2; return 1; fi
   fi
   t_test
+  if ! command -v cargo >/dev/null; then say "SKIP the Rust tests, sim:check, eval:check and twin-quick: no cargo"; return 0; fi
   say "api sim:check";  (cd api && npm run sim:check)
   say "api eval:check"; (cd api && npm run eval:check)
   t_twin_quick
@@ -103,6 +106,7 @@ wasm_build() { (cd rust && wasm-pack "$@" build --release --target web --out-dir
 # One quiet wasm rebuild per run: `all`/`ui check` would otherwise pay wasm-bindgen + wasm-opt twice.
 wasm_fresh() { [ -n "$wasm_done" ] || { wasm_build --quiet && wasm_done=1; }; }
 t_wasm() { say "wasm-pack (rust/ -> rust/pkg/)"; wasm_build && wasm_done=1; }
+t_wasm_engine() { say "wasm-pack (rust/ -> rust/pkg-engine/)"; (cd rust && wasm-pack build --release --target web --out-dir pkg-engine --out-name csim_twin -- --locked --no-default-features); }
 t_twin() {
   local engines; engines="$(twin_engines)"
   say "api twin:check (${engines})"
@@ -144,6 +148,7 @@ for t in "${targets[@]}"; do
   case "$t" in
     install|gen|ui|lint|test|check|rust|wasm|twin|clean|all) "t_${t}" ;;
     twin-quick) t_twin_quick ;;
+    wasm-engine) t_wasm_engine ;;
     *) echo "unknown target: $t" >&2; sed -n '/^# Usage:/,/^# ===/p' "$0" >&2; exit 2 ;;
   esac
 done

@@ -179,8 +179,10 @@ fn only(args: &[String]) -> Option<Vec<&str>> {
     arg(args, "only").filter(|only| !only.is_empty()).map(|only| only.split(',').filter(|id| seen.insert(*id)).collect())
 }
 
-fn seeds(args: &[String]) -> f64 {
-    arg(args, "seeds").map_or(4.0, js::string_to_number)
+/// At least one: a check of no runs would pass, and a freeze of none would match anything.
+fn seeds(args: &[String]) -> Result<f64, Stop> {
+    let asked = arg(args, "seeds").map_or(4.0, js::string_to_number);
+    if asked >= 1.0 { Ok(asked) } else { Err((2, format!("--seeds must be at least 1 (got \"{}\")", js::num_str(asked)))) }
 }
 
 fn read_goldens(file: &Path) -> Result<Value, Stop> {
@@ -196,7 +198,7 @@ fn goldens_text(goldens: &Value) -> String {
 
 fn freeze(open: Open, args: &[String], file: &Path, out: &mut dyn Write) -> Result<i32, Stop> {
     let name = arg(args, "engine").unwrap_or("wasm");
-    let cases = selected(args, seeds(args))?;
+    let cases = selected(args, seeds(args)?)?;
     // --only updates those cases and keeps the rest; a full freeze rewrites the file, dropping retired cases.
     let mut goldens = if only(args).is_some() { read_goldens(file)? } else { json!({}) };
     let mut engine = engine(open, name)?;
@@ -216,7 +218,7 @@ fn freeze(open: Open, args: &[String], file: &Path, out: &mut dyn Write) -> Resu
 const FIELDS: [(&str, &str); 5] = [("digest", "result"), ("rng", "rng end state"), ("summary", "trial summary"), ("agg", "aggregate x3"), ("aggRng", "aggregate x3 rng end state")];
 
 fn check(open: Open, args: &[String], file: &Path, out: &mut dyn Write) -> Result<i32, Stop> {
-    let seeds = seeds(args);
+    let seeds = seeds(args)?;
     let engines = arg(args, "engines").unwrap_or("native");
     let (cases, goldens) = (selected(args, seeds)?, read_goldens(file)?);
     let (mut matched, mut bad) = (0, 0);
@@ -420,6 +422,16 @@ mod tests {
         assert!(report.contains(": no golden (npm run twin:freeze -- --only=floor-solo --seeds=1)"), "{report}");
         assert_eq!(checked("case", &["--only=floor-solo,nope,no"], |_| ()).0, Err((2, "unknown case id(s): nope, no".into())));
         assert_eq!(checked("engine", &["--only=floor-solo", "--engines=js"], |_| ()).0, Err((2, "unknown engine \"js\" (known: native, wasm)".into())));
+    }
+
+    #[test]
+    fn no_seeds_is_refused() {
+        for asked in ["--seeds=0", "--seeds=0.5", "--seeds=x"] {
+            let (args, file) = (args(&[asked, "--only=melee-solo"]), temp("no-seeds"));
+            assert_eq!(check(&native, &args, &golden_file(), &mut Vec::new()).unwrap_err().0, 2);
+            assert_eq!(freeze(&native, &args, &file, &mut Vec::new()).unwrap_err().0, 2);
+            assert!(!file.exists());
+        }
     }
 
     // freeze writes the committed file, byte for byte, and with --only leaves the other cases alone.

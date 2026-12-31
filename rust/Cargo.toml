@@ -14,6 +14,11 @@ crate-type = ["cdylib", "rlib"]
 name = "csim-native"
 path = "src/bin/csim-native.rs"
 
+[features]
+default = ["page"]
+# The wasm exports beyond `load_data` and `run` (src/wasm.rs). Nothing native depends on it.
+page = []
+
 [dependencies]
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = { version = "=1.0.149", features = ["float_roundtrip"] }

@@ -235,6 +235,11 @@ fn check(open: impl FnOnce() -> Result<Engine, String>, files: &[PathBuf], args:
         say!(err, "eval: --tier must be strict, stats or both (got \"{tier}\")");
         return Ok(2);
     }
+    // A check of no runs would pass.
+    if let Some(asked) = arg(args, "seeds").map(js::string_to_number).filter(|n| n.is_nan() || *n < 1.0) {
+        say!(err, "eval: --seeds must be at least 1 to check (got \"{}\")", js::num_str(asked));
+        return Ok(2);
+    }
     let mut engine = open()?;
     let builds = builds()?;
     validate(&builds, &all_cases())?;
@@ -388,6 +393,7 @@ mod tests {
         assert_eq!([checked(&[], one_digest), checked(&["--tier=strict"], one_digest), checked(&["--tier=stats"], one_digest), checked(&["--seeds=1"], one_digest)], [1, 1, 0, 0]);
         assert_eq!([checked(&[], the_mean), checked(&["--tier=stats"], the_mean), checked(&["--tier=strict"], the_mean)], [1, 1, 0]);
         assert_eq!([checked(&["--tier=x"], |_| ()), checked(&["--only=nope"], |_| ())], [2, 2]);
+        assert_eq!(["--seeds=0", "--seeds=0.5", "--seeds=x"].map(|seeds| checked(&["--tier=strict", seeds], |_| ())), [2; 3]);
     }
 
     // evalHarness: eval/engine.mjs reproduces runSimulation() bit for bit. Here: the corpus is fed as the product feeds the engine, for a solo and a dungeon party.

@@ -457,8 +457,9 @@ pub fn changes_from(catalog: &Catalog, a: &Value, b: &Value) -> Result<Vec<Value
             }
         }
         // The old order with each lost ability's place taken by the one listed against it.
-        let mut order: Vec<&str> = was.iter().filter_map(|(h, _)| lost.iter().position(|l| l == h).map_or(Some(h.as_str()), |i| gained.get(i).copied())).collect();
-        order.extend(gained.iter().skip(lost.len()));
+        let mut swapped = gained.iter().copied();
+        let mut order: Vec<&str> = was.iter().filter_map(|(h, _)| if has(&is, h) { Some(h.as_str()) } else { swapped.next() }).collect();
+        order.extend(swapped);
         if order.iter().zip(&is).any(|(h, (now, _))| h != now) {
             labels.push(format!("Cast order: {}", is.iter().map(|(h, _)| words.name(Some(h))).collect::<Vec<_>>().join(" → ")));
         }
@@ -1129,6 +1130,8 @@ mod tests {
         assert_eq!(labels(&a, &cast(&["invincible", "berserk", "toughness", "puncture", "frenzy"])), ["Aura: Insanity → Invincible", "Ability: Precision → Toughness"]);
         assert_eq!(labels(&a, &cast(&["insanity", "precision", "berserk", "puncture", "frenzy"])), ["Cast order: Precision → Berserk → Puncture → Frenzy"]);
         assert_eq!(labels(&a, &cast(&["insanity", "berserk", "precision", "puncture"])), ["Ability: Frenzy → empty"]);
+        let twice = cast(&["insanity", "berserk", "berserk", "puncture", "frenzy"]);
+        assert_eq!(labels(&twice, &cast(&["insanity", "precision", "toughness", "puncture", "frenzy"])), ["Ability: Berserk → Precision", "Ability: Berserk → Toughness"]);
         let mut other = a.clone();
         let trigger = |condition: &str, comparator: &str, value: i32| json!({ "dependencyHrid": "/combat_trigger_dependencies/self", "conditionHrid": format!("/combat_trigger_conditions/{condition}"), "comparatorHrid": format!("/combat_trigger_comparators/{comparator}"), "value": value });
         other["abilities"][1]["triggers"] = json!([trigger("missing_hp", "greater_than_equal", 500), trigger("berserk", "is_inactive", 0)]);
