@@ -4,7 +4,8 @@
 //! Any field carrying wall-clock time, a UUID, a process identity, an absolute path or a memory address must be redacted before hashing,
 //! or the hash stops being a statement about behaviour. The current engine emits none.
 
-use csim_twin::{api, js};
+use csim_twin::json_text::json;
+use csim_twin::api;
 use serde_json::{json, Map, Value};
 
 /// Fields older engines emitted and the current one does not (audit2-5, audit2-17). They are dropped before hashing, as when the recorded
@@ -32,50 +33,12 @@ pub fn digest(canonical: &Value) -> String {
 
 /// `JSON.stringify(v)`.
 pub fn stringify(v: &Value) -> String {
-    let mut out = String::new();
-    write(v, None, &mut out);
-    out
+    json(v, None)
 }
 
 /// `JSON.stringify(v, null, 2)`.
 pub fn pretty(v: &Value) -> String {
-    let mut out = String::new();
-    write(v, Some(0), &mut out);
-    out
-}
-
-fn write(v: &Value, indent: Option<usize>, out: &mut String) {
-    let inner = indent.map(|n| n + 2);
-    let line = |indent: Option<usize>, out: &mut String| {
-        if let Some(n) = indent {
-            out.push('\n');
-            out.extend(std::iter::repeat_n(' ', n));
-        }
-    };
-    match v {
-        Value::Number(n) => out.push_str(&js::num_str(n.as_f64().unwrap_or(f64::NAN))),
-        Value::Array(all) if !all.is_empty() => {
-            for (i, v) in all.iter().enumerate() {
-                out.push(if i == 0 { '[' } else { ',' });
-                line(inner, out);
-                write(v, inner, out);
-            }
-            line(indent, out);
-            out.push(']');
-        }
-        Value::Object(fields) if !fields.is_empty() => {
-            for (i, (k, v)) in api::entries(Some(v)).into_iter().enumerate() {
-                out.push(if i == 0 { '{' } else { ',' });
-                line(inner, out);
-                out.push_str(&Value::from(k.as_str()).to_string());
-                out.push_str(if indent.is_some() { ": " } else { ":" });
-                write(v, inner, out);
-            }
-            line(indent, out);
-            out.push('}');
-        }
-        _ => out.push_str(&v.to_string()),
-    }
+    json(v, Some(2))
 }
 
 /// `v` as JSON.stringify leaves a value that is not canonical: undefined is left out, NaN and the infinities are null.

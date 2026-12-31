@@ -20,7 +20,7 @@ let backend = null; // set by the caller (api/lib/twin/index.mjs, ui/src/workers
 export const setTwinBackend = (b) => { backend = b; };
 export const getTwinBackend = () => backend;
 
-/** The data files the twin reads, keyed by base name (reaches Rust as rust/src/generated.rs TWIN_DATA_NAMES, via tools/genRustTables.mjs). */
+/** The data files the twin reads, keyed by base name (reaches Rust as rust/src/generated.rs TWIN_DATA_NAMES: rust/crates/csim-gen reads this list as text). */
 export const TWIN_DATA_NAMES = [
   'abilityDetailMap',
   'abilitySlotsLevelRequirementList',

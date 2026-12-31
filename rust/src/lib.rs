@@ -18,6 +18,7 @@ pub mod generated;
 pub mod guild_trial;
 pub mod heap;
 pub mod js;
+pub mod json_text;
 pub mod lab_stats;
 pub mod labyrinth;
 pub mod monster;

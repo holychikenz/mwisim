@@ -1,16 +1,14 @@
-// Every entity the UI can show has its game icon on disk, and the sprite slicer
-// refuses what it cannot cut cleanly.
+// Every entity the UI can show has its game icon on disk.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { iconPath, NO_ICON } from '../../ui/src/utils/icons.js';
-import { sliceSprite } from '../../tools/refreshIcons.mjs';
+import { iconPath, NO_ICON } from '../src/utils/icons.js';
 
-const PUBLIC = new URL('../../ui/public/', import.meta.url);
+const PUBLIC = new URL('../public/', import.meta.url);
 const data = (name) => JSON.parse(fs.readFileSync(new URL(`../../src/combatsimulator/data/${name}.json`, import.meta.url)));
 const onDisk = (p) => fs.existsSync(new URL(p, PUBLIC));
 
-test('every item, ability, monster, room, trial and selectable zone has an icon (else: tools/refreshIcons.mjs)', () => {
+test('every item, ability, monster, room, trial and selectable zone has an icon (else: csim-gen refresh-icons)', () => {
   const zones = Object.values(data('actionDetailMap')).filter((a) => a.combatZoneInfo
     && (a.combatZoneInfo.isDungeon || a.combatZoneInfo.fightInfo?.randomSpawnInfo?.maxSpawnCount > 1));
   const hrids = [
@@ -32,13 +30,4 @@ test('NO_ICON lists only ids the game still has no art for', () => {
 
 test('ids without an icon map to null', () => {
   for (const h of ['player1', 'autoAttack', '', null, undefined, 'my loadout']) assert.strictEqual(iconPath(h), null);
-});
-
-test('sliceSprite cuts standalone SVGs and refuses dangling references and odd ids', () => {
-  const sprite = (inner) => `<svg>${inner}</svg>`;
-  const icons = sliceSprite(sprite('<symbol fill="none" viewBox="0 0 5 5" id="a_1" xmlns="x"><g clip-path="url(#c)"/><clipPath id="c"/></symbol>'));
-  assert.match(icons.get('a_1'), /^<svg xmlns="[^"]+" xmlns:xlink="[^"]+" fill="none" viewBox="0 0 5 5"><g .*<\/svg>$/);
-  assert.throws(() => sliceSprite(sprite('<symbol id="a"><g clip-path="url(#c)"/></symbol>')), /outside its symbol/);
-  assert.throws(() => sliceSprite(sprite('<symbol id="../a"></symbol>')), /unexpected symbol id/);
-  assert.throws(() => sliceSprite('<svg></svg>'), /format has changed/);
 });

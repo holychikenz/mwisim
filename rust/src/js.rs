@@ -131,30 +131,8 @@ pub use host::{exp, ln, log10, sin};
 #[cfg(target_arch = "wasm32")]
 pub use crate::wasm::{host_exp as exp, host_log as ln, host_log10 as log10, host_sin as sin};
 
-/// JS `String(x)`.
-pub fn num_str(x: f64) -> String {
-    if x.is_nan() { return "NaN".into(); }
-    if x.is_infinite() { return if x > 0.0 { "Infinity" } else { "-Infinity" }.into(); }
-    if x == 0.0 { return "0".into(); }
-    let e = format!("{:e}", x.abs());
-    let (m, exp) = e.split_once('e').unwrap();
-    let mut digits: String = m.chars().filter(|c| *c != '.').collect();
-    // Two shortest forms equally near x (…5 exactly): V8 takes the even last digit, Rust the upper.
-    let k = digits.len();
-    if digits.as_bytes()[k - 1] % 2 == 1 {
-        let exact: String = format!("{:.60e}", x.abs()).split('e').next().unwrap().chars().filter(|c| *c != '.').collect();
-        if exact.as_bytes()[k] == b'5' && exact.as_bytes()[k + 1..].iter().all(|b| *b == b'0') {
-            let even = &exact[..k];
-            if format!("{}.{}e{exp}", &even[..1], &even[1..]).parse() == Ok(x.abs()) { digits = even.into(); }
-        }
-    }
-    let (k, n) = (digits.len() as i32, exp.parse::<i32>().unwrap() + 1);
-    let body = if k <= n && n <= 21 { format!("{digits}{}", "0".repeat((n - k) as usize)) }
-        else if 0 < n && n <= 21 { format!("{}.{}", &digits[..n as usize], &digits[n as usize..]) }
-        else if -6 < n && n <= 0 { format!("0.{}{digits}", "0".repeat(-n as usize)) }
-        else { let s = if n > 0 { '+' } else { '-' }; let m = if k == 1 { digits.clone() } else { format!("{}.{}", &digits[..1], &digits[1..]) }; format!("{m}e{s}{}", (n - 1).abs()) };
-    if x < 0.0 { format!("-{body}") } else { body }
-}
+pub use crate::json_text::{is_array_index, num_str};
+
 /// JS x.toFixed(d): exact decimal, ties away from zero (Rust's format! rounds exact ties to even).
 pub fn to_fixed(x: f64, d: usize) -> String {
     if !(x.abs() < 1e21) { return num_str(x); }
@@ -551,22 +529,6 @@ fn radix_to_number(d: &str, radix: u32) -> f64 {
     }
     // Past 128 bits the lowest bit is far below f64 precision, so it only breaks ties: it can carry the sticky bit.
     ((acc | sticky as u128) as f64) * 2f64.powi(shift)
-}
-
-/// A JS array index key ("0", "1", ... below 2^32 - 1). Such keys enumerate
-/// first, ascending, in every JS object regardless of insertion order.
-pub fn is_array_index(k: &str) -> bool {
-    let b = k.as_bytes();
-    if b.is_empty() || b.len() > 10 {
-        return false;
-    }
-    if b == b"0" {
-        return true;
-    }
-    if b[0] == b'0' || !b.iter().all(|c| c.is_ascii_digit()) {
-        return false;
-    }
-    k.parse::<u64>().map(|n| n < 4294967295).unwrap_or(false)
 }
 
 /// An object parsed from JSON with JS key order: document order for string

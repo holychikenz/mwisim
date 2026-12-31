@@ -10,6 +10,7 @@ use crate::optimizer::tools::lab_run;
 use crate::optimizer::{ability, bounds, candidates, grids, job, lab as labs, params, progress, scan, search, score, stats, swap, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, lab_stats, roi, trial_stats};
+pub use crate::json_text::entries;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -819,16 +820,6 @@ pub fn truthy(v: Option<&Value>) -> bool {
         Some(Value::String(s)) => !s.is_empty() && number(&Value::String(s.clone())).is_none_or(js::truthy),
         Some(n) => js::truthy(to_number(Some(n))),
     }
-}
-
-/// `Object.entries(v || {})`, in the order JS walks an object: integer keys first, by value.
-#[inline(never)]
-pub fn entries(v: Option<&Value>) -> Vec<(&String, &Value)> {
-    let mut all: Vec<_> = v.and_then(Value::as_object).into_iter().flatten().collect();
-    if all.iter().any(|(k, _)| js::is_array_index(k)) {
-        all.sort_by_key(|(k, _)| if js::is_array_index(k) { k.parse().unwrap_or(0) } else { u64::MAX });
-    }
-    all
 }
 
 /// An argument, null when it is not there.

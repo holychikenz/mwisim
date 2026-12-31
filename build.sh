@@ -3,7 +3,7 @@
 # build.sh — every build in this repository, in one place.
 #
 # Two build products live here and each has its own toolchain:
-#   1. tools/genRustTables.mjs -> rust/src/generated.rs  (code generation)
+#   1. cargo (rust/crates/csim-gen) -> rust/src/generated.rs  (code generation)
 #   2. vite (ui/)     -> ui/dist/                            (React UI)
 #      `ui` first rebuilds the wasm twin (rust/pkg/) when wasm-pack is on PATH,
 #      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is,
@@ -18,13 +18,13 @@
 # Usage:  ./build.sh [target ...]
 #   (no target)  same as: install gen ui
 #   install      npm ci/install in ui/ and api/
-#   gen          regenerate rust/src/generated.rs
+#   gen          regenerate rust/src/generated.rs (SKIPs without cargo: only the Rust build reads it)
 #   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns, or fails with no rust/pkg)
 #   lint         eslint in ui/
 #   test         api and ui tests
-#   check        api test + sim:check + eval:check + twin-quick (what CI runs)
+#   check        csim-gen's tests (is generated.rs current) + api test + sim:check + eval:check + twin-quick (what CI runs)
 #   all          everything above
-#   rust         cargo test + build of everything in rust/: the twin, csim-tools (the command line and gates), mwi-econ; needs a Rust toolchain
+#   rust         cargo test + build of everything in rust/: the twin, csim-tools (the command line and gates), csim-gen, mwi-econ; needs a Rust toolchain
 #   wasm         wasm-pack build of the twin -> rust/pkg/ (CSIM_ENGINE=wasm, and the UI's engine)
 #   twin         twin:check — the Rust twin against the frozen goldens (fixtures/twin/), bit for bit
 #                (native, plus wasm when rust/pkg/ is built)
@@ -58,8 +58,10 @@ install_deps() {
 t_install() { install_deps ui; install_deps api; }
 
 t_gen() {
+  if ! command -v cargo >/dev/null; then say "SKIP gen: no cargo, and only the Rust build reads rust/src/generated.rs"; return 0; fi
   say "generate: rust/src/generated.rs"
-  node tools/genRustTables.mjs
+  # csim-gen alone: the rest of rust/ does not compile without the file it writes.
+  cargo run --release --locked -q --manifest-path rust/Cargo.toml -p csim-gen -- gen
 }
 
 t_ui() {
@@ -82,6 +84,7 @@ t_check() {
   # The twin is the only engine now, so never test a stale build: rebuild native, and wasm when
   # wasm-pack can, before any test (each a no-op when fresh; wasm at most once per run).
   if command -v cargo >/dev/null; then
+    say "the generated tables are current"; (cd rust && cargo test --release --locked --quiet -p csim-gen)
     say "rebuild the twin"; (cd rust && cargo build --release --locked --workspace --quiet)
     if command -v wasm-pack >/dev/null && ! wasm_fresh; then echo "check: wasm build FAILED" >&2; return 1; fi
   fi

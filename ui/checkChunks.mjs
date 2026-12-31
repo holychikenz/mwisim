@@ -1,9 +1,9 @@
 // Fails on a built chunk that waits, by top-level `await import()`, for a chunk that needs it back: such a worker hangs with no error.
-// `npm run build` in ui/ runs it on ui/dist: node tools/checkChunks.mjs [assets folder]
+// `npm run build` in ui/ runs it on ui/dist: node checkChunks.mjs [assets folder]
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const dir = process.argv[2] ?? fileURLToPath(new URL('../ui/dist/assets', import.meta.url));
+const dir = process.argv[2] ?? fileURLToPath(new URL('dist/assets', import.meta.url));
 const names = readdirSync(dir).filter((name) => name.endsWith('.js'));
 const targets = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1]);
 const chunks = new Map(names.map((name) => {

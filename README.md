@@ -45,11 +45,12 @@ a live game tab and the webapp writes it to `cowstuff/milkyway_client_info.json`
 this repo is refreshed from that file and from nothing else:
 
 ```bash
-node tools/refreshData.mjs --check   # what would change
-node tools/refreshData.mjs           # write
-node tools/refreshIcons.mjs          # the game's icons, from its live site
-./build.sh gen                       # generated tables follow the data
-./build.sh check                     # then read any red case
+csim-gen() { cargo run --release --locked -q --manifest-path rust/Cargo.toml -p csim-gen -- "$@"; }
+csim-gen refresh-data --check   # what would change
+csim-gen refresh-data           # write
+csim-gen refresh-icons          # the game's icons, from its live site
+./build.sh gen                  # generated tables follow the data
+./build.sh check                # then read any red case
 ```
 
 The last two steps are not optional (and `check` fails when a new entity has no icon). The generated tables are a pure function

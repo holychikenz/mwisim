@@ -1,7 +1,7 @@
 // GENERATED FILE — DO NOT EDIT BY HAND.
-// Produced by tools/genRustTables.mjs; api/tests/rustTables.test.mjs re-runs
-// the generator and compares this file byte for byte. Regenerate with:
-//     node tools/genRustTables.mjs
+// Produced by rust/crates/csim-gen, one of whose tests runs the generator again
+// and compares this file byte for byte. Regenerate with:
+//     ./build.sh gen
 
 pub const EQUIPMENT_COMBAT_STATS: &[&str] = &[
     "stabAccuracy",
