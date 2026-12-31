@@ -212,6 +212,7 @@ const FINALISTS = 4;
 const SCREEN_REPLICATES = 2;
 const CONFIRM_REPLICATES = 6;
 const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
+const NEAR_TOP = 20; // levels: a limit this close under the top may be one unlucky look
 
 /**
  * The best build for one monster over one level range, from what the character owns. Every saved loadout is tried as it
@@ -224,7 +225,8 @@ const CONFIRM_ATTEMPTS = 3; // times the screening attempts, per replicate
  * `belowSwap` (another build takes over above `high`): builds that meet the target up to `high` are told apart by their
  * average clear time over the rooms a run clears there, not the time at `high`. Once the best one does, changes are scored
  * on that average too, and kept only if the target is still met at `high`. That is measured again on fresh seeds after
- * each round and at the end, and where it fails the search steps back to the last build that meets it.
+ * each round and at the end, and where it fails the search steps back to the last build that meets it. A limit just under
+ * `high` is measured again on more attempts before it counts.
  * shortcut: a weapon and its off hand change one at a time, so a pair good only together is found only if a saved
  * loadout wears it; try pairs if that ever hides a build.
  * @returns {{ kit, from, unchanged, steps, before, after, low, high }} `before`: the assigned loadout's limit (null: none assigned), with `average` when `belowSwap`;
@@ -243,8 +245,18 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
   const average = (found) => averageSeconds(found, low, supplies.rushFloor);
   const better = (a, b) => (belowSwap && a.limit === high && b.limit === high ? average(a) - average(b) || 0 : deeperFirst(a, b));
 
+  const nearMiss = ({ limit }) => limit < high && limit >= high - NEAR_TOP;
+  /** `found` with those that `doubtful` picks measured again on more attempts, below the swap floor only. */
+  const lookAgain = async (found, times, doubtful) => {
+    const picked = belowSwap ? found.filter(doubtful) : [];
+    if (!picked.length) return found;
+    const looks = await limitsOf(picked.map((f) => f.kit), times, high);
+    return found.map((f) => looks[picked.indexOf(f)] ?? f);
+  };
+
   onStep?.('trying every saved loadout');
-  const tried = (await limitsOf(Object.values(kits), 1, Math.min(high, 200))).sort(better);
+  // On the first, few attempts a pass at the top may be luck and a near miss bad luck; either would mislead the search.
+  const tried = (await lookAgain(await limitsOf(Object.values(kits), 1, Math.min(high, 200)), 4, (f) => f.limit === high || nearMiss(f))).sort(better);
   const styles = new Set();
   const begin = tried.filter(({ dto }) => !styles.has(styleOf(dto)) && styles.add(styleOf(dto))).slice(0, starts);
 
@@ -253,9 +265,9 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
   for (const [s, start] of begin.entries()) {
     let best = start;
     let steps = [];
-    // A pass at the top on the first, few attempts may be luck, and a build scored on its average is not improved at the top.
-    if (belowSwap && start.limit === high) [best] = await limitsOf([start.kit], 4, high);
     const held = belowSwap && best.limit === high ? [{ dto: best.dto, steps }] : []; // every build that met the target up to `high`, in turn
+    const lost = []; // those of them that a later look put under `high`: the final look decides
+    const look = async (dto, hint) => (await lookAgain(await limitsOf([{ ...start.kit, dto }], 4, hint), 8, nearMiss))[0];
     const gear = swaps.swapContext(start.dto, owned, { allowed: new Set((owned || []).map((o) => o?.itemHrid)), consumables: false });
     const cast = skills.abilityContext(start.dto, ownedAbilities, { ...everyTrigger, ...start.kit.triggerMemory });
     for (let round = 1; round <= MAX_ROUNDS; round += 1) {
@@ -297,21 +309,23 @@ export async function bestBuild({ id, monster, low, high, kits: saved, assigned,
         candidatesAt: (dto, key) => skills.candidatesAt(cast5(dto), key, cast).map((c) => ({ id: c.id, label: c.label, dto: { ...dto, abilities: c.abilities } })) });
       if (trail.length === 1) break;
       say('how deep now');
-      [best] = await limitsOf([{ ...start.kit, dto: trail.at(-1).dto }], 4, level);
+      best = await look(trail.at(-1).dto, level);
       while (speed && best.limit < high && trail.length > 1) {
         trail.pop();
-        [best] = await limitsOf([{ ...start.kit, dto: trail.at(-1).dto }], 4, level);
+        best = await look(trail.at(-1).dto, level);
       }
+      if (speed && best.limit < high) lost.push(trail[0]);
       steps = trail.at(-1).steps;
       if (belowSwap && best.limit === high) held.push(...(speed ? trail.slice(1) : trail.slice(-1)));
     }
-    finals.push({ ...best, steps, from: start.kit.name, held });
+    finals.push({ ...best, steps, from: start.kit.name, held, lost });
   }
 
   // On seeds nothing was chosen on, beside the loadout the monster has now: the search must beat it here, or it stays.
   onStep?.('confirming');
   const now = assigned ? kits[assigned] : null;
-  const field = [...finals.map((f) => ({ name: f.from, dto: f.dto, steps: f.steps })), ...(now ? [{ name: assigned, dto: now.dto, steps: [], now: true }] : [])];
+  const field = [...finals.map((f) => ({ name: f.from, dto: f.dto, steps: f.steps })), ...(now ? [{ name: assigned, dto: now.dto, steps: [], now: true }] : []),
+    ...finals.flatMap((f) => f.lost.map(({ dto, steps }) => ({ name: f.from, dto, steps })))];
   const confirmed = await limitsOf(field, 8, Math.max(...finals.map((f) => f.limit), 1));
   for (const [i, { from, held }] of finals.entries()) {
     let found = confirmed[i];

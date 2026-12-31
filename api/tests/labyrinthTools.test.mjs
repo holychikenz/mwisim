@@ -287,6 +287,44 @@ test('Lab Builds below the swap floor: a loadout that reached the top by luck is
   assert.deepEqual([build.before.capped, build.after.capped], [false, true]);
 });
 
+test('Lab Builds below the swap floor: one unlucky first look at the top does not decide the measure or the start', async () => {
+  // `unlucky` meets the target at the top, but not on its first look there.
+  const pool = (unlucky, seconds) => {
+    let looks = 0;
+    return fakePool((job) => {
+      const [weapon, level] = [weaponOf(job), job.labyrinthConfig.roomLevel];
+      return weapon === unlucky && level === 199 && !job.id.includes('#') && (looks += 1) === 1 ? 125 : seconds[weapon]?.(level) ?? 1000;
+    });
+  };
+  // The assigned one: the owned sword is quicker on average, slower near the top.
+  const measure = await swordOr(null, null, { evaluate: pool(SWORD, { [SWORD]: (level) => (level < 180 ? 40 : 100), [BETTER]: (level) => (level < 180 ? 20 : 119) }) });
+  // Another saved one of the same style.
+  const start = await swordOr(null, null, { saved: true, evaluate: pool(BETTER, { [SWORD]: () => 60, [BETTER]: (level) => (level < 180 ? 20 : 110) }) });
+  for (const build of [measure, start]) assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, BETTER);
+});
+
+test('Lab Builds below the swap floor: a fast build lost to bad luck is still in the final comparison', async () => {
+  const [FEET, BOOTS, SLOW] = ['/equipment_types/feet', '/items/azure_boots', '/items/burble_sword'];
+  const looks = { [BETTER]: 0, [BOOTS]: 0 };
+  let [confirming, sawSlow] = [false, false];
+  // The better sword holds the top for a round, then looks too slow there until the end; the slow one holds it throughout.
+  const evaluate = fakePool((job) => {
+    const [weapon, level] = [weaponOf(job), job.labyrinthConfig.roomLevel];
+    const boots = job.playerDTOs[0].equipment[FEET]?.hrid === BOOTS;
+    if (confirming && weapon === SLOW) sawSlow = true;
+    if (weapon === SWORD) return boots ? 80 : 70;
+    if (weapon === SLOW) return boots ? 70 : 60;
+    if (weapon !== BETTER) return 1000;
+    if (level === 199 && !job.id.includes('#') && !confirming && (looks[boots ? BOOTS : BETTER] += 1) > (boots ? 1 : 2)) return 130;
+    return level < 180 ? (boots ? 15 : 20) : boots ? 115 : 110;
+  });
+  const build = await swordOr(null, null, { owned: [BETTER, BOOTS, SLOW].map((itemHrid) => ({ itemHrid, enhancementLevel: 0 })), evaluate,
+    onStep: (label) => { confirming ||= label === 'confirming'; } });
+  assert.ok(sawSlow, 'the search ended at the slow one');
+  assert.equal(build.kit.equipment['/equipment_types/main_hand'].hrid, BETTER);
+  assert.equal(build.after.limit, 199);
+});
+
 test('Lab Builds from the swap floor on, or without one: the time at the top level decides, as before', async () => {
   for (const range of [{ low: 200, high: 500 }, { low: 20, high: 500 }]) {
     const log = [];
