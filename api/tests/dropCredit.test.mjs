@@ -1,7 +1,6 @@
 // =============================================================================
 // Drop credit — the consumables a run drops offset its consumable bill in every
-// effective rate: shared/consumableCost.js (the class, the per-player credit, the
-// net clock and its floor), score.js (opt-in, byte-identical without it), the
+// effective rate: score.js (opt-in, byte-identical without it), the
 // equipment route's gating, and the UI's pricing layer, breakdown and bear preset.
 //
 // Run from api/:  npm test
@@ -11,16 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import {
-  MIN_CLOCK_DIVISOR,
-  consumableClassHrids,
-  dropCreditSeconds,
-  effectiveNetRatePerHour,
-  effectiveRatePerHour,
-  partyConsumableSeconds,
-  partyNetConsumableSeconds,
-} from '../../shared/consumableCost.js';
-import { calculateExpectedDrops } from '../../shared/drops.js';
+import { CONSUMABLE_CLASS as CLASS, MIN_CLOCK_DIVISOR, effectiveRatePerHour } from '../../ui/src/engine.js';
 import { rankResults, scoreSimResult } from '../lib/triggerSearch/score.js';
 import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import {
@@ -33,8 +23,7 @@ import {
 } from '../../ui/src/utils/consumableCosts.js';
 import { formatNetSeconds } from '../../ui/src/utils/triggerOptimizer.js';
 
-const { itemDetailMap, actionDetailMap } = await import('../../shared/dataProvider.js');
-const CLASS = consumableClassHrids(itemDetailMap, actionDetailMap);
+const { itemDetailMap } = await import('../../shared/dataProvider.js');
 
 /** One player, one hour, `kills` gummy bears (sugar 1 × 20-100, five gummies 0.5 × 1), 120 donuts eaten. */
 const bear = (encounters, kills) => ({
@@ -43,52 +32,6 @@ const bear = (encounters, kills) => ({
   combatDropQuantity: { player1: 0 }, debuffOnLevelGap: { player1: 0 }, consumablesUsed: { player1: { '/items/donut': 120 } },
 });
 const COSTS = { '/items/donut': 30 }; // 120 donuts an hour: a 3600 s bill
-
-test('the consumable class is food, drink and every cooking or brewing input, derived from the game data', () => {
-  assert.ok(CLASS.has('/items/sugar'), 'a cooking input with no consumableDetail');
-  assert.ok(CLASS.has('/items/apple_gummy') && CLASS.has('/items/stamina_coffee') && CLASS.has('/items/green_tea_leaf'));
-  assert.equal(CLASS.has('/items/cheese_sword'), false);
-  assert.equal(CLASS.has('/items/coin'), false);
-  for (const hrid of CLASS) assert.ok(itemDetailMap[hrid], hrid);
-});
-
-test('credit is each player\'s own expected drops: their drop rate and quantity, the quantity split across the party', () => {
-  const monsters = { '/monsters/m': { dropTable: [
-    { itemHrid: '/items/sugar', dropRate: 1, minCount: 10, maxCount: 30 },
-    { itemHrid: '/items/apple_gummy', dropRate: 0.5, minCount: 1, maxCount: 1 },
-  ] } };
-  const run = { deaths: { '/monsters/m': 100, player1: 3 }, numberOfPlayers: 2, difficultyTier: 0,
-    dropRateMultiplier: { player1: 1, player2: 1.5 }, rareFindMultiplier: {}, combatDropQuantity: { player1: 0, player2: 0.2 },
-    debuffOnLevelGap: {} };
-  const costs = { '/items/sugar': 2, '/items/apple_gummy': 60 };
-  // player1: 100 × 20 / 2 sugar × 2 s + 100 × 0.5 / 2 gummies × 60 s. player2's 1.5 drop rate lifts only the gummy
-  // (sugar is already certain), and their +20% quantity lifts both.
-  assert.deepEqual(dropCreditSeconds(run, monsters, costs, ['player1', 'player2']), { player1: 3500, player2: 5100 });
-  assert.deepEqual(dropCreditSeconds({ ...run, numberOfPlayers: 1 }, monsters, costs, ['player1']), { player1: 7000 });
-  assert.deepEqual(dropCreditSeconds(run, monsters, { ...costs, '/items/sugar': -1 }, ['player1']), { player1: 1500 },
-    'an unknown cost counts nothing');
-});
-
-test('own drops offset own eating on the per-player clock; a surplus lifts the rate above EPH, never past the floor', () => {
-  // player1 ate 300 s and dropped 3500 s; player2 ate nothing and dropped 5100 s, below the floor.
-  const party = partyNetConsumableSeconds({ player1: { '/items/donut': 10 } }, COSTS, { player1: 3500, player2: 5100 },
-    { players: ['player1', 'player2'], hours: 1 }).seconds;
-  assert.ok(Math.abs(party - 3600 * (1 / ((1 / (1 + (300 - 3500) / 3600) + 1 / MIN_CLOCK_DIVISOR) / 2) - 1)) < 1e-9);
-  assert.ok(effectiveNetRatePerHour(100, party) > 100);
-  assert.equal(effectiveNetRatePerHour(100, -1800), 200);
-  assert.equal(effectiveNetRatePerHour(100, -1e9), 100 / MIN_CLOCK_DIVISOR);
-  assert.equal(partyNetConsumableSeconds({}, {}, { p: 1e9 }, { players: ['p'], hours: 2 }).seconds, (MIN_CLOCK_DIVISOR - 1) * 3600 * 2);
-});
-
-test('with no credit the net clock is the old one, and the new divisor agrees with the old on any bill', () => {
-  const used = { player1: { '/items/peach_gummy': 20 }, player2: { '/items/marsberry_donut': 40 } };
-  const costs = { '/items/peach_gummy': 240, '/items/marsberry_donut': 30 };
-  assert.ok(Math.abs(partyNetConsumableSeconds(used, costs, {}, { hours: 1 }).seconds
-    - partyConsumableSeconds(used, costs, { hours: 1 }).seconds) < 1e-9);
-  for (const seconds of [0, 1, 1600, 3600, 1e6, undefined]) {
-    assert.equal(effectiveNetRatePerHour(123.4, seconds), effectiveRatePerHour(123.4, seconds), String(seconds));
-  }
-});
 
 test('scoreSimResult: without the table the output is byte-identical; with it, the breakdown and the net rate', () => {
   const off = scoreSimResult(bear(110, 10), { consumableCosts: COSTS });
@@ -248,12 +191,4 @@ for (let dir = dirname(new URL(import.meta.url).pathname); dir !== dirname(dir) 
 test('the bear preset names items the game dump has', { skip: DUMP ? false : 'cowstuff/milkyway_client_info.json not found' }, () => {
   const items = JSON.parse(readFileSync(DUMP, 'utf8')).itemDetailMap;
   for (const hrid of BEAR_ZONE_ZEROED) assert.ok(items[hrid], `${hrid} missing from the dump`);
-});
-
-test('a dungeon pays no monster loot: no drops and no drop credit', () => {
-  const monsters = { '/monsters/m': { dropTable: [{ itemHrid: '/items/sugar', dropRate: 1, minCount: 1, maxCount: 1 }] } };
-  const run = { isDungeon: true, deaths: { '/monsters/m': 100 }, numberOfPlayers: 1, difficultyTier: 0,
-    dropRateMultiplier: {}, rareFindMultiplier: {}, combatDropQuantity: {}, debuffOnLevelGap: {} };
-  assert.deepEqual(calculateExpectedDrops(run, monsters, null), []);
-  assert.deepEqual(dropCreditSeconds(run, monsters, { '/items/sugar': 2 }, ['player1']), { player1: 0 });
 });

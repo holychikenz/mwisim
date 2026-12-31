@@ -4,7 +4,7 @@ The game's Dragon and Constellation patches, live since v1.20261223.0. The mecha
 server's dumps (2026-12-04 to 2026-12-22).
 Every `[U]` is a guess still to put to the dev; anything marked *dev* or *confirmed* is settled.
 
-## Tiers (`unit.rs` `monster_pre_update`, `tier_exp_multiplier`; `shared/drops.js`)
+## Tiers (`unit.rs` `monster_pre_update`, `tier_exp_multiplier`; `drops.rs`)
 
 - Stamina level multiplier `1 + 0.5T` (was `0.25T`). `[U]` Intelligence (hence MP) stays at `0.25T`; the notes name only Stamina.
 - XP multiplier T0–T5 = 1 / 1.6 / 2.5 / 3.7 / 5.2 / 7 (patch notes). `[U]` The `+5T` base-XP bonus is unchanged.

@@ -26,33 +26,33 @@ test('summariseZoneRun: per-skill experience and the combo variant', () => {
 // scoreZoneRow
 // ---------------------------------------------------------------------------
 
-const monsters = { '/monsters/m': { dropTable: [{ itemHrid: '/items/book_a', dropRate: 0.01, minCount: 1, maxCount: 1 }] } };
+// An alligator drops one Scratch book in a hundred.
 const zoneRow = (over = {}) => ({
   zoneHrid: '/actions/combat/z', difficultyTier: 0, hours: 2, numberOfPlayers: 1,
   experienceBySkill: { player1: { ranged: 600000, attack: 1400000, defense: 999 } },
-  deaths: { '/monsters/m': 1000, player1: 3 }, dropRateMultiplier: { player1: 1.15 }, ...over });
+  deaths: { '/monsters/alligator': 1000, player1: 3 }, dropRateMultiplier: { player1: 1.15 }, ...over });
 const progressRows = (attack = 0.001) => [
   { id: 'stat:ranged', label: 'Ranged', kind: 'stat', skill: 'ranged', pctPerMillionXp: 0.002 },
   { id: 'stat:attack', label: 'Attack', kind: 'stat', skill: 'attack', pctPerMillionXp: attack },
-  { id: 'ability:a', label: 'A', kind: 'ability', bookHrid: '/items/book_a', pctPerBook: 0.0004 },
+  { id: 'ability:a', label: 'A', kind: 'ability', bookHrid: '/items/scratch', pctPerBook: 0.0004 },
   { id: 'ability:b', label: 'B', kind: 'ability', bookHrid: null, pctPerBook: null },
 ];
 
 test('scoreZoneRow: XP and books per hour, in Progress currency', () => {
-  const s = scoreZoneRow(zoneRow(), progressRows(), 'player1', monsters, items);
+  const s = scoreZoneRow(zoneRow(), progressRows(), 'player1');
   near(s.progressPerHour, 0.0036, 'progress/h');
   near(s.booksPerHour, 5.75, 'books/h');
   assert.equal(s.xpPerHour, 1000499.5);
   assert.deepEqual(s.parts.map((p) => p.id), ['stat:ranged', 'stat:attack', 'ability:a', 'ability:b']);
   assert.equal(s.zoneHrid, '/actions/combat/z', 'the row survives');
-  near(scoreZoneRow(zoneRow({ dropRateMultiplier: { player1: 1 } }), progressRows(), 'player1', monsters, items).booksPerHour, 5);
-  near(scoreZoneRow(zoneRow(), progressRows(-0.001), 'player1', monsters, items).progressPerHour, 0.0029, 'negative clamped');
+  near(scoreZoneRow(zoneRow({ dropRateMultiplier: { player1: 1 } }), progressRows(), 'player1').booksPerHour, 5);
+  near(scoreZoneRow(zoneRow(), progressRows(-0.001), 'player1').progressPerHour, 0.0029, 'negative clamped');
   const withP2 = zoneRow({ experienceBySkill: { ...zoneRow().experienceBySkill, player2: { ranged: 9e9 } } });
-  near(scoreZoneRow(withP2, progressRows(), 'player1', monsters, items).progressPerHour, 0.0036, 'player2 ignored');
-  assert.equal(scoreZoneRow(zoneRow({ error: 'boom' }), progressRows(), 'player1', monsters, items), null);
-  assert.equal(scoreZoneRow(zoneRow({ hours: 0 }), progressRows(), 'player1', monsters, items), null);
-  assert.equal(scoreZoneRow(null, progressRows(), 'player1', monsters, items), null);
-  const dungeon = scoreZoneRow(zoneRow({ isDungeon: true }), progressRows(), 'player1', monsters, items);
+  near(scoreZoneRow(withP2, progressRows(), 'player1').progressPerHour, 0.0036, 'player2 ignored');
+  assert.equal(scoreZoneRow(zoneRow({ error: 'boom' }), progressRows(), 'player1'), null);
+  assert.equal(scoreZoneRow(zoneRow({ hours: 0 }), progressRows(), 'player1'), null);
+  assert.equal(scoreZoneRow(null, progressRows(), 'player1'), null);
+  const dungeon = scoreZoneRow(zoneRow({ isDungeon: true }), progressRows(), 'player1');
   assert.equal(dungeon.booksPerHour, 0);
   near(dungeon.progressPerHour, 0.0013, 'dungeon: XP only');
   assert.equal(dungeon.xpPerHour, 1000499.5);
@@ -60,7 +60,7 @@ test('scoreZoneRow: XP and books per hour, in Progress currency', () => {
 });
 
 test('rankZones / countRuns: a stopped pass ranks what it has; failed runs are counted, not ranked', () => {
-  const job = { progressRows: progressRows(), subjectHrid: 'player1', monsters, items };
+  const job = { progressRows: progressRows(), subjectHrid: 'player1' };
   const rows = [zoneRow({ variant: 'v1' }),
     zoneRow({ variant: 'v2', experienceBySkill: { player1: { ranged: 1200000 } } }),
     zoneRow({ zoneHrid: '/actions/combat/y', variant: 'v1', error: 'boom' })];
@@ -74,7 +74,7 @@ test('rankZones / countRuns: a stopped pass ranks what it has; failed runs are c
 });
 
 test('rankFinalists: long rows re-rank the finalists; one without a long row keeps its quick score', () => {
-  const job = { progressRows: progressRows(), subjectHrid: 'player1', monsters, items };
+  const job = { progressRows: progressRows(), subjectHrid: 'player1' };
   const quickTop = rankZones([zoneRow({ variant: 'v1' }), zoneRow({ zoneHrid: '/actions/combat/y', variant: 'v1',
     experienceBySkill: { player1: { ranged: 300000 } } })], job, FINALISTS);
   assert.equal(quickTop.length, 2);

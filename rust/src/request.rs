@@ -5,6 +5,10 @@ use crate::js::OrderedMap;
 use serde::Deserialize;
 use serde_json::Value;
 
+fn bottom_tier() -> Value {
+    crate::guild_trial::START_TIER.into()
+}
+
 fn nan() -> f64 {
     f64::NAN
 }
@@ -142,6 +146,7 @@ pub struct TrialOptions {
 #[serde(rename_all = "camelCase")]
 pub struct TrialReq {
     pub trial_hrid: String,
+    #[serde(default = "bottom_tier")]
     pub start_tier: Value,
     pub participant_count: f64,
     #[serde(default)]

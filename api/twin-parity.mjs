@@ -40,7 +40,6 @@ import { allEvalCases, seedsFor, EVAL_HOURS, buildNamesFor, BUILDS } from './eva
 import { loadEngine } from './eval/engine.mjs';
 import { toCsimPlayer } from './bench/builds.mjs';
 import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest } from '../shared/twinEngine.js';
-import { TRIAL_START_TIER } from '../shared/trialLadder.js';
 import { nativeBackend } from './lib/twin/native.mjs';
 import { wasmBackend } from './lib/twin/wasm.mjs';
 
@@ -89,7 +88,7 @@ setTwinBackend(null); // CSIM_ENGINE may be set; this harness picks per engine
 const trialAgg = (kase) => async () => {
   const summaries = [];
   for (let i = 0; i < 3; i++) summaries.push(extractTrialSummary(await engine.runTrial(kase)));
-  return aggregateTrialResults(summaries, { startTier: kase.startTier ?? TRIAL_START_TIER });
+  return aggregateTrialResults(summaries, { startTier: kase.startTier });
 };
 
 function fixtureCases() {

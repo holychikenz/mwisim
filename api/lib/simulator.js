@@ -8,10 +8,9 @@ const __dirname = dirname(__filename);
 // Path to the simulation source files
 const SRC_PATH = join(__dirname, '../../src/combatsimulator');
 
-const { TRIAL_START_TIER } = await import('../../shared/trialLadder.js');
 const { aggregateTrialResults } = await import('../../shared/guildTrialStats.js');
 const { runDungeonRunsSerial, addRunIdleTime, DEFAULT_MAX_RUN_HOURS, ONE_HOUR_NS } = await import('../../shared/dungeonRuns.js');
-const { buildCommunityBuffs } = await import('../../shared/communityBuffs.js');
+const { call } = await import('../../shared/wasm.js');
 const { runTrialIterations } = await import('../../shared/guildTrialRuns.js');
 const { getTwinBackend, runTwin, twinZoneRequest } = await import('../../shared/twinEngine.js');
 // CSIM_ENGINE (native|wasm; unset: native if built, else wasm) picks the Rust twin backend,
@@ -26,7 +25,7 @@ const { selectTwinFromEnv } = await import('./twin/index.mjs');
  * candidate simulation — rather than re-deriving it per run, or worse, deriving
  * it differently and scoring candidates against a subtly different build.
  */
-export const buildExtraBuffs = buildCommunityBuffs;
+export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
 
 /**
  * Run a combat simulation (main thread, no progress)
@@ -96,7 +95,7 @@ async function simulateOnMainThread({ players: playersData, zone: zoneConfig, si
 export async function runGuildTrialSimulation({
   players: playersData,
   trialHrid,
-  startTier = TRIAL_START_TIER,
+  startTier,
   participantCount,
   iterations = 100,
   trialOptions = {},

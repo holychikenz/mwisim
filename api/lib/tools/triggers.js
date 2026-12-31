@@ -18,9 +18,8 @@
 // client-side stall timeout with no natural frame to send.
 // =============================================================================
 
-import { buildCommunityBuffs as buildExtraBuffs } from '../../../shared/communityBuffs.js';
 import { Refusal, costTables, evaluatorArgs, validateBody } from '../optimizerTool.js';
-import { markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
+import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
 import { deriveBounds } from '../triggerSearch/bounds.js';
 import { collectSearchParams, enumerateTriggers } from '../triggerSearch/params.js';
 import { defaultObjective, reportedMetricsFor } from '../triggerSearch/score.js';

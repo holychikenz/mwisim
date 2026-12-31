@@ -19,7 +19,9 @@
 //     abilities keep theirs; a re-order moves them with the ability.
 // =============================================================================
 import { descentWorkload } from './descent.js';
-import { isPlayerAbility } from '../../shared/monsterAbilities.js';
+import { call } from '../../shared/wasm.js';
+
+const { MONSTER_ABILITIES } = call('constants', { module: 'abilities' });
 
 const { abilityDetailMap, abilitySlotsLevelRequirementList, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
   combatTriggerDependencyDetailMap } = await import('../../shared/dataProvider.js');
@@ -43,10 +45,10 @@ export function abilityContext(subject, ownedAbilities, triggerMemory) {
   const owned = {};
   for (const [hrid, value] of Object.entries(ownedAbilities && typeof ownedAbilities === 'object' ? ownedAbilities : {})) {
     const level = Math.floor(Number(value));
-    if (Object.hasOwn(abilityDetailMap, hrid) && isPlayerAbility(hrid) && level >= 1) owned[hrid] = level;
+    if (Object.hasOwn(abilityDetailMap, hrid) && !MONSTER_ABILITIES.includes(hrid) && level >= 1) owned[hrid] = level;
   }
   for (const slot of abilities) {
-    if (slot?.hrid && Object.hasOwn(abilityDetailMap, slot.hrid) && isPlayerAbility(slot.hrid)) owned[slot.hrid] ??= Math.max(1, Math.floor(Number(slot.level)) || 1);
+    if (slot?.hrid && Object.hasOwn(abilityDetailMap, slot.hrid) && !MONSTER_ABILITIES.includes(slot.hrid)) owned[slot.hrid] ??= Math.max(1, Math.floor(Number(slot.level)) || 1);
   }
   const list = abilitySlotsLevelRequirementList;
   const intelligence = Number(subject?.intelligenceLevel);

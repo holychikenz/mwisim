@@ -1,7 +1,15 @@
 import { aggregateTrialResults } from "../shared/guildTrialStats.js";
+import { initWasm } from "../shared/wasm.js";
 import { planShards, mergeSimResults, runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from "../shared/dungeonRuns.js";
 
 onmessage = async function (event) {
+    try {
+        await initWasm(); // in here, not at the top: a message that comes during a top-level await is lost
+    } catch (e) {
+        console.log(e);
+        this.postMessage({ type: "simulation_error", error: e });
+        return;
+    }
     switch (event.data.type) {
         case "start_simulation_guild_trial": {
             // Shard trial ITERATIONS across workers (one trial config, run many

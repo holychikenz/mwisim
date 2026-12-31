@@ -32,7 +32,7 @@ import { formatDuration } from '../utils/triggerOptimizer';
 // The consumable-cost card is ConsumableCostSource, shared with the Loadout and
 // Abilities panels. What must never diverge is the ARITHMETIC — which item costs
 // what, and whether a 0 means free or unknown — and that lives in one place
-// (utils/consumableCosts.js over shared/consumableCost.js). It is here at all
+// (utils/consumableCosts.js over rust/src/costs.rs). It is here at all
 // because the results pane, which normally carries the price source, is not
 // rendered in this mode.
 // =============================================================================

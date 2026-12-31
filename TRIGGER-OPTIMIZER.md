@@ -400,7 +400,7 @@ and the UI back to warning that the food bill is not counted — so a build whos
 every consumable had been declared free would have been told its costs were
 unknown, and then optimised toward eating constantly.
 
-The rule now lives in ONE predicate, `isKnownCost` in `shared/consumableCost.js`,
+The rule now lives in ONE predicate, `known_cost` in `rust/src/costs.rs`,
 which every layer calls. Writing it once immediately paid for itself: the obvious
 form, `Number.isFinite(Number(v)) && Number(v) >= 0`, admits `null`, `''`, `[]`
 and `false` as costs of nothing, because `Number()` maps all four to 0. A posted
@@ -426,13 +426,8 @@ a number equal to the raw rate would read as "your food is free" when it means
 "we have no idea".
 
 The arithmetic and the conventions are shared rather than reimplemented:
-`shared/consumableCost.js` holds `isKnownCost`, `sumConsumablesUsed`,
-`consumableSecondsUsed`, `effectiveRatePerHour` and `consumableTimeShare`, and is
-imported by both `api/lib/triggerSearch/score.js` and
-`ui/src/utils/consumableCosts.js`. It is deliberately NOT in
-`src/combatsimulator/`: that directory is upstream-tracked and vendored wholesale
-into the MWIX Tampermonkey bundle, and what eating is *worth* is a question about
-the player's situation, not one the engine should hold an opinion on.
+`rust/src/costs.rs` holds them all, and one call, `costs.partyBills`, answers both
+`api/lib/triggerSearch/score.js` and `ui/src/utils/consumableCosts.js`.
 
 ### Drop credit
 
@@ -441,7 +436,7 @@ nobody has to make. With **Drop credit** on (the Costs page; on by default, iron
 source only), every consumable-class item a character is expected to receive is
 credited at its time — the class is anything with a `consumableDetail` plus every
 direct input of a cooking or brewing action, derived from the game data, and the
-expectation is `shared/drops.js`'s (their own drop rate and rare find, the party
+expectation is `rust/src/drops.rs`'s (their own drop rate and rare find, the party
 split on quantity). Each character's own drops offset their own eating, on the
 same per-player clock:
 
@@ -451,7 +446,7 @@ effective = E / max(MIN_CLOCK_DIVISOR, 1 + net_i / 3600)    (per player, then th
 ```
 
 A surplus puts the effective rate ABOVE the raw one, which is intended;
-`MIN_CLOCK_DIVISOR` (0.1, `shared/consumableCost.js`, reason beside it) keeps it
+`MIN_CLOCK_DIVISOR` (0.1, `rust/src/costs.rs`, reason beside it) keeps it
 finite, and every breakdown says "capped: effective ≤ 10× raw" when it binds
 (in a party, when it binds a member).
 The optimisers take the table as `dropCreditCosts` and credit it beside a bill

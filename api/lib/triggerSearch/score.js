@@ -28,20 +28,11 @@
 // performance, prefer the simpler set-up, then the one you already had.
 // =============================================================================
 
-// Static, unlike the engine import below: shared/ is plain ESM with no
-// extensionless or JSON imports, so it needs nothing from api/loader.js.
-import {
-  partyConsumableSeconds,
-  partyNetConsumableSeconds,
-  consumableTimeShare,
-  dropCreditSeconds,
-  effectiveNetRatePerHour,
-  effectiveRatePerHour,
-  sumConsumablesUsed,
-} from '../../../shared/consumableCost.js';
+import * as wasm from '../../../shared/wasm.js';
+import { dropInputs } from '../../../shared/twinEngine.js';
 
 const { sumDamageToEnemies } = await import('../../../shared/guildTrialStats.js');
-// Drop credit reads every kill's drop table (shared/drops.js).
+// Drop credit reads every kill's drop table (rust/src/drops.rs).
 const { combatMonsterDetailMap } = await import('../../../shared/dataProvider.js');
 
 /** Nanoseconds in an hour. Same constant as api/cli.js:14 and App.jsx:50. */
@@ -232,21 +223,20 @@ function labyrinthMetrics(simResult, perHour) {
  *
  * @param {object} simResult
  * @param {(value: number) => number} perHour
- * @param {(ratePerHour: number) => number} onClock  a rate restated on the real clock (scoreSimResult)
+ * @param {number} effectiveCompletionsPerHour  the completions on the real clock (scoreSimResult)
  * @returns {object}
  */
-function dungeonMetrics(simResult, perHour, onClock) {
+function dungeonMetrics(simResult, perHour, effectiveCompletionsPerHour) {
   if (!simResult?.isDungeon) return {};
   const completed = Number(simResult?.dungeonsCompleted) || 0;
   const failed = Number(simResult?.dungeonsFailed) || 0;
-  const completionsPerHour = perHour(completed);
   return {
     dungeonsCompleted: completed,
     dungeonsFailed: failed,
-    completionsPerHour,
+    completionsPerHour: perHour(completed),
     // Same time-denominated restatement as effectiveEncountersPerHour, and equal
     // to the raw rate when no cost table was supplied.
-    effectiveCompletionsPerHour: onClock(completionsPerHour),
+    effectiveCompletionsPerHour,
     dungeonFailuresPerHour: perHour(failed),
   };
 }
@@ -275,9 +265,10 @@ export const costsKnown = (consumableCosts, dropCreditCosts) => !!(consumableCos
  * @param {Record<string, number>} [opts.consumableCosts] itemHrid → seconds each
  * @param {Record<string, number>} [opts.dropCreditCosts] itemHrid → seconds each over the
  *   consumable class: drop credit, opt-in. Absent, every metric is exactly as without it.
+ * @param {{call: Function, ensureCatalog: Function}} [engine]  the wasm instance to cost it on: an engine worker's own
  * @returns {object} metrics
  */
-export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCosts = null } = {}) {
+export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCosts = null } = {}, engine = wasm) {
   const simulatedTime = Number(simResult?.simulatedTime) || 0;
   const hours = simulatedTime / ONE_HOUR_NS;
   const seconds = simulatedTime / 1e9;
@@ -313,34 +304,24 @@ export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCo
   // on throughput and infinitely worse on the bill. Recording usage lets the
   // ranking hold consumption constant and lets the UI show the trade.
   // The tally, the cost of it and the -1-vs-0 convention all live in
-  // shared/consumableCost.js, because the UI's zone results restate their own
+  // rust/src/costs.rs, because the UI's zone results restate their own
   // encounter rate the same way and the two must not drift apart.
-  const { byItem: consumablesByItem, total: consumablesTotal } = sumConsumablesUsed(
-    simResult?.consumablesUsed
-  );
-  const consumablesByItemPerHour = {};
-  for (const [itemHrid, count] of Object.entries(consumablesByItem)) {
-    consumablesByItemPerHour[itemHrid] = perHour(count);
-  }
-  const { seconds: consumableSeconds } = partyConsumableSeconds(simResult?.consumablesUsed, consumableCosts, {
-    players: playerHrids,
-    hours,
-  });
-  const consumableSecondsPerHour = perHour(consumableSeconds);
-
+  //
   // DROP CREDIT, opt-in. The consumables a run's kills drop stand in for production
   // the player would otherwise do: each player's OWN expected drops offset their OWN
-  // bill, on the per-player clock (shared/consumableCost.js partyNetConsumableSeconds).
-  // The net can go negative, so it has its own floored divisor; consumableSecondsPerHour
-  // stays the bill, and without the table nothing below changes.
-  const net = dropCreditCosts
-    ? partyNetConsumableSeconds(simResult?.consumablesUsed, consumableCosts,
-      dropCreditSeconds(simResult, combatMonsterDetailMap, dropCreditCosts, playerHrids), { players: playerHrids, hours })
-    : null;
-  const netSecondsPerHour = net ? perHour(net.seconds) : null;
-  const onClock = (rate) => (netSecondsPerHour == null
-    ? effectiveRatePerHour(rate, consumableSecondsPerHour)
-    : effectiveNetRatePerHour(rate, netSecondsPerHour));
+  // bill, on the per-player clock. The net can go negative, so it has its own floored
+  // divisor; consumableSecondsPerHour stays the bill, and without the table there is no net.
+  if (dropCreditCosts) engine.ensureCatalog({ combatMonsterDetailMap });
+  const encountersPerHour = perHour(Number(simResult?.encounters) || 0);
+  const [bill] = engine.call('costs.partyBills', { costs: consumableCosts, creditCosts: dropCreditCosts, runs: [{
+    consumablesUsed: simResult?.consumablesUsed, players: playerHrids, hours,
+    rates: [encountersPerHour, perHour(Number(simResult?.dungeonsCompleted) || 0)],
+    ...(dropCreditCosts && { drops: dropInputs(simResult ?? {}) }),
+  }] });
+  // Per hour of TOTAL time, combat plus the production time owed for everything
+  // consumed. With no cost table these equal the raw rates, so the metrics are
+  // always safe to rank on — they simply stop discriminating.
+  const { net, effective: [effectiveEncountersPerHour, effectiveCompletionsPerHour] } = bill;
 
   // Running dry of mana is invisible in encounters/hour until it is severe, but
   // it is exactly the failure mode a badly-tuned mana threshold produces. Report
@@ -354,16 +335,9 @@ export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCo
     if (flag) anyOutOfMana = true;
   }
 
-  const encountersPerHour = perHour(Number(simResult?.encounters) || 0);
-
-  // Encounters per hour of TOTAL time, combat plus the production time owed for
-  // everything consumed. With no cost table this equals encountersPerHour, so the
-  // metric is always safe to rank on — it simply stops discriminating.
-  const effectiveEncountersPerHour = onClock(encountersPerHour);
-
   return {
     ...labyrinthMetrics(simResult, perHour),
-    ...dungeonMetrics(simResult, perHour, onClock),
+    ...dungeonMetrics(simResult, perHour, effectiveCompletionsPerHour),
     hoursSimulated: hours,
     encounters: Number(simResult?.encounters) || 0,
     encountersPerHour,
@@ -372,20 +346,20 @@ export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCo
     deathsPerHour: perHour(playerDeaths),
     experiencePerHour: perHour(experience),
     damagePerSecond: seconds > 0 ? damage / seconds : 0,
-    consumablesPerHour: perHour(consumablesTotal),
-    consumablesByItemPerHour,
-    consumableSecondsPerHour,
+    consumablesPerHour: bill.unitsPerHour,
+    consumablesByItemPerHour: bill.unitsPerHourByItem,
+    consumableSecondsPerHour: bill.secondsPerHour,
     // Only with drop credit on: the credit itself (the members' own, plain mean
-    // over the roster — partyNetConsumableSeconds), the net on the per-player
+    // over the roster — costs.rs party_net_consumable_seconds), the net on the per-player
     // clock, and dropCreditFloored only when some member's net hit the floor.
     ...(net && {
-      dropCreditSecondsPerHour: perHour(net.credit),
-      netConsumableSecondsPerHour: netSecondsPerHour,
+      dropCreditSecondsPerHour: net.creditSecondsPerHour,
+      netConsumableSecondsPerHour: net.secondsPerHour,
       ...(net.floored && { dropCreditFloored: true }),
     }),
     // Fraction of a player's real time that goes on producing consumables rather
     // than fighting. The headline number for an ironcow player.
-    consumableTimeShare: consumableTimeShare(consumableSecondsPerHour),
+    consumableTimeShare: bill.timeShare,
     consumableCostsKnown: costsKnown(consumableCosts, dropCreditCosts),
     outOfManaSecondsPerHour: perHour(outOfManaSeconds),
     ranOutOfMana: anyOutOfMana,

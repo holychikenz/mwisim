@@ -4,9 +4,9 @@
 // Scores a zone sweep's rows in the Progress tool's currency: the fraction of
 // the baseline objective one hour there buys, from the gains per level the
 // Progress run measured. Framework-free; the sweep worker must NOT import it
-// (it pulls shared/drops.js), so allZones.js stays import-free.
+// (it pulls engine.js, the page's wasm), so allZones.js stays import-free.
 // =============================================================================
-import { calculateExpectedDrops } from '../../../shared/drops.js';
+import { expectedDrops } from '../engine.js';
 import { comboKey } from './allZones.js';
 
 export const QUICK_HOURS = 3, VERIFY_HOURS = 24, FINALISTS = 15, TOP_N = 10;
@@ -34,10 +34,10 @@ export function finderVariants(subject, progressRows, items) {
 }
 
 /** A sweep row in Progress's currency: Σ gain per XP × XP/h + Σ gain per book × books/h (fraction of the baseline objective per hour). */
-export function scoreZoneRow(row, progressRows, subjectHrid, monsters, items) {
+export function scoreZoneRow(row, progressRows, subjectHrid) {
   if (!row || row.error || !(row.hours > 0)) return null;
   const xp = row.experienceBySkill?.[subjectHrid] || {};
-  const drops = new Map(calculateExpectedDrops(row, monsters, items, subjectHrid).map((d) => [d.itemHrid, d.amount]));
+  const drops = new Map(expectedDrops(row, subjectHrid).map((d) => [d.itemHrid, d.amount]));
   const parts = (progressRows || []).map((p) => {
     const stat = p.kind === 'stat';
     const perHour = (stat ? Number(xp[p.skill]) || 0 : drops.get(p.bookHrid) || 0) / row.hours;
@@ -62,16 +62,16 @@ export function topZones(scored, n) {
   return [...best.values()].filter((r) => r.progressPerHour > 0).sort((a, b) => b.progressPerHour - a.progressPerHour).slice(0, n);
 }
 
-/** A pass's rows scored and ranked; job: { progressRows, subjectHrid, monsters, items }. */
+/** A pass's rows scored and ranked; job: { progressRows, subjectHrid }. */
 export const rankZones = (rows, job, n) =>
-  topZones(rows.map((r) => scoreZoneRow(r, job.progressRows, job.subjectHrid, job.monsters, job.items)), n);
+  topZones(rows.map((r) => scoreZoneRow(r, job.progressRows, job.subjectHrid)), n);
 
 /** The quick pass's finalists re-ranked on their VERIFY_HOURS rows. A finalist whose long run failed or never
  *  finished (stopped) keeps its QUICK_HOURS score, marked quickOnly, so a stopped second pass never loses the first's answer. */
 export function rankFinalists(quickTop, rows, job, n) {
   const measured = new Map();
   for (const r of rows) {
-    const s = scoreZoneRow(r, job.progressRows, job.subjectHrid, job.monsters, job.items);
+    const s = scoreZoneRow(r, job.progressRows, job.subjectHrid);
     if (s) measured.set(comboKey(s.zoneHrid, s.difficultyTier), s);
   }
   return topZones(quickTop.map((q) => measured.get(comboKey(q.zoneHrid, q.difficultyTier)) ?? { ...q, quickOnly: true }), n);

@@ -1,6 +1,4 @@
-import { buildCommunityBuffs } from "../shared/communityBuffs.js";
 import { runTrialIterations } from "../shared/guildTrialRuns.js";
-import { buildLabUpgradeBuffs } from "../shared/labUpgrades.js";
 import { setTwinBackend, runTwin, twinRunRequest } from "../shared/twinEngine.js";
 import { loadWasmTwin } from "./twinWasm.js";
 
@@ -32,15 +30,14 @@ onmessage = async function (event) {
             //
             // NOTE: guild BUILDING buffs are deliberately NOT included on this
             // path — those apply to guild trials only (see "start_guild_trial").
-            let extraBuffs = buildCommunityBuffs(event.data.extra || {});
-            // MWIX adaptation: lab-shop upgrades apply only with the "labyrinth run" toggle on.
-            if (event.data.extra?.mwixMaze?.enabled) {
-                extraBuffs = extraBuffs.concat(buildLabUpgradeBuffs(event.data.extra.mwixLabUpgrades));
-            }
-            extraBuffs = extraBuffs.concat(event.data.guildBuffs || []);
-
             const { zone, labyrinth, simulationTimeLimit, maxRuns, maxRunDurationNs } = event.data;
             try {
+                let extraBuffs = twin.call("buffs.buildCommunityBuffs", { extra: event.data.extra || {} });
+                // MWIX adaptation: lab-shop upgrades apply only with the "labyrinth run" toggle on.
+                if (event.data.extra?.mwixMaze?.enabled) {
+                    extraBuffs = extraBuffs.concat(twin.call("buffs.buildLabUpgradeBuffs", { labUpgrades: event.data.extra.mwixLabUpgrades }));
+                }
+                extraBuffs = extraBuffs.concat(event.data.guildBuffs || []);
                 const players = event.data.players;
                 const simResult = await runTwin(
                     twin,
@@ -99,11 +96,10 @@ onmessage = async function (event) {
             const guildBuffs = event.data.guildBuffs || [];
             const playersData = event.data.players;
 
-            // Buffs that apply in trials: community + guild building buffs.
-            // Labyrinth crates & lab-shop upgrades are excluded by construction.
-            const trialExtraBuffs = buildCommunityBuffs(event.data.extra || {}).concat(guildBuffs);
-
             try {
+                // Buffs that apply in trials: community + guild building buffs.
+                // Labyrinth crates & lab-shop upgrades are excluded by construction.
+                const trialExtraBuffs = twin.call("buffs.buildCommunityBuffs", { extra: event.data.extra || {} }).concat(guildBuffs);
                 const summaries = await runTrialIterations({
                     players: playersData,
                     partyBuffs: trialExtraBuffs,

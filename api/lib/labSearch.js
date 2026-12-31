@@ -6,8 +6,7 @@
 // `evaluate(jobs)` whose jobs may carry their own labyrinthConfig (poolCore.js).
 // =============================================================================
 import { Refusal } from './optimizerTool.js';
-import { buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, stripConsumables } from './target.js';
-import { buildCommunityBuffs } from '../../shared/communityBuffs.js';
+import { buildExtraBuffs, buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, stripConsumables } from './target.js';
 import { call } from '../../shared/wasm.js';
 import { rankCandidates } from './equipmentScan/scan.js';
 import { descend } from './descent.js';
@@ -50,7 +49,7 @@ export function labSetup(body) {
     target: { mode, value: mode === 'clear' ? clamp(body.target?.value, 70, 1, 100) : clamp(body.target?.value, 120, 5, 3600) },
     attempts: Math.floor(clamp(body.attempts, 300, 50, 5000)),
     supplies: readSupplies(body.supplies),
-    evaluator: { extraBuffs: buildCommunityBuffs(body.extra || {}).concat(buildLabUpgradeBuffs(room.upgrades)) },
+    evaluator: { extraBuffs: buildExtraBuffs(body.extra || {}).concat(buildLabUpgradeBuffs(room.upgrades)) },
   };
 }
 

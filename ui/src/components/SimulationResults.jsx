@@ -983,7 +983,6 @@ export function SimulationResults({ results, monsters, items, abilities, pricing
         <Tabs.Panel value="drops" pt="sm">
           <DropsEconomy
             results={results}
-            monsters={monsters}
             items={items}
             pricing={pricing}
             focusHrid={focusHrid}

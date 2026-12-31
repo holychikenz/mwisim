@@ -13,9 +13,8 @@
 // the next level" is a question about every slot at once.
 // =============================================================================
 
-import { buildCommunityBuffs as buildExtraBuffs } from '../../../shared/communityBuffs.js';
 import { Refusal, costTables, evaluatorArgs, sanitiseFidelity, validateBody } from '../optimizerTool.js';
-import { markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
+import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
 import { defaultObjective, reportedMetricsFor } from '../triggerSearch/score.js';
 import {
   DEFAULT_STEP,

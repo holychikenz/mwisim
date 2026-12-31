@@ -1811,7 +1811,7 @@ function App() {
       base: { ...base, variants: Object.fromEntries(variants.map(v => [v.key, base.players.map((p, i) => (i === index ? v.player : p))])) },
       combos: simulableZones(gameData.zones).flatMap(z => zoneTiers(z).flatMap(difficultyTier =>
         variants.map(v => ({ zoneHrid: z.hrid, difficultyTier, variant: v.key })))),
-      progressRows: r.rows, subjectHrid: `player${slot}`, variants, monsters: gameData.monsters, items: gameData.items };
+      progressRows: r.rows, subjectHrid: `player${slot}`, variants };
   }, [progressOpt.results, selectedParty, gameData, sweepBase]);
   const handleFindZones = useCallback(() => finderJob && startZoneFinder(finderJob), [finderJob, startZoneFinder]);
   // The party as Progress would send it now, to compare with the build it measured.

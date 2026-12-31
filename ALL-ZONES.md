@@ -162,7 +162,7 @@ price source yields seconds, and seconds are the only unit commensurable with
 combat time. When things *were* consumed and none of them could be priced, the
 effective columns read "—" rather than printing a figure equal to the raw one,
 which would say *your food is free* when it means *we have no idea*. The
-arithmetic is the shared `shared/consumableCost.js`, the same code the
+arithmetic is the shared `rust/src/costs.rs`, the same code the
 single-zone results and the trigger optimiser rank on.
 
 **Ate nothing is not the same as cannot price it.** A zone where the build never
@@ -186,7 +186,7 @@ in without re-running anything.
 | `ui/src/utils/allZones.js` | Combination keys, run summarisation, estimate, persistence (worker-safe) |
 | `ui/src/workers/allZonesWorker.js` | The pool: one `src/worker.js` shard per combination |
 | `ui/src/hooks/useAllZones.js` | Worker lifecycle, progress, buffered row streaming, watchdog, cancel, the swept party (`meta.playerHrids`); `run({ onDone })` gets every row when the pool finishes |
-| `ui/src/utils/zoneProgress.js` | The zone finder's variants, Progress-currency score and ranking (not worker-safe: imports `shared/drops.js`) |
+| `ui/src/utils/zoneProgress.js` | The zone finder's variants, Progress-currency score and ranking (not worker-safe: imports `engine.js`, the page's wasm) |
 | `ui/src/hooks/useZoneFinder.js` | The zone finder's two passes, on a `useAllZones` pool of its own |
 | `ui/src/components/ZoneFinderResults.jsx` | "Find top 10 zones" and its table, under the Progress results |
 | `ui/src/components/AllZonesModal.jsx` | The zone × tier grid, hours, pool size, estimate |

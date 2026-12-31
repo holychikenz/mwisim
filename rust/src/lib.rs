@@ -5,9 +5,12 @@
 pub mod ability;
 pub mod api;
 pub mod buff;
+pub mod buffs_config;
 pub mod catalog;
 pub mod consumable;
+pub mod costs;
 pub mod data;
+pub mod drops;
 pub mod equipment;
 pub mod events;
 pub mod generated;

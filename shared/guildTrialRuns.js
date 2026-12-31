@@ -7,7 +7,6 @@
 // =============================================================================
 
 import { extractTrialSummary } from './guildTrialStats.js';
-import { TRIAL_START_TIER } from './trialLadder.js';
 import { getTwinBackend, runTwin, twinTrialRequest } from './twinEngine.js';
 
 /** Iterations per twin request: bounds the SimResults held at once. */
@@ -21,7 +20,7 @@ export const TWIN_TRIAL_CHUNK = 32;
  *   `extraBuffs` (per-member shrines and seals), appended after `partyBuffs`
  * @param {object[]} args.partyBuffs     buffs every member gets (community, guild buildings)
  * @param {string} args.trialHrid
- * @param {number} [args.startTier]
+ * @param {number} [args.startTier]    left out, the twin starts at the bottom of the ladder
  * @param {number} [args.participantCount]  default players.length; drives monster scaling
  * @param {object} [args.trialOptions]
  * @param {number} args.iterations
@@ -32,7 +31,7 @@ export async function runTrialIterations({
   players: playersData,
   partyBuffs,
   trialHrid,
-  startTier = TRIAL_START_TIER,
+  startTier,
   participantCount,
   trialOptions = {},
   iterations,

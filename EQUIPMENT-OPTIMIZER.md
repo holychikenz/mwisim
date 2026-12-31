@@ -180,8 +180,8 @@ the paired design is for.
 Unchanged, by import: `triggerSearch/pool.js` (worker pool and job translation),
 `poolWorker.js` (seeded RNG, scoring in the worker), `score.js`
 (`scoreSimResult`, `computeDeltas`, `coefficientOfVariation`, `REPORTED_METRICS`,
-`defaultObjective`), `shared/consumableCost.js`, and `buildExtraBuffs` from
-`api/lib/simulator.js`. None of that machinery ever knew what a trigger was; the
+`defaultObjective`), `rust/src/costs.rs`, and `buildExtraBuffs` from
+`api/lib/target.js`. None of that machinery ever knew what a trigger was; the
 job shape is `{ id, playersData, zoneConfig, extraBuffs, consumableCosts,
 simulationTimeLimit, seed }` and enhancement levels ride inside the DTO.
 
@@ -278,7 +278,7 @@ T  =  (C / 3600) · E_old / (E_new − E_old)
 
 — the number of combat hours before the enhancement has repaid the time it cost.
 
-The arithmetic lives in `shared/enhancementRoi.js`, beside `consumableCost.js` and
+The arithmetic lives in `shared/enhancementRoi.js`, and
 for the same two reasons: it is not the engine's business, and `ui/` has no test
 runner, so a figure that tells someone to grind for nine hours should not be the
 one part of the feature nothing covers. The costing is client-side
@@ -286,8 +286,8 @@ one part of the feature nothing covers. The costing is client-side
 iron item times already come from — the csim API is a stateless combat simulator,
 and the character is the UI's business.
 
-One convention differs deliberately from its neighbour. `isKnownCost` in
-`consumableCost.js` **admits zero**, because a user can truthfully say a food
+One convention differs deliberately from its neighbour. `known_cost` in
+`rust/src/costs.rs` **admits zero**, because a user can truthfully say a food
 reaches them free. `isUsableEnhancementCost` **rejects** it: here the number comes
 from a recursive production-time walker that returns `0.0` for anything it cannot
 resolve, so a zero is nearly always "unknown" wearing the costume of "free", and

@@ -65,6 +65,36 @@ export function reviveTwinResult(v) {
 
 export const ERROR_KINDS = { Error, TypeError, RangeError };
 
+// JSON has no undefined, NaN, infinities or -0; rust/src/api.rs spells them the same way.
+const spell = (_key, v) => (v === undefined ? '@undefined' : typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0)) ? `@${Object.is(v, -0) ? '-0' : v}` : v);
+
+/** rust/src/api.rs on one wasm instance, from its `call(json) -> json`: `{ call, ensureCatalog }`. */
+export function bindCalls(raw) {
+  const send = (request) => {
+    const reply = JSON.parse(raw(request));
+    if (reply.ok) return reviveTwinResult(reply.value);
+    const error = new (ERROR_KINDS[reply.errorKind] ?? Error)(reply.error);
+    if (reply.status !== undefined) Object.assign(error, { status: reply.status, extra: reviveTwinResult(reply.extra) });
+    throw error;
+  };
+  const sent = new Set();
+  return {
+    /** Call one function of api.rs; what it throws in Rust is thrown here. */
+    call: (fn, args = {}) => send(JSON.stringify({ fn, args }, spell)),
+    /** Hand over game-data maps, `{ itemDetailMap, … }`, each once per instance. */
+    ensureCatalog(maps) {
+      const missing = Object.entries(maps).filter(([name]) => !sent.has(name));
+      if (!missing.length) return;
+      send(JSON.stringify({ fn: 'catalog.load', args: { maps: Object.fromEntries(missing) } })); // plain JSON, and megabytes of it: no spell()
+      for (const [name] of missing) sent.add(name);
+    },
+  };
+}
+
+/** What rust/src/drops.rs reads of a SimResult, or of a sweep's row: everything else, the attack tables first of all, stays here. */
+export const dropInputs = ({ deaths, isDungeon, dropRateMultiplier, rareFindMultiplier, combatDropQuantity, debuffOnLevelGap, difficultyTier, numberOfPlayers }) =>
+  ({ deaths, isDungeon, dropRateMultiplier, rareFindMultiplier, combatDropQuantity, debuffOnLevelGap, difficultyTier, numberOfPlayers });
+
 // An error with no `rngState` is a refusal made before or mid-run with the stream state
 // unknown: the seeded stream cannot be continued truthfully, so any further seeded twin
 // use throws rather than diverging.

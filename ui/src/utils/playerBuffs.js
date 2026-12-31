@@ -26,7 +26,7 @@
 // =============================================================================
 import { resolveGuildBuffs, resolveUnitShrineBuffs } from './guildBuffs';
 import { isTool } from './optimizerTarget';
-import { resolveSealBuffs, SEAL_OPTIONS } from '../../../shared/personalBuffs.js';
+import { resolveSealBuffs, SEAL_OPTIONS } from '../engine.js';
 
 /**
  * @param {object} player  a zone player or a trial master build

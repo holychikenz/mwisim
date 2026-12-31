@@ -8,9 +8,8 @@
 // them on the worker_threads pool (triggerSearch/pool.js). Nothing here may import Node: the browser bundles it.
 // =============================================================================
 
-import { isKnownCost } from '../../shared/consumableCost.js';
-import { buildCommunityBuffs as buildExtraBuffs } from '../../shared/communityBuffs.js';
-import { markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from './target.js';
+import { call } from '../../shared/wasm.js';
+import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from './target.js';
 import { makePoolEvaluator } from './triggerSearch/poolCore.js';
 import { costsKnown, COSTED_OBJECTIVES, defaultObjective, OBJECTIVE_METRICS, reportedMetricsFor } from './triggerSearch/score.js';
 import { DEFAULT_SCAN, DEFAULT_SEED_BASE } from './equipmentScan/scan.js';
@@ -87,10 +86,10 @@ export function sanitiseConsumableCosts(input) {
   if (!input || typeof input !== 'object') return null;
   const costs = {};
   for (const [hrid, value] of Object.entries(input)) {
-    // isKnownCost rather than a local `>= 0`, so this surface and the scoring
-    // agree on the -1-vs-0 rule — and so a posted null is rejected rather than
+    // Rust's rule (rust/src/costs.rs) rather than a local `>= 0`, so this surface and
+    // the scoring agree on -1 against 0, and a posted null is rejected rather than
     // coerced to a cost of nothing.
-    if (isKnownCost(value)) costs[hrid] = Number(value);
+    if (call('costs.isKnownCost', { value })) costs[hrid] = Number(value);
   }
   return Object.keys(costs).length ? costs : null;
 }

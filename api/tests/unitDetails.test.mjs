@@ -16,10 +16,8 @@ const skip = !existsSync(fileURLToPath(new URL('rust/pkg/csim_twin_bg.wasm', ROO
 
 const { playerDetails, monsterDetails, checkPlayerDto } = await import('../lib/unitDetails.js');
 const dp = await import('../../shared/dataProvider.js');
-const { buildCrateBuffs, knownCrates } = await import('../lib/target.js');
-const { buildLabUpgradeBuffs } = await import('../../shared/labUpgrades.js');
-const { buildCommunityBuffs } = await import('../../shared/communityBuffs.js');
-const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../shared/personalBuffs.js');
+const { buildCrateBuffs, buildExtraBuffs, buildLabUpgradeBuffs, knownCrates } = await import('../lib/target.js');
+const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 const { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL, resolveGuildBuffs } = await import('../../ui/src/utils/guildBuffs.js');
 const { BUILDS, CASES, LAB_CASES, TRIAL_CASES, partyBuilds } = await import('../eval/cases.mjs');
 const { toCsimPlayer } = await import('../bench/builds.mjs');
@@ -57,7 +55,7 @@ const VARIANTS = [
   ['bare', (d) => d, [], []],
   ['zone buffs', (d) => d, zoneBuffs, []],
   ['all crates + lab upgrades', (d) => d, buildCrateBuffs(knownCrates()), buildLabUpgradeBuffs({ combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 })],
-  ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, buildCommunityBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
+  ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, buildExtraBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
 ];
 
 test('player_details answers ok on every fixture build, with and without buffs', { skip }, () => {

@@ -10,6 +10,8 @@ const calls = (put, prefix, mod) => async (name, params, lists) => {
 };
 /** Every export that is not a function. */
 const constants = (put, module, mod) => put('constants', { module }, () => Object.fromEntries(Object.entries(mod).filter(([, v]) => typeof v !== 'function')));
+/** A small rule the inputs are built with: its JS in a checkout that still has it, else Rust. */
+const rule = async (js, file, name, ported) => (await js(file).catch(() => null))?.[name] ?? ported((await js('shared/wasm.js')).call);
 const one = (list) => list.map((v) => [v]);
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const HOUR = 3600e9;
@@ -359,7 +361,7 @@ async function score({ js, put, player, random }) {
 async function jobs({ js, put, player }) {
   const { runJob } = await js('api/lib/triggerSearch/runJob.js');
   const { getTwinBackend } = await js('shared/twinEngine.js');
-  const { buildCommunityBuffs } = await js('shared/communityBuffs.js');
+  const buildCommunityBuffs = await rule(js, 'shared/communityBuffs.js', 'buildCommunityBuffs', (call) => (extra) => call('buffs.buildCommunityBuffs', { extra }));
   const base = { extraBuffs: [], consumableCosts: null, dropCreditCosts: null, labyrinthConfig: null, zoneConfig: null, simulationTimeLimit: 0.1 * HOUR };
   const lab = (roomLevel, more) => ({ labyrinthHrid: '/monsters/siren', roomLevel, crates: ['/items/basic_coffee_crate'], ...more });
   const [starter, melee] = [player('starter', 40), player('melee', 200)];
@@ -412,4 +414,4 @@ function builds({ BUILDS, player }) {
 
 export default { 'builds.json': builds, 'js.jsonl': jsHelpers, 'math.jsonl': math, 'labyrinth.jsonl': labyrinth, 'shared.jsonl': shared, 'roi.jsonl': roi,
   'dungeon.jsonl': dungeon, 'trial.jsonl': trial, 'score.jsonl': score, 'jobs.jsonl': jobs, 'cli.jsonl': cli };
-export { COSTS, CREDIT, calls, constants, HOUR, ODD, zoneOf };
+export { COSTS, CREDIT, calls, constants, HOUR, ODD, rule, zoneOf };

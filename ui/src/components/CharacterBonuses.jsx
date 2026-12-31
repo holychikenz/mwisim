@@ -2,7 +2,7 @@ import { useMemo, useCallback } from 'react';
 import { Checkbox, Group, NumberInput, Select, Stack, Text } from '@mantine/core';
 import { getCombatHouseRooms, getCombatAchievementTiers, getAchievementsForTier } from '../hooks/useGameData';
 import { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL } from '../utils/guildBuffs';
-import { SEAL_OPTIONS } from '../../../shared/personalBuffs.js';
+import { SEAL_OPTIONS } from '../engine.js';
 import { EntityIcon } from './EntityIcon';
 
 // =============================================================================

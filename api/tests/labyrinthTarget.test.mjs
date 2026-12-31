@@ -127,7 +127,7 @@ test('audit3-12: the browser worker builds lab upgrades with the one capped func
   const { readFileSync } = await import('fs');
   const worker = readFileSync(new URL('../../src/worker.js', import.meta.url), 'utf8');
   assert.doesNotMatch(worker, /function buildLabUpgradeBuffs/, 'worker has its own uncapped copy again');
-  assert.match(worker, /import \{ buildLabUpgradeBuffs \} from "..\/shared\/labUpgrades.js"/);
+  assert.match(worker, /twin\.call\("buffs\.buildLabUpgradeBuffs"/);
   const [damage] = buildLabUpgradeBuffs({ combatDamage: MAX_LAB_UPGRADE_LEVEL + 60 });
   assert.equal(damage.ratioBoost, MAX_LAB_UPGRADE_LEVEL * 0.01);
 });

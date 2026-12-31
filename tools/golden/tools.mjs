@@ -1,7 +1,7 @@
 // The optimiser: what each tool answers (plan.jsonl), its helpers on their own (optimizer.jsonl), and
 // whole runs written down job by job (tool-*.json), which Rust replays without the engine.
 
-import { calls, constants, COSTS, CREDIT, HOUR, ODD, zoneOf } from './cases.mjs';
+import { calls, constants, COSTS, CREDIT, HOUR, ODD, rule, zoneOf } from './cases.mjs';
 
 const TOOLS = { triggers: 'triggers', equipment: 'equipment', loadout: 'loadout', abilities: 'abilities', progress: 'progress', swaps: 'swaps', 'lab-run': 'labRun', 'lab-build': 'labBuild' };
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -87,7 +87,7 @@ function bodies(p, js) {
 
 async function loaded(js, data) {
   const { previewTool, planTool, runPlanned } = await js('api/lib/optimizerTool.js');
-  const { resolveSealBuffs } = await js('shared/personalBuffs.js');
+  const resolveSealBuffs = await rule(js, 'shared/personalBuffs.js', 'resolveSealBuffs', (call) => (hrids) => call('buffs.resolveSealBuffs', { hrids }));
   const tools = {};
   for (const [path, file] of Object.entries(TOOLS)) tools[path] = (await js(`api/lib/tools/${file}.js`)).default;
   return { previewTool, planTool, runPlanned, resolveSealBuffs, tools, items: data('itemDetailMap'), abilityData: data('abilityDetailMap') };

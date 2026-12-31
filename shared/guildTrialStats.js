@@ -9,8 +9,7 @@
 //   aggregateTrialResults(summaries, o) → cross-iteration statistics
 // =============================================================================
 
-// The ladder constants only: importing GuildTrial would load the engine (Monster) for twin-only callers.
-import { TRIAL_START_TIER, TRIAL_TIER_STEP, TRIAL_MAX_TIER } from "./trialLadder.js";
+import { call } from "./wasm.js";
 
 const ONE_SECOND_NS = 1e9;
 
@@ -194,9 +193,9 @@ export function computeTrialRewards(tiersCleared, {
  */
 export function aggregateTrialResults(summaries, opts = {}) {
     const n = summaries.length;
+    // Read here, not at import: an engine worker imports this file for extractTrialSummary and never readies shared/wasm.js.
+    const { TRIAL_START_TIER, TRIAL_TIER_STEP: step, TRIAL_MAX_TIER: cap } = call("constants", { module: "trialLadder" });
     const startTier = opts.startTier ?? TRIAL_START_TIER;
-    const step = TRIAL_TIER_STEP;
-    const cap = TRIAL_MAX_TIER;
 
     if (n === 0) {
         return {

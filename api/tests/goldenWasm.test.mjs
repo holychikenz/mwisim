@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import * as trialLadder from '../../shared/trialLadder.js';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
@@ -42,8 +41,6 @@ for (const file of files.filter((f) => !pending.includes(f))) {
     }
   });
 }
-
-test('the trial ladder is the same in both languages', () => assert.deepEqual(call('constants', { module: 'trialLadder' }), { ...trialLadder }));
 
 test('a failed call throws its own kind of error', () => {
   assert.throws(() => call('nope'), { name: 'Error', message: /no function "nope"/ });

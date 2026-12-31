@@ -6,7 +6,7 @@
 //   ui/src/utils/enhancementCosts.js   — the Gear tab's return-on-investment column
 //   api/tests/equipmentScan.test.mjs   — which is the only test runner csim has
 //
-// WHY THIS DIRECTORY. Same reasoning as consumableCost.js, its neighbour: not in
+// WHY THIS DIRECTORY. Not in
 // src/combatsimulator/, which is upstream-tracked and vendored into the MWIX
 // bundle, because what an enhancement is WORTH to a particular player is not a
 // question the engine should hold an opinion on. And not in ui/, because ui/ has
@@ -214,7 +214,7 @@ export function pickProtectionRow(rows, { protectAt = null } = {}) {
 /**
  * Is this a usable cost in seconds?
  *
- * Deliberately STRICTER than consumableCost's isKnownCost, which admits 0.
+ * Deliberately STRICTER than costs.rs known_cost, which admits 0.
  * There, a zero is a real claim a user can make about their own situation ("this
  * food reaches me free"). Here the number comes from a recursive production-time
  * walker that returns 0.0 for anything it cannot resolve — a drop-only item, a

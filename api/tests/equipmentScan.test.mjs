@@ -680,7 +680,7 @@ test('scanEquipment carries the per-slot metadata a UI needs to render a row', a
 // ===========================================================================
 
 test('isUsableEnhancementCost is stricter than the consumable rule and rejects zero', () => {
-  // consumableCost's isKnownCost admits 0, because a user can truthfully say a
+  // costs.rs known_cost admits 0, because a user can truthfully say a
   // food reaches them free. Here 0 is what the production-time walker returns for
   // anything it CANNOT resolve, so treating it as free would report an instant,
   // infinite return on exactly the items we understand least.

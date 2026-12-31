@@ -449,6 +449,11 @@ fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
 }
 
+/// `s.trim() === ''`.
+pub fn is_blank(s: &str) -> bool {
+    s.chars().all(js_space)
+}
+
 /// StringToNumber: decimal (with sign, `Infinity`), or unsigned 0x/0o/0b; anything else NaN.
 pub fn string_to_number(s: &str) -> f64 {
     let t = s.trim_matches(js_space);

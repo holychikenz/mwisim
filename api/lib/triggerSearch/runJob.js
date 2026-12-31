@@ -24,14 +24,14 @@ function twinRun(twin, { playersData: players, zoneConfig: zone, labyrinthConfig
   return runTwin(twin, twinRunRequest({ players, partyBuffs, zone, labyrinth, simulationTimeLimit, attackDetail: 'summary' }));
 }
 
-/** One pool job, seeded and scored, on the twin backend `twin` ({ run }). */
+/** One pool job, seeded and scored, on the twin backend `twin` ({ run }); one with `call` too (twinWasm.js) also scores it. */
 export async function runJob(job, twin) {
   // Reinstalled per run: a fresh generator from the same seed gives every
   // candidate in a sweep the identical random stream, which is the whole point.
   const restoreRandom = installSeededRandom(job.seed);
   try {
     const simResult = await twinRun(twin, job);
-    return { metrics: scoreSimResult(simResult, { consumableCosts: job.consumableCosts, dropCreditCosts: job.dropCreditCosts }) };
+    return { metrics: scoreSimResult(simResult, { consumableCosts: job.consumableCosts, dropCreditCosts: job.dropCreditCosts }, twin.call ? twin : undefined) };
   } finally {
     restoreRandom();
   }

@@ -5,9 +5,10 @@
 use crate::catalog::Catalog;
 use crate::data::GameData;
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
-use crate::{guild_trial, js};
+use crate::{buffs_config, costs, drops, guild_trial, js};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// What a call throws in JS.
 #[derive(Debug)]
@@ -83,6 +84,47 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             Ok(num(lab::short_share(&list(&args, "floors")?.iter().map(floor).collect::<Result<Vec<_>, _>>()?)))
         }
         "lab.rushThatLasts" => Ok(json!(lab::rush_that_lasts(seconds_at(&args)?, &run_options(&args)?))),
+        "buffs.buildCommunityBuffs" => buffs_config::community_buffs(defined(&args, "extra")).map(Value::Array),
+        "buffs.buildLabUpgradeBuffs" => Ok(buffs_config::lab_upgrade_buffs(defined(&args, "labUpgrades")).into()),
+        "buffs.resolveSealBuffs" => buffs_config::seal_buffs(defined(&args, "hrids")).map(Value::Array),
+        "buffs.isPlayerAbility" => Ok((!args.get("hrid").and_then(Value::as_str).is_some_and(|h| buffs_config::MONSTER_ABILITIES.contains(&h))).into()),
+        "costs.isKnownCost" => Ok(costs::known_cost(args.get("value")).is_some().into()),
+        "costs.sumConsumablesUsed" => {
+            let tally = costs::sum_consumables_used(of(&args, "consumablesUsed"));
+            Ok(json!({ "byItem": tally.by_item.iter().map(|(k, v)| (k.clone(), num(*v))).collect::<Map<_, _>>(), "total": num(tally.total) }))
+        }
+        "costs.consumableSecondsUsed" => Ok(bill_json(costs::consumable_seconds_used(args.get("byItem"), of(&args, "costs")))),
+        "costs.partyConsumableSeconds" => {
+            let (players, hours) = party(args.get("options"))?;
+            Ok(bill_json(costs::party_consumable_seconds(of(&args, "consumablesUsed"), of(&args, "costs"), &players, hours)))
+        }
+        "costs.partyNetConsumableSeconds" => {
+            let (players, hours) = party(args.get("options"))?;
+            let net = costs::party_net_consumable_seconds(of(&args, "consumablesUsed"), of(&args, "costs"), of(&args, "creditByPlayer"), &players, hours);
+            Ok(json!({ "seconds": num(net.seconds), "credit": num(net.credit), "floored": net.floored }))
+        }
+        "costs.partyBills" => party_bills(session, &args),
+        "costs.effectiveRatePerHour" => Ok(num(costs::effective_rate_per_hour(number_or_zero(args.get("ratePerHour")), number_or_zero(args.get("consumableSecondsPerHour"))))),
+        "costs.effectiveNetRatePerHour" => Ok(num(costs::effective_net_rate_per_hour(number_or_zero(args.get("ratePerHour")), number_or_zero(args.get("netSecondsPerHour"))))),
+        "costs.consumableTimeShare" => Ok(num(costs::consumable_time_share(number_or_zero(args.get("consumableSecondsPerHour"))))),
+        "costs.consumableClassHrids" => {
+            let (items, actions) = (map(session, &args, "itemDetailMap", "itemDetailMap")?, map(session, &args, "actionDetailMap", "actionDetailMap")?);
+            Ok(costs::consumable_class_hrids(&items, &actions).into())
+        }
+        "costs.dropCreditSeconds" => {
+            let monsters = map(session, &args, "monsters", "combatMonsterDetailMap")?;
+            Ok(costs::drop_credit_seconds(of(&args, "simResult"), &monsters, of(&args, "creditCosts"), &strings(args.get("players"), "players")?))
+        }
+        "drops.calculateExpectedDrops" => {
+            let (monsters, items) = (map(session, &args, "monsters", "combatMonsterDetailMap")?, map(session, &args, "items", "itemDetailMap")?);
+            let player = defined(&args, "playerHrid").and_then(Value::as_str).unwrap_or("player1");
+            let row = |d: drops::Drop| json!({ "itemHrid": d.item_hrid, "name": d.name, "amount": num(d.amount), "sellPrice": num(d.sell_price) });
+            Ok(drops::expected_drops(of(&args, "simResult"), &monsters, &items, player).into_iter().map(row).collect())
+        }
+        "drops.calculateDropsPerHour" => {
+            let rows = list(&args, "drops")?.iter().map(|d| d.as_object().cloned().ok_or_else(|| wrong("drops", "objects"))).collect::<Result<_, _>>()?;
+            Ok(drops::drops_per_hour(rows, to_number(args.get("simulatedTimeNs"))).into_iter().map(Value::Object).collect())
+        }
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -124,6 +166,12 @@ fn constants(module: &str) -> Result<Value, Failure> {
                 "XP_PER_ROOM_LEVEL": lab::XP_PER_ROOM_LEVEL,
             }))
         }
+        // Modules with nothing but functions.
+        "communityBuffs" | "drops" | "monsterAbilities" => Ok(json!({})),
+        "abilities" => Ok(json!({ "MONSTER_ABILITIES": buffs_config::MONSTER_ABILITIES })),
+        "labUpgrades" => Ok(json!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
+        "personalBuffs" => Ok(json!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
+        "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
         "trialLadder" => Ok(json!({
             "TRIAL_DURATION_NS": guild_trial::TRIAL_DURATION_NS,
             "TRIAL_MAX_TIER": guild_trial::MAX_TIER,
@@ -178,6 +226,54 @@ fn floor_json(f: &FloorReport) -> Value {
     })
 }
 
+fn bill_json(bill: costs::Bill) -> Value {
+    json!({ "seconds": num(bill.seconds), "priced": bill.priced, "unpriced": bill.unpriced })
+}
+
+/// `{ players?, hours? }`: who shares a bill, and over how many hours (1).
+fn party(options: Option<&Value>) -> Result<(Vec<String>, f64), Failure> {
+    let hours = options.and_then(|o| o.get("hours")).filter(|h| *h != "@undefined");
+    Ok((strings(options.and_then(|o| o.get("players")), "players")?, hours.map_or(1.0, |h| to_number(Some(h)))))
+}
+
+/// Everything the zone results and the optimiser's scoring say about what runs ate: `{ runs, costs, creditCosts? }`, one answer per
+/// run `{ consumablesUsed, players, hours, rates?, drops? }`, per hour of its hours. `effective` is its `rates` on the real clock.
+/// With drops (a SimResult's kills and multipliers) and creditCosts, `net` holds the drop credit and what it leaves, and is the clock.
+fn party_bills(session: &Session, args: &Map<String, Value>) -> Result<Value, Failure> {
+    let (table, credit_costs) = (of(args, "costs"), of(args, "creditCosts"));
+    let run = |run: &Value| {
+        let run = run.as_object().ok_or_else(|| wrong("runs", "objects"))?;
+        let used = of(run, "consumablesUsed");
+        let (players, hours) = (strings(run.get("players"), "players")?, to_number(run.get("hours")));
+        let per_hour = |x: f64| if hours > 0.0 { x / hours } else { 0.0 };
+        let tally = costs::sum_consumables_used(used);
+        let bill = costs::party_consumable_seconds(used, table, &players, hours);
+        let seconds = per_hour(bill.seconds);
+        let net = if truthy(run.get("drops")) && truthy(Some(credit_costs)) {
+            let monsters = session.catalog.get("combatMonsterDetailMap")?;
+            let credit = costs::drop_credit_seconds(of(run, "drops"), &monsters, credit_costs, &costs::roster(&players, used));
+            Some(costs::party_net_consumable_seconds(used, table, &credit, &players, hours))
+        } else {
+            None
+        };
+        let on_clock = |rate: &Value| {
+            let rate = number_or_zero(Some(rate));
+            num(net.as_ref().map_or_else(|| costs::effective_rate_per_hour(rate, seconds), |net| costs::effective_net_rate_per_hour(rate, per_hour(net.seconds))))
+        };
+        Ok(json!({
+            "unitsPerHour": num(per_hour(tally.total)),
+            "unitsPerHourByItem": tally.by_item.iter().map(|(item, used)| (item.clone(), num(per_hour(*used)))).collect::<Map<_, _>>(),
+            "secondsPerHour": num(seconds),
+            "timeShare": num(costs::consumable_time_share(seconds)),
+            "priced": bill.priced,
+            "unpriced": bill.unpriced,
+            "net": net.as_ref().map(|net| json!({ "creditSecondsPerHour": num(per_hour(net.credit)), "secondsPerHour": num(per_hour(net.seconds)), "floored": net.floored })),
+            "effective": run.get("rates").and_then(Value::as_array).into_iter().flatten().map(on_clock).collect::<Vec<_>>(),
+        }))
+    };
+    list(args, "runs")?.iter().map(run).collect()
+}
+
 /// `items` sorted as `by` says: the order as indexes, or for "utf16" (a bare `.sort()`) the strings themselves.
 fn sort(args: &Map<String, Value>) -> Result<Value, Failure> {
     let (by, items) = (text(args, "by")?, list(args, "items")?);
@@ -223,7 +319,62 @@ pub fn number(v: &Value) -> Option<f64> {
     }
 }
 
-fn wrong(key: &str, want: &str) -> Failure {
+/// JS `Number(v)`; a property that is not there is undefined, so NaN.
+pub fn to_number(v: Option<&Value>) -> f64 {
+    v.map_or(f64::NAN, |v| number(v).unwrap_or_else(|| js::number(v)))
+}
+
+/// JS `Number(v) || 0`.
+pub fn number_or_zero(v: Option<&Value>) -> f64 {
+    let n = to_number(v);
+    if js::truthy(n) { n } else { 0.0 }
+}
+
+/// JS truthiness of what a property holds.
+pub fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Array(_) | Value::Object(_)) => true,
+        Some(Value::String(s)) => !s.is_empty() && number(&Value::String(s.clone())).is_none_or(js::truthy),
+        Some(n) => js::truthy(to_number(Some(n))),
+    }
+}
+
+/// `Object.entries(v || {})`, in the order JS walks an object: integer keys first, by value.
+pub fn entries(v: Option<&Value>) -> Vec<(&String, &Value)> {
+    let mut all: Vec<_> = v.and_then(Value::as_object).into_iter().flatten().collect();
+    if all.iter().any(|(k, _)| js::is_array_index(k)) {
+        all.sort_by_key(|(k, _)| if js::is_array_index(k) { k.parse().unwrap_or(0) } else { u64::MAX });
+    }
+    all
+}
+
+/// An argument, null when it is not there.
+fn of<'a>(args: &'a Map<String, Value>, key: &str) -> &'a Value {
+    args.get(key).unwrap_or(&Value::Null)
+}
+
+/// An argument that is there and not undefined.
+fn defined<'a>(args: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
+    args.get(key).filter(|v| *v != "@undefined")
+}
+
+/// A game-data map: the argument `key`, or the catalog's `name` when `catalog: true` says so.
+fn map(session: &Session, args: &Map<String, Value>, key: &str, name: &str) -> Result<Rc<Value>, Failure> {
+    if truthy(args.get("catalog")) { session.catalog.get(name) } else { Ok(Rc::new(of(args, key).clone())) }
+}
+
+/// Strings, none when there is no list.
+fn strings(v: Option<&Value>, key: &str) -> Result<Vec<String>, Failure> {
+    match v {
+        Some(Value::Array(all)) => all.iter().map(|s| s.as_str().map(String::from).ok_or_else(|| wrong(key, "strings"))).collect(),
+        other if !truthy(other) => Ok(Vec::new()),
+        _ => Err(wrong(key, "an array")),
+    }
+}
+
+pub(crate) fn wrong(key: &str, want: &str) -> Failure {
     Failure::Type(format!("csim call: {key} must be {want}"))
 }
 

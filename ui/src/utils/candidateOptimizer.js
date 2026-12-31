@@ -8,7 +8,7 @@ import { toPlayerDTO } from './playerDTO';
 import { priceOf } from './prices';
 import { formatSignedPct, verdictOf } from './equipmentOptimizer';
 
-/** On a planet: rank on encounters, or on encounters per hour of TOTAL time (shared/consumableCost.js). */
+/** On a planet: rank on encounters, or on encounters per hour of TOTAL time (rust/src/costs.rs). */
 export const OBJECTIVE_OPTIONS = [
   { value: 'effectiveEncountersPerHour', label: 'Effective EPH' },
   { value: 'encountersPerHour', label: 'EPH' },

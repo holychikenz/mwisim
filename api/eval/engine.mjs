@@ -27,7 +27,6 @@ import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
 import { buildNamesFor } from './cases.mjs';
 import { selectTwinFromEnv } from '../lib/twin/index.mjs';
 import { getTwinBackend, runTwin, twinRunRequest, twinTrialRequest } from '../../shared/twinEngine.js';
-import { TRIAL_START_TIER } from '../../shared/trialLadder.js';
 
 const HERE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -97,7 +96,7 @@ export async function loadEngine(root = HERE_ROOT) {
      * would make the tier reached incomparable with the game's.
      */
     async runTrial(kase) {
-      return runTwin(twin(), twinTrialRequest({ players: dtosFor(kase), trialHrid: kase.trial, startTier: kase.startTier ?? TRIAL_START_TIER, trialOptions: {} }));
+      return runTwin(twin(), twinTrialRequest({ players: dtosFor(kase), trialHrid: kase.trial, startTier: kase.startTier, trialOptions: {} }));
     },
   };
 }

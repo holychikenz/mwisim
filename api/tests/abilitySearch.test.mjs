@@ -11,10 +11,10 @@ import {
 } from '../lib/abilitySearch.js';
 import { descend } from '../lib/descent.js';
 import { rankCandidates } from '../lib/equipmentScan/scan.js';
-import { isPlayerAbility } from '../../shared/monsterAbilities.js';
+import { isPlayerAbility } from '../../ui/src/engine.js';
 import { prepareAbilityRun, runAbilitySearch } from '../lib/tools/abilities.js';
 
-const { abilityDetailMap, itemDetailMap } = await import('../../shared/dataProvider.js');
+const { abilityDetailMap } = await import('../../shared/dataProvider.js');
 
 const A = (name) => `/abilities/${name}`;
 const TRIGGER = { dependencyHrid: '/combat_trigger_dependencies/self', conditionHrid: 'x', comparatorHrid: 'y', value: 1 };
@@ -33,9 +33,7 @@ test('slots unlock at the engine\'s base-intelligence levels', () => {
 const T9_SUBJECT = { intelligenceLevel: 20, abilities: [slot(A('critical_aura')), slot(A('berserk')), null, slot(A('precision')), null] };
 const T9_OWNED = owned('critical_aura', 'fierce_aura', 'mystic_aura', 'berserk', 'cleave', 'maim', 'precision');
 
-test('monster-only abilities are those without a book, and are never offered to a player', () => {
-  const books = new Set(Object.values(itemDetailMap).map((i) => i.abilityBookDetail?.abilityHrid));
-  for (const hrid of Object.keys(abilityDetailMap)) assert.equal(isPlayerAbility(hrid), books.has(hrid), hrid);
+test('monster-only abilities are never offered to a player', () => {
   const ctx = abilityContext(T9_SUBJECT, { ...T9_OWNED, ...owned('promote', 'dragonbreath', 'meteor_shower') });
   assert.ok(all(ctx.abilities, ctx).every((c) => !c.to || isPlayerAbility(c.to)));
 });

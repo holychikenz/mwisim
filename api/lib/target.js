@@ -36,8 +36,12 @@ const { labyrinthCrateDetailMap, combatMonsterDetailMap, actionDetailMap } =
 export const MIN_ROOM_LEVEL = 1;
 export const MAX_ROOM_LEVEL = 500;
 
-import { LAB_UPGRADE_DEFS, MAX_LAB_UPGRADE_LEVEL, buildLabUpgradeBuffs } from '../../shared/labUpgrades.js';
-export { MAX_LAB_UPGRADE_LEVEL, buildLabUpgradeBuffs };
+import { call } from '../../shared/wasm.js';
+const { LAB_UPGRADE_DEFS, MAX_LAB_UPGRADE_LEVEL } = call('constants', { module: 'labUpgrades' });
+export { MAX_LAB_UPGRADE_LEVEL };
+/** Lab-shop levels, community and MooPass flags, each to its buffs (rust/src/buffs_config.rs). */
+export const buildLabUpgradeBuffs = (labUpgrades) => call('buffs.buildLabUpgradeBuffs', { labUpgrades });
+export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
 
 /**
  * Supply-crate buffs, dropping unknown crate hrids.

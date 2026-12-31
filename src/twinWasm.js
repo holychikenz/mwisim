@@ -6,7 +6,7 @@
 // =============================================================================
 
 import * as dataProvider from "../shared/dataProvider.js";
-import { TWIN_DATA_NAMES } from "../shared/twinEngine.js";
+import { TWIN_DATA_NAMES, bindCalls } from "../shared/twinEngine.js";
 
 const pkg = Object.values(import.meta.glob("../rust/pkg/csim_twin.js", { eager: true }))[0];
 // The glue's source, for a fresh module copy after a trap (the glue memoises its instance per module).
@@ -19,7 +19,7 @@ const EXPORT_NAME = { enhancementLevelTotalBonusMultiplierTable: "enhancementLev
 let loading = null;
 let loads = 0;
 
-/** The wasm backend ({ run(json, onProgress) }), loaded once per worker, and again after a trap. */
+/** The wasm backend ({ run(json, onProgress), call(fn, args), ensureCatalog(maps), … }), loaded once per worker, and again after a trap. */
 export function loadWasmTwin() {
     loading ??= (async () => {
         if (!pkg || !wasmUrl) throw new Error("The Rust (wasm) engine is not in this build: run ./build.sh wasm ui");
@@ -54,6 +54,8 @@ export function loadWasmTwin() {
         };
         return {
             run: async (json, onProgress) => guard(() => mod.run(json, onProgress ?? null)),
+            // rust/src/api.rs on this instance. An engine worker uses these, never shared/wasm.js: that is the first instance, dead after a trap.
+            ...bindCalls((json) => guard(() => mod.call(json))),
             runSync: (json) => guard(() => mod.run(json, null)),
             itemValues: (character, overrides = "") => guard(() => mod.item_values(clientJson(), character, overrides)),
             enhanceConfig: (character) => guard(() => mod.enhance_config(clientJson(), character)),

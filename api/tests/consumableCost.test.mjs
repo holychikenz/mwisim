@@ -3,100 +3,29 @@
 //
 // Run from api/:  npm test
 //
-// Covers shared/consumableCost.js — the cost conventions and the effective-rate
-// divisor, shared by the trigger optimiser and the zone results — and, in the
-// second half, the UI's pricing layer on top of it.
+// The UI's pricing layer on top of rust/src/costs.rs, which tests the cost
+// conventions and the effective-rate divisor itself.
 //
 // WHY UI CODE IS TESTED FROM api/tests. ui/ has no test runner, and the override
 // resolution is the part most worth pinning: it is where a deliberate zero has to
 // survive being mistaken for a missing value. api/'s runner can reach it because
 // register-loader.js resolves the JSON import that ui/src/utils/prices.js makes,
 // and the module itself is plain ESM with no DOM dependency. If a real UI test
-// setup ever lands, this half moves there unchanged.
+// setup ever lands, this file moves there unchanged.
 // =============================================================================
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  consumableSecondsUsed,
-  consumableTimeShare,
-  effectiveRatePerHour,
-  isKnownCost,
-  sumConsumablesUsed,
-} from '../../shared/consumableCost.js';
-
-import {
   buildConsumableCosts,
   describeConsumableCosts,
   resolveItemCost,
+  effectiveRateFor,
+  effectiveRatePerHour,
   summariseConsumableCost,
+  summariseConsumableCosts,
 } from '../../ui/src/utils/consumableCosts.js';
-
-// -----------------------------------------------------------------------------
-// the cost conventions
-// -----------------------------------------------------------------------------
-
-test('zero is a known cost and -1 is not', () => {
-  // The whole distinction the override feature rests on. buildIronPrices stores
-  // -1 for "no value known"; a user types 0 to mean "this reaches me free".
-  assert.equal(isKnownCost(0), true);
-  assert.equal(isKnownCost(30), true);
-  assert.equal(isKnownCost(-1), false);
-  assert.equal(isKnownCost(undefined), false);
-  assert.equal(isKnownCost(null), false, 'null coerces to 0 numerically — must not pass');
-  assert.equal(isKnownCost('abc'), false);
-  assert.equal(isKnownCost(Infinity), false);
-});
-
-test('sumConsumablesUsed merges every player onto one tally', () => {
-  const { byItem, total } = sumConsumablesUsed({
-    player1: { '/items/donut': 40, '/items/coffee': 20 },
-    player2: { '/items/donut': 5 },
-  });
-  assert.deepEqual(byItem, { '/items/donut': 45, '/items/coffee': 20 });
-  assert.equal(total, 65);
-});
-
-test('sumConsumablesUsed tolerates an empty or absent tally', () => {
-  assert.deepEqual(sumConsumablesUsed(undefined), { byItem: {}, total: 0 });
-  assert.deepEqual(sumConsumablesUsed({ player1: null }), { byItem: {}, total: 0 });
-});
-
-test('consumableSecondsUsed splits priced from unpriced and counts zeroes as priced', () => {
-  const { seconds, priced, unpriced } = consumableSecondsUsed(
-    { '/items/donut': 40, '/items/coffee': 20, '/items/gummy': 10, '/items/mystery': 3 },
-    { '/items/donut': 30, '/items/coffee': 20, '/items/gummy': 0, '/items/mystery': -1 }
-  );
-  assert.equal(seconds, 40 * 30 + 20 * 20, 'free gummies and unknown mysteries owe nothing');
-  assert.deepEqual(priced.sort(), ['/items/coffee', '/items/donut', '/items/gummy']);
-  assert.deepEqual(unpriced, ['/items/mystery']);
-});
-
-// -----------------------------------------------------------------------------
-// the effective-rate divisor
-// -----------------------------------------------------------------------------
-
-test('effectiveRatePerHour restates a rate on the total clock', () => {
-  // 100/h of combat time, owing 1600s/h of production: 100 encounters per 5200
-  // seconds of real time.
-  assert.ok(Math.abs(effectiveRatePerHour(100, 1600) - 100 / (1 + 1600 / 3600)) < 1e-9);
-  assert.ok(effectiveRatePerHour(100, 1600) < 100);
-});
-
-test('effectiveRatePerHour is the identity when nothing is owed', () => {
-  // Load-bearing: it is why the metric is always safe to rank or report on. With
-  // no cost it simply stops discriminating rather than going wrong.
-  assert.equal(effectiveRatePerHour(250.75, 0), 250.75);
-  assert.equal(effectiveRatePerHour(250.75, undefined), 250.75);
-  assert.equal(effectiveRatePerHour(250.75, -50), 250.75, 'a negative bill is not a bonus');
-});
-
-test('consumableTimeShare is the cooking fraction of real time', () => {
-  assert.ok(Math.abs(consumableTimeShare(1600) - 1600 / 5200) < 1e-9);
-  assert.equal(consumableTimeShare(0), 0);
-  assert.equal(consumableTimeShare(3600), 0.5, 'an hour of cooking per hour of combat');
-});
 
 // -----------------------------------------------------------------------------
 // the UI's pricing layer: fetched times, and the overrides that displace them
@@ -278,25 +207,12 @@ const PARTY_USED = {
   player2: { '/items/marsberry_donut': 40 },
 };
 
-test('audit-11: each character cooks their own; the party rate is the mean of theirs', async () => {
-  const { partyConsumableSeconds } = await import('../../shared/consumableCost.js');
+test('audit-11: the zone results and the optimiser cost a party on one rule (costs.rs tests the rule)', async () => {
   const costs = { '/items/peach_gummy': 240, '/items/marsberry_donut': 30 };
-  // Per-player clocks over one hour: 1/(1+4/3) and 1/(1+1/3); their mean ↔ s*.
-  const mean = (1 / (1 + 4800 / 3600) + 1 / (1 + 1200 / 3600)) / 2;
-  const expected = 3600 * (1 / mean - 1);
-  const party = partyConsumableSeconds(PARTY_USED, costs, { hours: 1 }).seconds;
-  assert.ok(Math.abs(party - expected) < 1e-9, `${party} vs ${expected} (sum would be 6000, max 4800)`);
-  // A solo is exactly their own bill, whatever the hours.
-  assert.ok(Math.abs(partyConsumableSeconds({ p: { '/items/peach_gummy': 40 } }, costs, { hours: 2 }).seconds - 9600) < 1e-9);
-  // Every member's eating moves the party figure, not just the slowest kitchen's.
-  const more = { ...PARTY_USED, player2: { '/items/marsberry_donut': 80 } };
-  assert.ok(partyConsumableSeconds(more, costs, { hours: 1 }).seconds > party);
-  // A member who ate nothing still counts, at no cost, when the roster names them.
-  const trio = partyConsumableSeconds(PARTY_USED, costs, { hours: 1, players: ['player1', 'player2', 'player3'] }).seconds;
-  assert.ok(trio < party);
-  // The rule is per hour: twice the eating over twice the hours is the same rate.
-  const twice = { player1: { '/items/peach_gummy': 40 }, player2: { '/items/marsberry_donut': 80 } };
-  assert.ok(Math.abs(partyConsumableSeconds(twice, costs, { hours: 2 }).seconds / 2 - party) < 1e-9);
+  // Per-player clocks over one hour: 1/(1+4/3) and 1/(1+1/3), and 1 for a member who ate nothing; their mean, as seconds.
+  const meanOf = (...bills) => 3600 * (bills.length / bills.reduce((sum, s) => sum + 1 / (1 + s / 3600), 0) - 1);
+  const expected = meanOf(4800, 1200);
+  const trio = meanOf(4800, 1200, 0);
 
   // The zone results (SimulationResults, All Zones) and the optimiser agree.
   const summary = summariseConsumableCost({ consumablesUsed: PARTY_USED, hours: 1, pricing: ironPricing() });
@@ -308,4 +224,16 @@ test('audit-11: each character cooks their own; the party rate is the mean of th
   );
   // player3 ate nothing and is absent from the tally; the roster still counts them.
   assert.ok(Math.abs(metrics.consumableSecondsPerHour - trio) < 1e-9);
+});
+
+test('All Zones: one call for many runs gives each run its own summary, and effectiveRateFor of its rates', () => {
+  const pricing = { ...ironPricing({ '/items/marsberry_donut': 0 }), dropCredit: true };
+  const runs = [{ consumablesUsed: USED, hours: 2, players: ['player1'] }, { consumablesUsed: PARTY_USED, hours: 1 }, { consumablesUsed: {}, hours: 3 },
+    { consumablesUsed: USED, hours: 2, players: ['player1'], drops: { deaths: { '/monsters/gobo_chieftain': 40 }, numberOfPlayers: 1 } }];
+  const batch = summariseConsumableCosts(runs.map((run) => ({ ...run, rates: [250, null] })), pricing);
+  for (const [i, run] of runs.entries()) {
+    const { effective, ...summary } = batch[i];
+    assert.deepEqual(summary, summariseConsumableCost({ ...run, pricing }));
+    assert.deepEqual(effective, [effectiveRateFor(250, summary), 0]);
+  }
 });

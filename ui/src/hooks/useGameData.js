@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
+import { isPlayerAbility } from '../engine.js';
 
 // =============================================================================
 // useGameData — game data is imported straight from the engine's bundled
