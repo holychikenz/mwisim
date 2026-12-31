@@ -6,7 +6,7 @@
 // level, a house room, an ability, a loadout …). A piece still equal to that
 // follows the game; any other was edited (or deleted) here and is kept, and named
 // in `imported.kept`. gameChanges lists them as they are made, for LoadoutManager to mark; takeGame gives them up.
-// Framework-free (api/tests).
+// Framework-free (ui/tests).
 // =============================================================================
 import { LEVEL_FIELDS, mergeImportedCharacter, upsertCharacter } from './characterStore.js';
 import { characterToCharacter } from './characterToStore.js';

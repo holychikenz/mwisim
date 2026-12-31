@@ -390,7 +390,7 @@ mod tests {
         assert_eq!([checked(&["--tier=x"], |_| ()), checked(&["--only=nope"], |_| ())], [2, 2]);
     }
 
-    // eval/engine.mjs reproduces runSimulation() bit for bit: the corpus is fed as the product feeds the engine, for a solo and a dungeon party.
+    // evalHarness: eval/engine.mjs reproduces runSimulation() bit for bit. Here: the corpus is fed as the product feeds the engine, for a solo and a dungeon party.
     #[test]
     fn a_case_runs_as_the_product_runs_it() {
         let (mut engine, builds) = (Engine::native().unwrap(), builds().unwrap());

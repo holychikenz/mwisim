@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { GPU_LIMITS, MODEL_TIERS, recommendModel } = await import('../../ui/src/assistant/models.js');
+const { GPU_LIMITS, MODEL_TIERS, recommendModel } = await import('../src/assistant/models.js');
 
 const MiB = 1024 * 1024;
 const gpu = (over = {}) => ({ hasGpu: true, shaderF16: true, ...GPU_LIMITS, maxBufferSize: 1024 * MiB, deviceMemory: 8, ...over });

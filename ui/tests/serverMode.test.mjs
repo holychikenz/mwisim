@@ -1,8 +1,8 @@
 // The test build (/mwisim/test/, VITE_SERVER=test) shares live's origin: its storage is namespaced test::.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { isTestBuild, TEST_BUILD, namespaceStorage } = await import('../../ui/src/utils/serverStorage.js');
-const { snapshotsKeyFor } = await import('../../ui/src/utils/characterSnapshots.js');
+const { isTestBuild, TEST_BUILD, namespaceStorage } = await import('../src/utils/serverStorage.js');
+const { snapshotsKeyFor } = await import('../src/utils/characterSnapshots.js');
 
 const fakeStorage = (entries) => {
   const store = new Map(entries);

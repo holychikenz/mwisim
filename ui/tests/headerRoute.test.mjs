@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { OPT_TARGETS, TARGETS, TOOLS, isTool, supports, toRoute, fromRoute } =
-  await import('../../ui/src/utils/optimizerTarget.js');
+  await import('../src/utils/optimizerTarget.js');
 
 const route = (target, tool, costs = false) => ({ target, tool, costs });
 
@@ -80,7 +80,7 @@ test('tabs: Trial offers Simulate only; Costs offers nothing; tools aim only whe
 });
 
 import { readFileSync } from 'fs';
-const { sealsApply } = await import('../../ui/src/utils/playerBuffs.js');
+const { sealsApply } = await import('../src/utils/playerBuffs.js');
 
 test('a tool added to TOOLS is a tool everywhere the mode is read', (t) => {
   TOOLS.push({ value: 'fakeOpt', label: 'Fake', targets: OPT_TARGETS });

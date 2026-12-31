@@ -571,7 +571,7 @@ mod tests {
         }
     }
 
-    // ---- the engine's run mode, on the seeds and numbers of dungeonRunMode.test.mjs
+    // ---- the engine's run mode, on the seeds and numbers of dungeonRunMode.test.mjs (JavaScript, at 9cfb93a)
 
     fn runs(r: &Value) -> f64 {
         f(&r["dungeonsCompleted"]) + f(&r["dungeonsFailed"])

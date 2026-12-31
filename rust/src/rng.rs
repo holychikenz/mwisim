@@ -1,4 +1,4 @@
-//! mulberry32, bit-identical to api/lib/triggerSearch/rng.js (H5). The whole state is
+//! mulberry32, bit-identical to api/lib/triggerSearch/rng.js, which SCLIRoster seeds (H5). The whole state is
 //! one u32, which is what lets the twin take over a seeded JS stream.
 
 #[derive(Clone, Debug)]

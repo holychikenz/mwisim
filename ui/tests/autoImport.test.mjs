@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { autoImport, gameChanges, gameCharacter, gameVersion, pieceLabel, takeGame } = await import('../../ui/src/utils/autoImport.js');
-const { emptyStore, mergeImportedCharacter, ownMainRef, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter, withAbilities } = await import('../../ui/src/utils/characterStore.js');
-const { GUILD_COMBAT_BUFFS } = await import('../../ui/src/utils/guildBuffs.js');
-const { mergeBridged } = await import('../../ui/src/utils/mwixBridge.js');
+const { autoImport, gameChanges, gameCharacter, gameVersion, pieceLabel, takeGame } = await import('../src/utils/autoImport.js');
+const { emptyStore, mergeImportedCharacter, ownMainRef, resolvePlayer, sanitizeCharacter, setLoadout, splitPlayer, upsertCharacter, withAbilities } = await import('../src/utils/characterStore.js');
+const { GUILD_COMBAT_BUFFS } = await import('../src/utils/guildBuffs.js');
+const { mergeBridged } = await import('../src/utils/mwixBridge.js');
 
 const SKILLS = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
 const loadout = (id, name, sword) => ({ id, name, actionTypeHrid: '/action_types/combat',

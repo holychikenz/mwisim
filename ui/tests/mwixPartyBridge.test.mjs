@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { partyFromBridgePayload, mwixStoreId, mergeBridged, partyBridgeLink } = await import('../../ui/src/utils/mwixBridge.js');
-const { emptyStore, upsertCharacter, createLoadout } = await import('../../ui/src/utils/characterStore.js');
-const { decodeRosterLinkValue } = await import('../../ui/src/utils/rosterBridge.js');
+const { partyFromBridgePayload, mwixStoreId, mergeBridged, partyBridgeLink } = await import('../src/utils/mwixBridge.js');
+const { emptyStore, upsertCharacter, createLoadout } = await import('../src/utils/characterStore.js');
+const { decodeRosterLinkValue } = await import('../src/utils/rosterBridge.js');
 
 const member = (name, attack, shrines) => ({
   name,

@@ -3,13 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { buildGameData, getFood, getDrinks, getAuras, getCombatAbilities } = await import('../../ui/src/hooks/useGameData.js');
-const store = await import('../../ui/src/utils/characterStore.js');
-const { DEFAULT_TRIAL_CONFIG } = await import('../../ui/src/utils/roster.js');
-const { validateArgs } = await import('../../ui/src/assistant/schema.js');
-const { SLOTS, catalog, resolveName } = await import('../../ui/src/assistant/catalog.js');
-const { editPlayer, undoPatch, describeNow } = await import('../../ui/src/assistant/state.js');
-const { REGISTRY, toolSpecs, executeTool } = await import('../../ui/src/assistant/tools.js');
+const { buildGameData, getFood, getDrinks, getAuras, getCombatAbilities } = await import('../src/hooks/useGameData.js');
+const store = await import('../src/utils/characterStore.js');
+const { DEFAULT_TRIAL_CONFIG } = await import('../src/utils/roster.js');
+const { validateArgs } = await import('../src/assistant/schema.js');
+const { SLOTS, catalog, resolveName } = await import('../src/assistant/catalog.js');
+const { editPlayer, undoPatch, describeNow } = await import('../src/assistant/state.js');
+const { REGISTRY, toolSpecs, executeTool } = await import('../src/assistant/tools.js');
 
 const gameData = buildGameData();
 const ctx = { gameData };

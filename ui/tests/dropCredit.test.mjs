@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { MIN_CLOCK_DIVISOR, consumableClass, effectiveRatePerHour } from '../../ui/src/engine.js';
+import { MIN_CLOCK_DIVISOR, consumableClass, effectiveRatePerHour } from '../src/engine.js';
 import {
   BEAR_ZONE_ZEROED,
   buildDropCreditCosts,
@@ -18,8 +18,8 @@ import {
   effectiveHint,
   revertPatch,
   summariseConsumableCost,
-} from '../../ui/src/utils/consumableCosts.js';
-import { formatNetSeconds } from '../../ui/src/utils/triggerOptimizer.js';
+} from '../src/utils/consumableCosts.js';
+import { formatNetSeconds } from '../src/utils/triggerOptimizer.js';
 
 const { default: itemDetailMap } = await import('../../src/combatsimulator/data/itemDetailMap.json', { with: { type: 'json' } });
 

@@ -6,21 +6,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildPlayer } from './builds.mjs';
-import { loadGameData } from '../lib/simulator.js';
-import '../../ui/src/workers/optimizerData.js'; // hands Rust the game data, as in the host
+import { buildPlayer } from '../../api/tests/builds.mjs';
+import { loadGameData } from '../../api/lib/simulator.js';
+import '../src/workers/optimizerData.js'; // hands Rust the game data, as in the host
 import { call } from '../../shared/wasm.js';
-import { runSearch } from '../../ui/src/workers/searchLoop.js';
+import { runSearch } from '../src/workers/searchLoop.js';
 
 // By path (rust/src/optimizer/tools).
 const [loadoutTool, progressTool, abilityTool, swapTool] = ['optimize-loadout', 'optimize-progress', 'optimize-abilities', 'optimize-swaps'];
 const preview = (path, body) => call('optimizer.preview', { path, body, poolSize: 1 }).json;
 
 const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload, nextPartyStep, prunedAfterTurn } =
-  await import('../../ui/src/utils/candidateOptimizer.js');
-const { verdictOf } = await import('../../ui/src/utils/equipmentOptimizer.js');
-const { resolvePlayer } = await import('../../ui/src/utils/characterStore.js');
-const { toPlayerDTO } = await import('../../ui/src/utils/playerDTO.js');
+  await import('../src/utils/candidateOptimizer.js');
+const { verdictOf } = await import('../src/utils/equipmentOptimizer.js');
+const { resolvePlayer } = await import('../src/utils/characterStore.js');
+const { toPlayerDTO } = await import('../src/utils/playerDTO.js');
 
 // ---------------------------------------------------------------------------
 // pure helpers

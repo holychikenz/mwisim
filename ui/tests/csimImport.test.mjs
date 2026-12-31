@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const userscript = require('../../userscript/csim-import.user.js');
-const snaps = await import('../../ui/src/utils/characterSnapshots.js');
+const snaps = await import('../src/utils/characterSnapshots.js');
 
 const FRAME = {
   type: 'init_character_data',
@@ -166,7 +166,7 @@ test('userscriptStatus and the bridge: an empty answer means installed; silence 
   };
   try {
     // A fresh module instance: the earlier bridge test already flipped the shared one.
-    const fresh = await import('../../ui/src/utils/characterSnapshots.js?answered');
+    const fresh = await import('../src/utils/characterSnapshots.js?answered');
     fresh.installSnapshotBridge();
     assert.equal(fresh.hasUserscriptAnswered(), false);
     listeners[0]({ origin: 'https://evil', data: { type: snaps.SNAPSHOT_MESSAGE, snapshots: {} } });
@@ -255,7 +255,7 @@ test('/test/ build gets live-captured characters (test wins on an id clash) and 
   globalThis.GM_getValue = (key, fallback) => gm[key] ?? fallback;
   globalThis.GM_addValueChangeListener = () => {};
   // The test build's Storage: namespaced test:: like serverStorage.js does to Storage.prototype.
-  const { namespaceStorage } = await import('../../ui/src/utils/serverStorage.js');
+  const { namespaceStorage } = await import('../src/utils/serverStorage.js');
   const store = new Map([['csim_character_snapshots', '{"1":{"character":{"id":1,"name":"liveCsim"}}}']]);
   class FakeStorage {
     getItem(k) { return store.get(k) ?? null; }
@@ -271,7 +271,7 @@ test('/test/ build gets live-captured characters (test wins on an id clash) and 
     dispatchEvent: () => {}
   };
   try {
-    const fresh = await import('../../ui/src/utils/characterSnapshots.js?testbuild');
+    const fresh = await import('../src/utils/characterSnapshots.js?testbuild');
     userscript.onCsimPage();
     fresh.installSnapshotBridge();
     for (const m of posted) for (const fn of listeners) fn({ origin: page.location.origin, data: m });

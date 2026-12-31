@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { summariseZoneRun } = await import('../../ui/src/utils/allZones.js');
+const { summariseZoneRun } = await import('../src/utils/allZones.js');
 const { finderVariants, scoreZoneRows, topZones, rankZones, rankFinalists, countRuns, QUICK_HOURS, VERIFY_HOURS, FINALISTS, TOP_N } =
-  await import('../../ui/src/utils/zoneProgress.js');
+  await import('../src/utils/zoneProgress.js');
 const { default: items } = await import('../../src/combatsimulator/data/itemDetailMap.json', { with: { type: 'json' } });
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≈ ${b}`);

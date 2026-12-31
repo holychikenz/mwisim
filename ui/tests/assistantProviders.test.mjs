@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const P = await import('../../ui/src/assistant/providers.js');
+const P = await import('../src/assistant/providers.js');
 
 const KEY = 'sk-test-SECRET-123';
 const tools = [{ name: 'get_state', description: 'Read.', parameters: { type: 'object', properties: {} } }];
@@ -181,7 +181,7 @@ test('11b: past the budget the rounds are fitted as sent, without thinking, so s
 });
 
 test('12: a worker error rejects pending and later calls and reports the death once', { timeout: 2000 }, async () => {
-  const { createLocalClient } = await import('../../ui/src/assistant/localLlm.js');
+  const { createLocalClient } = await import('../src/assistant/localLlm.js');
   const workers = [];
   const posted = [];
   globalThis.Worker = class {

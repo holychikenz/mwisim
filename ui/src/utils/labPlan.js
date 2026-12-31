@@ -2,7 +2,7 @@
 // labPlan — the page's half of the labyrinth tools (Full Run, Lab Builds): which
 // loadout each room gets (the game's own assignment until one is picked here),
 // what a skilling loadout is worth inside the maze, the request the tools take
-// and the loadouts a build search writes back. Framework-free (api/tests).
+// and the loadouts a build search writes back. Framework-free (ui/tests).
 // =============================================================================
 import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../engine.js';
 import { resolvePlayer } from './characterStore';

@@ -1,3 +1,4 @@
+// How fixtures/golden writes a value, for goldenWasm.test.mjs.
 /** A value as JSON text can carry it: the twin's sentinels, and -0. Sets and Maps become arrays. */
 export function encode(v) {
   if (v === undefined) return '@undefined';

@@ -21,8 +21,8 @@ globalThis.localStorage = {
   clear: () => __store.clear()
 };
 
-const { SNAPSHOT_MESSAGE, snapshotsFromMessage } = await import('../../ui/src/utils/characterSnapshots.js');
-const { characterToCharacter } = await import('../../ui/src/utils/characterToStore.js');
+const { SNAPSHOT_MESSAGE, snapshotsFromMessage } = await import('../src/utils/characterSnapshots.js');
+const { characterToCharacter } = await import('../src/utils/characterToStore.js');
 const {
   LOADOUT_KEYS,
   resolvePlayer,
@@ -32,15 +32,15 @@ const {
   sanitizeLoadout,
   deleteCharacter,
   mergeImportedCharacter
-} = await import('../../ui/src/utils/characterStore.js');
+} = await import('../src/utils/characterStore.js');
 const {
   migrateLegacyLoadouts,
   fingerprintCharacter,
   LEGACY_LOADOUTS_KEY,
   ORPHAN_MARKER_KEY
-} = await import('../../ui/src/utils/orphanMigration.js');
-const { ownsShrines } = await import('../../ui/src/utils/guildBuffs.js');
-const { toPlayerDTO } = await import('../../ui/src/utils/playerDTO.js');
+} = await import('../src/utils/orphanMigration.js');
+const { ownsShrines } = await import('../src/utils/guildBuffs.js');
+const { toPlayerDTO } = await import('../src/utils/playerDTO.js');
 
 const SMACK_TRIGGERS = [{ dependencyHrid: '/combat_trigger_dependencies/self' }];
 

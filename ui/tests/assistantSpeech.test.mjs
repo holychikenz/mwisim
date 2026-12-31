@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { pickSpeechEngine, speechErrorMessage } = await import('../../ui/src/assistant/speech.js');
+const { pickSpeechEngine, speechErrorMessage } = await import('../src/assistant/speech.js');
 
 const F = function () {};
 const whisperBits = { MediaRecorder: F, navigator: { mediaDevices: { getUserMedia: F } }, AudioContext: F, Worker: F, WebAssembly: {} };

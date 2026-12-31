@@ -40,15 +40,15 @@ const {
   TRIGGER_MEMORY_MARKER_KEY,
   talismansForSlot,
   withTalisman
-} = await import('../../ui/src/utils/characterStore.js');
+} = await import('../src/utils/characterStore.js');
 const {
   deleteLoadoutEverywhere,
   deleteCharacterEverywhere,
   renameLoadoutEverywhere
-} = await import('../../ui/src/utils/refRepair.js');
-const { ownsShrines } = await import('../../ui/src/utils/guildBuffs.js');
-const { toPlayerDTO } = await import('../../ui/src/utils/playerDTO.js');
-const { exportFormatToPlayer, playerToExportFormat } = await import('../../ui/src/utils/importSet.js');
+} = await import('../src/utils/refRepair.js');
+const { ownsShrines } = await import('../src/utils/guildBuffs.js');
+const { toPlayerDTO } = await import('../src/utils/playerDTO.js');
+const { exportFormatToPlayer, playerToExportFormat } = await import('../src/utils/importSet.js');
 
 const TRIGGER = { dependencyHrid: '/combat_trigger_dependencies/self' };
 const SWORD = { itemHrid: '/items/cheese_sword', enhancementLevel: 4 };
@@ -606,8 +606,8 @@ test('legacy trigger memory: a set exported before the [] rule loses its unslott
 });
 
 test('finding 11: re-saving what another tab saved writes the same text, so two tabs cannot ping-pong', async () => {
-  const { loadSession, saveSession, SESSION_KEY } = await import('../../ui/src/utils/session.js');
-  const { loadGuildTrialState, saveGuildTrialState, GUILD_TRIAL_KEY } = await import('../../ui/src/utils/roster.js');
+  const { loadSession, saveSession, SESSION_KEY } = await import('../src/utils/session.js');
+  const { loadGuildTrialState, saveGuildTrialState, GUILD_TRIAL_KEY } = await import('../src/utils/roster.js');
   localStorage.clear();
   // One round: an un-normalised blob (no ids, no counts, a partial config) settles after the first re-save.
   const settles = (key, raw, resave) => {
@@ -637,8 +637,8 @@ test('finding 11: re-saving what another tab saved writes the same text, so two 
 });
 
 test('a future-version session or trial blob reports incompatible, so another tab\'s copy is not taken', async () => {
-  const { loadSession, SESSION_KEY } = await import('../../ui/src/utils/session.js');
-  const { loadGuildTrialState, GUILD_TRIAL_KEY } = await import('../../ui/src/utils/roster.js');
+  const { loadSession, SESSION_KEY } = await import('../src/utils/session.js');
+  const { loadGuildTrialState, GUILD_TRIAL_KEY } = await import('../src/utils/roster.js');
   localStorage.clear();
   localStorage.setItem(SESSION_KEY, JSON.stringify({ schemaVersion: 99, party: {} }));
   localStorage.setItem(GUILD_TRIAL_KEY, JSON.stringify({ schemaVersion: 99, roster: [] }));
@@ -647,9 +647,9 @@ test('a future-version session or trial blob reports incompatible, so another ta
 });
 
 test('an older build never writes over a newer build\'s saved data; older and corrupt blobs are still overwritten', async () => {
-  const { saveSession, SESSION_KEY, SESSION_VERSION } = await import('../../ui/src/utils/session.js');
-  const { saveGuildTrialState, GUILD_TRIAL_KEY, TRIAL_SCHEMA_VERSION } = await import('../../ui/src/utils/roster.js');
-  const { CHARACTERS_KEY, SCHEMA_VERSION } = await import('../../ui/src/utils/characterStore.js');
+  const { saveSession, SESSION_KEY, SESSION_VERSION } = await import('../src/utils/session.js');
+  const { saveGuildTrialState, GUILD_TRIAL_KEY, TRIAL_SCHEMA_VERSION } = await import('../src/utils/roster.js');
+  const { CHARACTERS_KEY, SCHEMA_VERSION } = await import('../src/utils/characterStore.js');
   const saves = [
     [SESSION_KEY, SESSION_VERSION, () => saveSession({ party: {} })],
     [GUILD_TRIAL_KEY, TRIAL_SCHEMA_VERSION, () => saveGuildTrialState({ roster: [] })],

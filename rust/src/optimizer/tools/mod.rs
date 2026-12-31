@@ -46,10 +46,6 @@ fn tool_of(path: &str) -> Option<Tool> {
     })
 }
 
-pub fn knows(path: &str) -> bool {
-    tool_of(path).is_some()
-}
-
 /// An answer that is not a run: an HTTP status and a body.
 #[derive(Debug)]
 pub struct Reply {

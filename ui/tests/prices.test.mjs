@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { saleValue, matchSnapshotId, ironTarget, ironComputeKey, shownIronCharacter, staleIronCharacter } = await import('../../ui/src/utils/prices.js');
+const { saleValue, matchSnapshotId, ironTarget, ironComputeKey, shownIronCharacter, staleIronCharacter } = await import('../src/utils/prices.js');
 
 const PRICES = {
   '/items/rainbow_milk': { ask: 100, bid: 80, vendor: 5 },
@@ -24,7 +24,7 @@ test('audit-13: a market sale nets 96%, except coin, chests and vendor-only item
 });
 
 test('audit-18: formatValue rounds the total before splitting it', async () => {
-  const { formatValue } = await import('../../ui/src/utils/prices.js');
+  const { formatValue } = await import('../src/utils/prices.js');
   assert.equal(formatValue(119.6, 'seconds'), '2m 0s');
   assert.equal(formatValue(3599.6, 'seconds'), '1h 0m');
   assert.equal(formatValue(7170, 'seconds'), '2h 0m');
@@ -37,7 +37,7 @@ test('audit-18: formatValue rounds the total before splitting it', async () => {
 });
 
 // Following the main character with the iron source (hooks/usePrices.js): keyed on game characterId.
-const { valuationStamp } = await import('../../ui/src/utils/characterSnapshots.js');
+const { valuationStamp } = await import('../src/utils/characterSnapshots.js');
 const SNAPS = { 42: { character: { id: 42, name: 'HolyChikenz' } }, 7: { character: { id: 7, name: 'alt' } } };
 
 test('matchSnapshotId: by game id only when main has one; by name only without', () => {
@@ -95,7 +95,7 @@ test('ironComputeKey: unchanged stamp none, stamp change or missing cache recomp
 });
 
 test('shownIronCharacter: the target, else the cached character while an option, else the first', async () => {
-  const { snapshotOptions } = await import('../../ui/src/utils/characterSnapshots.js');
+  const { snapshotOptions } = await import('../src/utils/characterSnapshots.js');
   const opts = snapshotOptions({ ...SNAPS, 1: {} }); // a nameless snapshot is not an option
   assert.equal(shownIronCharacter('42', '7', opts), '42');
   assert.equal(shownIronCharacter(null, '42', opts), '42');
@@ -146,7 +146,7 @@ test('staleIronCharacter: compares ids, reports the cached name', () => {
 });
 
 test('snapshotOptions: id values, in-game name labels, nameless snapshots skipped', async () => {
-  const { snapshotOptions } = await import('../../ui/src/utils/characterSnapshots.js');
+  const { snapshotOptions } = await import('../src/utils/characterSnapshots.js');
   assert.deepEqual(snapshotOptions({ ...SNAPS, 9: {} }), [{ value: '7', label: 'alt' }, { value: '42', label: 'HolyChikenz' }]);
   assert.deepEqual(snapshotOptions(null), []);
 });

@@ -513,7 +513,7 @@ pub fn rush_that_lasts(seconds_at: impl Fn(&str, u32) -> f64, options: &RunOptio
     (low <= MAX_FLOOR).then_some(low)
 }
 
-/// api/tests/labyrinthTools.test.mjs, each under its old title; fixtures/golden/labyrinth.jsonl holds the exact numbers.
+/// The labyrinth tests of the JavaScript (labyrinthTools.test.mjs at 9cfb93a), each under its old title; fixtures/golden/labyrinth.jsonl holds the exact numbers.
 #[cfg(test)]
 mod tests {
     use super::*;

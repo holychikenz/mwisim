@@ -14,15 +14,8 @@
 // depending on which button was pressed.
 //
 // The result lands on the DTO as `extraBuffs`, which its consumers concatenate
-// onto their shared list: ui/src/workers/simWorker.js (both cases), api/lib/simulator.js
-// `runSimulation`, and the optimiser's jobs and trigger bounds.
-//
-// ONE consumer deliberately does not: `runGuildTrialSimulation` in
-// api/lib/simulator.js still OVERWRITES `extraBuffs`, because SCLIRoster folds
-// shrines in around that overwrite and pins it by a test in that repo. The
-// comment at that line has the detail. Nothing in csim reaches it — the browser
-// trial path is ui/src/workers/simWorker.js, which does concat — but a reader counting
-// consumers deserves to know the set is not uniform.
+// onto their shared list: the engine (rust/src/lib.rs), and so every run, trial, optimiser
+// job and trigger bound.
 // =============================================================================
 import { resolveGuildBuffs, resolveUnitShrineBuffs } from './guildBuffs';
 import { isTool } from './optimizerTarget';

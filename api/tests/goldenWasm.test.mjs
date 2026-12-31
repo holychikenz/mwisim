@@ -1,5 +1,5 @@
 // fixtures/golden, recorded from the JavaScript that rust/ replaces, against the wasm build: bit for bit, key order included.
-// rust/src/golden_tests.rs does the same natively. tools/golden/pending.json lists what is not ported yet, for both.
+// rust/src/golden_tests.rs does the same natively.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,12 +9,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { withSeed } from './determinism.mjs';
+import { encode } from './encode.mjs';
 import { runGuildTrialSimulation } from '../lib/simulator.js';
 import { wasmBackend } from '../lib/twin/wasm.mjs';
 import { checkPlayerDto } from '../lib/unitDetails.js';
 import { reviveTwinResult, runTwin, twinZoneRequest } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm, loadData } from '../../shared/wasm.js';
-import { encode } from '../../tools/golden/encode.mjs';
 import { clampPoolSize } from '../../ui/src/workers/poolCore.js';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
@@ -36,7 +36,7 @@ const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEn
 
 /** What is more than one call: runs on a seeded stream, and the JavaScript entry points that are left. */
 const runners = {
-  // As rust/src/golden_tests.rs `run_simulation`: the limits, then the engine.
+  // The JavaScript runSimulation, as rust/src/golden_tests.rs `run_simulation`: the limits, then the engine.
   'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => {
     const { players, zone, extra = {}, guildBuffs = [] } = options;
     const limits = call('dungeon.runLimits', options);
@@ -60,23 +60,21 @@ const runners = {
   'optimizer.job': (args) => wasm.call('optimizer.job', args),
 };
 
-const pending = json('tools/golden/pending.json');
-const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input
+const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json' && !f.endsWith('.md')); // builds.json is input
 const lines = (file) => readFileSync(join(ROOT, 'fixtures/golden', file), 'utf8').trimEnd().split('\n');
-/** What pending.json calls a line: its file, then its function, a tool's path, or the module of its constants. An entry there is the beginning of the lines that are not ported. */
-const nameOf = (file, { fn, args }) => `${file} ${{ constants: `constants ${args.module}`, 'optimizer.plan': args.path }[fn] ?? fn}`;
-const isPending = (name) => pending.some((p) => name.startsWith(p));
 
-test('every entry of the pending list still names a golden', () => {
-  const names = files.flatMap((file) => (file.endsWith('.jsonl') ? lines(file).map((line) => nameOf(file, JSON.parse(line))) : [file]));
-  assert.deepEqual(pending.filter((p) => !names.some((name) => name.startsWith(p))), []);
+test('every golden is there, and none is left out', () => {
+  assert.deepEqual(files.sort(), [
+    ...['cli', 'dungeon', 'jobs', 'js', 'labyrinth', 'math', 'optimizer', 'plan', 'roi', 'score', 'shared'].map((name) => `${name}.jsonl`),
+    ...['abilities', 'equipment', 'lab-build', 'lab-run', 'loadout', 'progress', 'swaps', 'triggers'].map((name) => `tool-${name}.json`),
+    'trial.jsonl',
+  ]);
 });
 
-for (const file of files.filter((f) => f.endsWith('.jsonl') && !isPending(f))) {
+for (const file of files.filter((f) => f.endsWith('.jsonl'))) {
   test(`golden ${file}`, async () => {
     for (const [i, line] of lines(file).entries()) {
       const { fn, args, ...want } = JSON.parse(line);
-      if (isPending(nameOf(file, { fn, args }))) continue;
       let got;
       try {
         got = { value: encode(await (runners[fn] ?? ((given) => call(fn, expand(given))))(reviveTwinResult(args))) };
@@ -140,7 +138,7 @@ async function replay({ dtos }, path, { body, start, common, batches, frames, re
   assert.equal(asked, batches.length, 'batches');
 }
 
-for (const file of files.filter((f) => f.startsWith('tool-') && !isPending(f))) {
+for (const file of files.filter((f) => f.startsWith('tool-'))) {
   const tool = file.slice('tool-'.length, -'.json'.length);
   const recorded = json(`fixtures/golden/${file}`);
   for (const run of recorded.runs) test(`golden ${file}: ${run.name}`, () => replay(recorded, tool.startsWith('lab-') ? tool : `optimize-${tool}`, run));

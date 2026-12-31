@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { isEnabled, ROBOBURBLE_ENABLED } = await import('../../ui/src/assistant/enabled.js');
+const { isEnabled, ROBOBURBLE_ENABLED } = await import('../src/assistant/enabled.js');
 
 test('Roboburble is hidden unless VITE_ROBOBURBLE is exactly "true"', () => {
   assert.equal(ROBOBURBLE_ENABLED, false);

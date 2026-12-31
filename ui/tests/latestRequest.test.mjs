@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { createLatestGate } = await import('../../ui/src/utils/latestRequest.js');
+const { createLatestGate } = await import('../src/utils/latestRequest.js');
 
 test('audit-16: a superseded request is no longer the latest; the newest is', () => {
   const next = createLatestGate();

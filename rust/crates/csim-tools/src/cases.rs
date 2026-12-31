@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(cases.len(), 29);
     }
 
-    // evalHarness: eval:check runs the builds of bench/builds.mjs, with the triggers of the current game data. The slots and the triggers are copies of the game's:
+    // evalHarness: eval:check runs the recorded builds, with the triggers of the current game data. The slots and the triggers are copies of the game's:
     // after a refresh that moves one, correct fixtures/golden/builds.json (and fixtures/twin/builds.json, a part of it) and record again.
     #[test]
     fn the_builds_are_current_game_data() {

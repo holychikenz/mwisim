@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { runAgent } = await import('../../ui/src/assistant/agent.js');
+const { runAgent } = await import('../src/assistant/agent.js');
 
 const call = (id, name, args = {}) => ({ id, name, args });
 function scripted(replies) {

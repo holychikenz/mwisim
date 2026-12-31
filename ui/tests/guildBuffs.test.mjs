@@ -1,6 +1,6 @@
 // =============================================================================
 // Guild expansion parity (game patch 7/13/2026).
-// Run: cd api && node --import ./register-loader.js --test tests/guildBuffs.test.mjs
+// Run: cd ui && node --import ../api/register-loader.js --test tests/guildBuffs.test.mjs
 //
 // Three things under test:
 //
@@ -25,20 +25,20 @@ import assert from 'node:assert/strict';
 import { existsSync as wasmBuilt } from 'node:fs';
 
 const wasmSkip = !wasmBuilt(new URL('../../rust/pkg/csim_twin_bg.wasm', import.meta.url)) && 'wasm engine not built';
-const { playerDetails } = await import('../lib/unitDetails.js');
-const { buildPlayer } = await import('./builds.mjs');
+const { playerDetails } = await import('../../api/lib/unitDetails.js');
+const { buildPlayer } = await import('../../api/tests/builds.mjs');
 const {
   resolveGuildBuffs,
   resolveGuildBuildingBuffs,
   describeShrines,
   GUILD_COMBAT_BUFFS,
   GUILD_COMBAT_BUILDINGS,
-} = await import('../../ui/src/utils/guildBuffs.js');
-const { shrineLevelsFrom } = await import('../../ui/src/utils/characterToStore.js');
+} = await import('../src/utils/guildBuffs.js');
+const { shrineLevelsFrom } = await import('../src/utils/characterToStore.js');
 const {
   convertDropsToCredits,
   pickHighestTierConversion,
-} = await import('../../ui/src/utils/guildCredits.js');
+} = await import('../src/utils/guildCredits.js');
 
 const FORCE = '/guild_buffs/force_combat';
 const SPIRIT = '/guild_buffs/spirit_combat';

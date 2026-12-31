@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { withLevelGapDebuff, combatLevel } = await import('../../ui/src/utils/combatLevel.js');
+const { withLevelGapDebuff, combatLevel } = await import('../src/utils/combatLevel.js');
 
 const lv = (n) => ({ staminaLevel: n, intelligenceLevel: n, attackLevel: n, defenseLevel: n, meleeLevel: n, rangedLevel: n, magicLevel: n });
 

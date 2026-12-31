@@ -1,6 +1,6 @@
 // =============================================================================
 // Per-player buffs.
-// Run: cd api && node --import ./register-loader.js --test tests/perPlayerBuffs.test.mjs
+// Run: cd ui && node --import ../api/register-loader.js --test tests/perPlayerBuffs.test.mjs
 //
 // Guild shrines are bought per MEMBER and seals are equipped per CHARACTER, so
 // neither is a property of the party. They used to be two party-wide knobs in
@@ -8,7 +8,7 @@
 // copies of one person's purchases. They now ride on each player's DTO as
 // `extraBuffs`, and every consumer concatenates that tail onto its shared list.
 //
-// The thing under test is therefore not "a buff applies" — buffStacking.test.mjs
+// The thing under test is therefore not "a buff applies" — rust/src/unit.rs
 // covers that — but that TWO PLAYERS IN ONE PARTY CAN DIFFER. That is the whole
 // feature, and it is the property an accidental `= extraBuffs` overwrite
 // anywhere in the chain would silently destroy. In the engine:
@@ -19,10 +19,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
+const { SEAL_OPTIONS, resolveSealBuffs } = await import('../src/engine.js');
 
-const { resolvePlayerExtraBuffs } = await import('../../ui/src/utils/playerBuffs.js');
-const { exportFormatToPlayer, playerToExportFormat } = await import('../../ui/src/utils/importSet.js');
+const { resolvePlayerExtraBuffs } = await import('../src/utils/playerBuffs.js');
+const { exportFormatToPlayer, playerToExportFormat } = await import('../src/utils/importSet.js');
 
 const SPIRIT = '/guild_buffs/spirit_combat';
 const DAMAGE_SEAL = '/items/seal_of_damage';
@@ -146,7 +146,7 @@ test('a set that states guildShrines round-trips it', () => {
 
 // audit2-4: seals are "Only effective outside of Labyrinth and Guild Trial".
 test('audit2-4: seals apply on a zone run and nowhere labyrinth- or trial-shaped', async () => {
-  const { sealsApply } = await import('../../ui/src/utils/playerBuffs.js');
+  const { sealsApply } = await import('../src/utils/playerBuffs.js');
   assert.equal(sealsApply({ simMode: 'zone' }), true);
   assert.equal(sealsApply({ simMode: 'zone', mazeContext: true }), false);
   assert.equal(sealsApply({ mazeContext: false }), true, 'All Zones sweep');

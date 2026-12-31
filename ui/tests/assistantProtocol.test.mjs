@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { buildSystemPrompt, parseToolCalls, toLocalMessages, estimateTokens, fitHistory } =
-  await import('../../ui/src/assistant/protocol.js');
-const { toolSpecs } = await import('../../ui/src/assistant/tools.js');
+  await import('../src/assistant/protocol.js');
+const { toolSpecs } = await import('../src/assistant/tools.js');
 
 const NAMES = ['adjust_enhancement', 'get_state', 'set_zone'];
 

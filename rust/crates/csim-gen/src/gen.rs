@@ -177,7 +177,7 @@ mod tests {
         assert!(render(&collect().unwrap()) == committed, "rust/src/generated.rs is stale: run ./build.sh gen");
     }
 
-    // rustTables: the stat lists are tools/engineTables.json, in order
+    // rustTables: the stat lists are engineTables.json, in order
     #[test]
     fn the_stat_lists_are_those_of_engine_tables() {
         let (t, tables) = (collect().unwrap(), engine_tables().unwrap());

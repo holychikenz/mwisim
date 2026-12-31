@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { createPreviewClient } = await import('../../ui/src/workers/previewClient.js');
+const { createPreviewClient } = await import('../src/workers/previewClient.js');
 
 class FakeHost extends EventTarget {
   posted = [];

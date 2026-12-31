@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { fetchMarginalCost, costScanRows } = await import('../../ui/src/utils/enhancementCosts.js');
+const { fetchMarginalCost, costScanRows } = await import('../src/utils/enhancementCosts.js');
 
 // +3 → +4. Cheapest plan for +4 protects from 3 (900); for +3 alone it protects
 // from 2 (500), but under the +4 plan (protect at 3) +3 costs 600.

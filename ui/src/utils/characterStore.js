@@ -20,7 +20,7 @@
 // FRAMEWORK-FREE ON PURPOSE. No React, no Mantine, no import.meta.env, and
 // `localStorage` is touched ONLY inside function bodies — never at module
 // scope — so node's test runner can import this file directly (see
-// api/tests/characterStore.test.mjs).
+// ui/tests/characterStore.test.mjs).
 // =============================================================================
 
 export const SCHEMA_VERSION = 2;
