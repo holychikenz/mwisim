@@ -1,0 +1,47 @@
+// fixtures/golden, recorded from the JavaScript that rust/ replaces, against the wasm build: bit for bit, key order included.
+// rust/src/golden_tests.rs does the same natively. tools/golden/pending.json lists what is not ported yet, for both.
+
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import * as trialLadder from '../../shared/trialLadder.js';
+import { reviveTwinResult } from '../../shared/twinEngine.js';
+import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
+import { encode } from '../../tools/golden/encode.mjs';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const json = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+const DATA = 'src/combatsimulator/data';
+
+await initWasm();
+ensureCatalog(Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)])));
+
+const pending = json('tools/golden/pending.json');
+const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input
+
+test('the pending list names golden files only', () => assert.deepEqual(pending.filter((f) => !files.includes(f)), []));
+
+for (const file of files.filter((f) => !pending.includes(f))) {
+  test(`golden ${file}`, () => {
+    for (const [i, line] of readFileSync(join(ROOT, 'fixtures/golden', file), 'utf8').trimEnd().split('\n').entries()) {
+      const { fn, args, ...want } = JSON.parse(line);
+      let got;
+      try {
+        got = { value: encode(call(fn, reviveTwinResult(args))) };
+      } catch (e) {
+        got = { error: e.message, errorKind: e.name, ...(e.status !== undefined && { status: e.status, extra: encode(e.extra) }) };
+      }
+      assert.equal(JSON.stringify(got), JSON.stringify(want), `${file}:${i + 1} ${fn}`);
+    }
+  });
+}
+
+test('the trial ladder is the same in both languages', () => assert.deepEqual(call('constants', { module: 'trialLadder' }), { ...trialLadder }));
+
+test('a failed call throws its own kind of error', () => {
+  assert.throws(() => call('nope'), { name: 'Error', message: /no function "nope"/ });
+  assert.throws(() => call('js.numStr'), TypeError);
+});

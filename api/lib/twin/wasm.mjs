@@ -23,8 +23,8 @@ export const wasmTestHooks = { loads: 0, trapNextRun: false };
 async function load() {
   if (wasm) return wasm;
   if (!existsSync(join(PKG, 'csim_twin_bg.wasm'))) throw new Error('csim wasm engine not built: run ./build.sh wasm');
-  // The glue memoises its instance per module, so a re-instantiation needs a fresh module copy.
-  const url = pathToFileURL(join(PKG, 'csim_twin.js')).href + (wasmTestHooks.loads ? `?instance=${wasmTestHooks.loads}` : '');
+  // The glue memoises its instance per module: a copy of its own keeps a trap here away from shared/wasm.js, and each reload needs a fresh one.
+  const url = `${pathToFileURL(join(PKG, 'csim_twin.js')).href}?instance=${wasmTestHooks.loads + 1}`;
   const mod = await import(url);
   const t0 = performance.now();
   mod.initSync({ module: readFileSync(join(PKG, 'csim_twin_bg.wasm')) });

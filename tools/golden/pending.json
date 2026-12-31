@@ -1,0 +1,20 @@
+[
+  "cli.jsonl",
+  "dungeon.jsonl",
+  "jobs.jsonl",
+  "labyrinth.jsonl",
+  "optimizer.jsonl",
+  "plan.jsonl",
+  "roi.jsonl",
+  "score.jsonl",
+  "shared.jsonl",
+  "tool-abilities.json",
+  "tool-equipment.json",
+  "tool-lab-build.json",
+  "tool-lab-run.json",
+  "tool-loadout.json",
+  "tool-progress.json",
+  "tool-swaps.json",
+  "tool-triggers.json",
+  "trial.jsonl"
+]

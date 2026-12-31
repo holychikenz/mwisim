@@ -63,7 +63,7 @@ export function reviveTwinResult(v) {
   return v;
 }
 
-const ERROR_KINDS = { Error, TypeError, RangeError };
+export const ERROR_KINDS = { Error, TypeError, RangeError };
 
 // An error with no `rngState` is a refusal made before or mid-run with the stream state
 // unknown: the seeded stream cannot be continued truthfully, so any further seeded twin

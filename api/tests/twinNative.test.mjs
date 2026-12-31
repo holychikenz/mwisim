@@ -118,7 +118,7 @@ test('a run far longer than the stall limit is kept alive by its heartbeats', { 
   }
 });
 
-test('a malformed selftest line gets an ok:false reply and the child keeps serving', { skip }, async () => {
+test('a malformed selftest line gets an ok:false reply and the child keeps serving, function calls too', { skip }, async () => {
   const data = fileURLToPath(new URL('../../src/combatsimulator/data', import.meta.url));
   const c = spawn(NATIVE_BIN, ['serve', '--data', data], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: c.stdout })[Symbol.asyncIterator]();
@@ -131,6 +131,9 @@ test('a malformed selftest line gets an ok:false reply and the child keeps servi
     }
     const { value } = await lines.next();
     assert.equal(JSON.parse(value.slice(2)).ok, true);
+    c.stdin.write('5 {"call":{"fn":"js.numStr","args":{"xs":[0.5]}}}\n6 {"call":x\n'); // a function call (rust/src/api.rs), and a broken one
+    assert.equal((await lines.next()).value, '5 {"ok":true,"value":["0.5"]}');
+    assert.match((await lines.next()).value, /^6 \{"ok":false/);
   } finally {
     c.stdin.end();
   }

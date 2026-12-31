@@ -10,10 +10,19 @@ extern "C" {
     /// The host `Math.pow`, so wasm sees exactly the numbers V8 does (H2).
     #[wasm_bindgen(js_namespace = Math, js_name = pow)]
     pub fn host_pow(x: f64, y: f64) -> f64;
+    #[wasm_bindgen(js_namespace = Math, js_name = exp)]
+    pub fn host_exp(x: f64) -> f64;
+    #[wasm_bindgen(js_namespace = Math, js_name = log)]
+    pub fn host_log(x: f64) -> f64;
+    #[wasm_bindgen(js_namespace = Math, js_name = log10)]
+    pub fn host_log10(x: f64) -> f64;
+    #[wasm_bindgen(js_namespace = Math, js_name = sin)]
+    pub fn host_sin(x: f64) -> f64;
 }
 
 thread_local! {
     static DATA: RefCell<Option<GameData>> = const { RefCell::new(None) };
+    static SESSION: RefCell<crate::api::Session> = RefCell::default();
 }
 
 /// The data files as one object keyed by base name (shared/twinEngine.js TWIN_DATA_NAMES).
@@ -40,6 +49,12 @@ pub fn run(request: &str, on_progress: Option<js_sys::Function>) -> String {
         let progress: Option<&mut dyn FnMut(f64)> = if on_progress.is_some() { Some(&mut cb) } else { None };
         crate::run(data, request, progress)
     })
+}
+
+/// One function call (api.rs); most need no `load_data`.
+#[wasm_bindgen]
+pub fn call(request: &str) -> String {
+    DATA.with(|d| SESSION.with(|s| crate::api::call(d.borrow().as_ref(), &mut s.borrow_mut(), request)))
 }
 
 #[wasm_bindgen]

@@ -3,7 +3,9 @@
 //! One JSON request in, one JSON response out; see shared/twinEngine.js.
 
 pub mod ability;
+pub mod api;
 pub mod buff;
+pub mod catalog;
 pub mod consumable;
 pub mod data;
 pub mod equipment;
@@ -32,6 +34,8 @@ pub const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/combatsi
 pub mod wasm;
 
 // A unit test, not tests/: an integration test rebuilds this cdylib with panic=unwind onto the same filename.
+#[cfg(test)]
+mod golden_tests;
 #[cfg(test)]
 mod item_values_tests;
 #[cfg(test)]

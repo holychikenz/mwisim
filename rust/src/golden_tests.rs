@@ -1,0 +1,61 @@
+//! fixtures/golden against `api::call`, natively. api/tests/goldenWasm.test.mjs does the same on wasm, bit for bit.
+
+use crate::api::{self, Session};
+use crate::catalog::Catalog;
+use crate::test_support::read;
+use serde_json::{json, Value};
+
+/// std's exp, log and sin differ from V8's in the last bits; only what comes from them gets a tolerance.
+fn tolerance(name: &str, field: &str) -> f64 {
+    const FROM_LOGS: [&str; 5] = ["tCritical", "marginOfError", "confidence", "perLevelMargin", "marginPct"];
+    if name.starts_with("math.") {
+        1e-14
+    } else if field == "pValue" || FROM_LOGS.iter().any(|f| field.starts_with(f)) {
+        1e-12
+    } else {
+        0.0
+    }
+}
+
+/// The path of the first difference, key order included.
+fn differs(name: &str, field: &str, got: &Value, want: &Value) -> Option<String> {
+    match (got, want) {
+        (Value::Object(g), Value::Object(w)) => {
+            if !g.keys().eq(w.keys()) {
+                return Some(format!("keys {:?}, want {:?}", g.keys().collect::<Vec<_>>(), w.keys().collect::<Vec<_>>()));
+            }
+            g.iter().zip(w.values()).find_map(|((k, g), w)| differs(name, k, g, w).map(|d| format!(".{k}{d}")))
+        }
+        (Value::Array(g), Value::Array(w)) if g.len() == w.len() => g.iter().zip(w).enumerate().find_map(|(i, (g, w))| differs(name, field, g, w).map(|d| format!("[{i}]{d}"))),
+        (Value::Number(_), Value::Number(_)) | (Value::Number(_), Value::String(_)) => {
+            let (g, w) = (got.as_f64()?, api::number(want).unwrap_or(f64::NAN));
+            let scale = if name.starts_with("math.") { w.abs().max(1.0) } else { w.abs() };
+            (g.to_bits() != w.to_bits() && !((g - w).abs() <= tolerance(name, field) * scale)).then(|| format!(": {g:?}, want {w:?}"))
+        }
+        _ => (got != want).then(|| format!(": {got}, want {want}")),
+    }
+}
+
+#[test]
+fn every_ported_golden() {
+    let pending: Vec<String> = serde_json::from_str(&read("tools/golden/pending.json")).unwrap();
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/golden");
+    let mut files: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    files.retain(|f| f != "builds.json" && !pending.contains(f)); // builds.json is input
+    assert!(!files.is_empty());
+    let mut session = Session { catalog: Catalog::from_dir(crate::DATA_DIR).unwrap() };
+    let mut wrong = Vec::new();
+    for file in files {
+        for (i, line) in read(&format!("fixtures/golden/{file}")).lines().enumerate() {
+            let want: Value = serde_json::from_str(line).unwrap();
+            let name = want["fn"].as_str().unwrap();
+            let reply: Value = serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": want["args"] }).to_string())).unwrap();
+            let bad = match want.get("error") {
+                None => reply.get("value").map_or(Some(format!(": {reply}")), |got| differs(name, "", got, &want["value"])),
+                Some(_) => ["error", "errorKind", "status", "extra"].iter().find_map(|k| (reply.get(k) != want.get(k)).then(|| format!(": {reply}"))),
+            };
+            wrong.extend(bad.map(|d| format!("{file}:{} {name}{d}", i + 1)));
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong[..wrong.len().min(20)].join("\n"));
+}
