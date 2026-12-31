@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { CONSUMABLE_CLASS as CLASS, MIN_CLOCK_DIVISOR, effectiveRatePerHour } from '../../ui/src/engine.js';
+import { MIN_CLOCK_DIVISOR, consumableClass, effectiveRatePerHour } from '../../ui/src/engine.js';
 import { rankResults, scoreSimResult } from '../lib/triggerSearch/score.js';
 import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import {
@@ -156,7 +156,7 @@ test('the breakdown says when the floor binds, and the hint under an effective r
 
 test('the Costs page lists what one character is expected to receive, consumables only, most credit first', () => {
   const rows = describeDropCredit(DROPS, pricing(), 'player1');
-  assert.ok(rows.every((row) => CLASS.has(row.hrid)));
+  assert.ok(rows.every((row) => consumableClass().has(row.hrid)));
   assert.equal(rows[0].hrid, '/items/sugar');
   assert.equal(rows[0].creditPerHour, 1200);
   assert.equal(rows.find((row) => row.hrid === '/items/apple_gummy').creditPerHour, 300);
@@ -173,7 +173,7 @@ test('Revert puts back only what is still the preset\'s 0: a later edit wins, th
 
 test('the bear preset zeroes sugar and the low gummies, real consumables all, and keeps the useful ones', () => {
   assert.deepEqual(BEAR_ZONE_ZEROED, ['/items/sugar', '/items/gummy', '/items/apple_gummy', '/items/orange_gummy']);
-  for (const hrid of BEAR_ZONE_ZEROED) assert.ok(CLASS.has(hrid), hrid);
+  for (const hrid of BEAR_ZONE_ZEROED) assert.ok(consumableClass().has(hrid), hrid);
   for (const kept of ['plum', 'peach', 'dragon_fruit', 'star_fruit']) {
     assert.ok(itemDetailMap[`/items/${kept}_gummy`], kept);
     assert.equal(BEAR_ZONE_ZEROED.includes(`/items/${kept}_gummy`), false);

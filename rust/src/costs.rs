@@ -6,7 +6,7 @@
 //! rate is the mean of the members'. Drop credit sets a member's own expected drops against their own eating.
 
 use crate::api::{entries, num, number_or_zero, to_number};
-use crate::drops::expected_drops;
+use crate::drops::expected_amounts;
 use crate::js::{self, OrderedMap};
 use serde_json::{Map, Value};
 
@@ -162,12 +162,12 @@ pub fn consumable_class_hrids(item_detail_map: &Value, action_detail_map: &Value
     hrids
 }
 
-/// The production each player's own expected drops ([`expected_drops`]) stand in for, `{ player: seconds }` over the run, at
+/// The production each player's own expected drops ([`expected_amounts`]) stand in for, `{ player: seconds }` over the run, at
 /// `credit_costs`, `{ item: seconds each }`.
 pub fn drop_credit_seconds(sim: &Value, monsters: &Value, credit_costs: &Value, players: &[String]) -> Value {
     let own = |player: &String| {
-        let drops = expected_drops(sim, monsters, &Value::Null, player);
-        drops.iter().filter_map(|d| known_cost(credit_costs.get(&d.item_hrid)).map(|each| each * d.amount)).fold(0.0, |sum, s| sum + s)
+        let drops = expected_amounts(sim, monsters, player);
+        drops.iter().filter_map(|(item, amount)| known_cost(credit_costs.get(*item)).map(|each| each * amount)).fold(0.0, |sum, s| sum + s)
     };
     players.iter().map(|player| (player.clone(), num(own(player)))).collect::<Map<_, _>>().into()
 }

@@ -22,10 +22,10 @@ fn or(v: Option<&Value>, default: f64) -> f64 {
     if js::truthy(n) { n } else { default }
 }
 
-/// `sim`: a SimResult, of which it reads deaths, isDungeon, the four per-player multipliers, difficultyTier and
-/// numberOfPlayers. `monsters` and `items` are the game's detail maps; without `items` a drop is named after its hrid.
-/// Most valuable first. A dungeon gives none: its loot is in the chests, which are not modelled.
-pub fn expected_drops(sim: &Value, monsters: &Value, items: &Value, player_hrid: &str) -> Vec<Drop> {
+/// How many of each item, in the order the monsters' tables name them. `sim`: a SimResult, of which it reads deaths,
+/// isDungeon, the four per-player multipliers, difficultyTier and numberOfPlayers. `monsters`: the game's detail map.
+/// A dungeon gives none: its loot is in the chests, which are not modelled.
+pub fn expected_amounts<'a>(sim: &Value, monsters: &'a Value, player_hrid: &str) -> Vec<(&'a str, f64)> {
     if monsters.is_null() || truthy(sim.get("isDungeon")) {
         return Vec::new();
     }
@@ -35,7 +35,7 @@ pub fn expected_drops(sim: &Value, monsters: &Value, items: &Value, player_hrid:
     let tier = or(sim.get("difficultyTier"), 0.0);
     let party = or(sim.get("numberOfPlayers"), 1.0);
 
-    let mut found: Vec<(&str, f64)> = Vec::new();
+    let mut found: Vec<(&'a str, f64)> = Vec::new();
     for (monster_hrid, deaths) in entries(sim.get("deaths")) {
         if monster_hrid.starts_with("player") {
             continue;
@@ -70,7 +70,12 @@ pub fn expected_drops(sim: &Value, monsters: &Value, items: &Value, player_hrid:
             }
         }
     }
-    let mut drops: Vec<Drop> = found
+    found
+}
+
+/// [`expected_amounts`] with each item's name and price from the game's `items` (without it, named after its hrid), most valuable first.
+pub fn expected_drops(sim: &Value, monsters: &Value, items: &Value, player_hrid: &str) -> Vec<Drop> {
+    let mut drops: Vec<Drop> = expected_amounts(sim, monsters, player_hrid)
         .into_iter()
         .map(|(hrid, amount)| {
             let item = items.get(hrid);

@@ -132,6 +132,15 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             let row = |d: drops::Drop| json!({ "itemHrid": d.item_hrid, "name": d.name, "amount": num(d.amount), "sellPrice": num(d.sell_price) });
             Ok(drops::expected_drops(of(&args, "simResult"), &monsters, &items, player).into_iter().map(row).collect())
         }
+        // For each of `runs`, how many of each of `itemHrids` one player is expected to get.
+        "drops.expectedAmounts" => {
+            let (monsters, player, wanted) = (map(session, &args, "monsters", "combatMonsterDetailMap")?, text(&args, "playerHrid")?, strings(args.get("itemHrids"), "itemHrids")?);
+            let row = |run: &Value| -> Value {
+                let amounts = drops::expected_amounts(run, &monsters, player);
+                wanted.iter().map(|item| num(amounts.iter().find(|(hrid, _)| hrid == item).map_or(0.0, |(_, amount)| *amount))).collect()
+            };
+            Ok(list(&args, "runs")?.iter().map(row).collect())
+        }
         "drops.calculateDropsPerHour" => {
             let rows = list(&args, "drops")?.iter().map(|d| d.as_object().cloned().ok_or_else(|| wrong("drops", "objects"))).collect::<Result<_, _>>()?;
             Ok(drops::drops_per_hour(rows, to_number(args.get("simulatedTimeNs"))).into_iter().map(Value::Object).collect())

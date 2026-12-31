@@ -19,8 +19,8 @@
 // =============================================================================
 
 import {
-  CONSUMABLE_CLASS,
   MIN_CLOCK_DIVISOR,
+  consumableClass,
   consumableTimeShare,
   dropsPerHour,
   effectiveNetRatePerHour,
@@ -248,7 +248,7 @@ export function effectiveHint(cost) {
 export function buildDropCreditCosts(pricing) {
   if (!pricing?.dropCredit || !secondsPrices(pricing)) return null;
   const costs = {};
-  for (const hrid of CONSUMABLE_CLASS) {
+  for (const hrid of consumableClass()) {
     const { effective } = resolveItemCost(hrid, pricing);
     if (effective != null) costs[hrid] = effective;
   }
@@ -268,7 +268,7 @@ export function buildDropCreditCosts(pricing) {
 export function describeDropCredit(simResult, pricing, playerHrid) {
   if (!(Number(simResult?.simulatedTime) > 0)) return [];
   return dropsPerHour(simResult, playerHrid)
-    .filter((drop) => CONSUMABLE_CLASS.has(drop.itemHrid))
+    .filter((drop) => consumableClass().has(drop.itemHrid))
     .map(({ itemHrid, name, perHour }) => {
       const cost = resolveItemCost(itemHrid, pricing);
       return { ...cost, name, roles: [], usedBy: [], perHour, creditPerHour: perHour * (cost.effective ?? 0) };

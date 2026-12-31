@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { summariseZoneRun } = await import('../../ui/src/utils/allZones.js');
-const { finderVariants, scoreZoneRow, topZones, rankZones, rankFinalists, countRuns, QUICK_HOURS, VERIFY_HOURS, FINALISTS, TOP_N } =
+const { finderVariants, scoreZoneRows, topZones, rankZones, rankFinalists, countRuns, QUICK_HOURS, VERIFY_HOURS, FINALISTS, TOP_N } =
   await import('../../ui/src/utils/zoneProgress.js');
 const { itemDetailMap: items } = await import('../../shared/dataProvider.js');
 
@@ -23,7 +23,7 @@ test('summariseZoneRun: per-skill experience and the combo variant', () => {
 });
 
 // ---------------------------------------------------------------------------
-// scoreZoneRow
+// scoreZoneRows
 // ---------------------------------------------------------------------------
 
 // An alligator drops one Scratch book in a hundred.
@@ -37,6 +37,8 @@ const progressRows = (attack = 0.001) => [
   { id: 'ability:a', label: 'A', kind: 'ability', bookHrid: '/items/scratch', pctPerBook: 0.0004 },
   { id: 'ability:b', label: 'B', kind: 'ability', bookHrid: null, pctPerBook: null },
 ];
+
+const scoreZoneRow = (row, ...job) => scoreZoneRows([row], ...job)[0];
 
 test('scoreZoneRow: XP and books per hour, in Progress currency', () => {
   const s = scoreZoneRow(zoneRow(), progressRows(), 'player1');
@@ -57,6 +59,19 @@ test('scoreZoneRow: XP and books per hour, in Progress currency', () => {
   near(dungeon.progressPerHour, 0.0013, 'dungeon: XP only');
   assert.equal(dungeon.xpPerHour, 1000499.5);
   assert.equal(dungeon.parts.find((p) => p.id === 'ability:a').perHour, 0);
+});
+
+test('scoreZoneRows: a whole pass in one call, each row scored as on its own', (t) => {
+  const books = [...progressRows(), { id: 'ability:c', label: 'C', kind: 'ability', bookHrid: '/items/scratch', pctPerBook: 0.0001 },
+    { id: 'ability:d', label: 'D', kind: 'ability', bookHrid: '/items/vampirism', pctPerBook: 0.0003 }];
+  const pass = [zoneRow({ error: 'boom' }), zoneRow(), null, zoneRow({ difficultyTier: 3, deaths: { '/monsters/vampire': 700, '/monsters/alligator': 20 } }),
+    zoneRow({ hours: 0 }), zoneRow({ deaths: {} }), zoneRow({ isDungeon: true }), zoneRow({ numberOfPlayers: 3 })];
+  const alone = pass.map((row) => scoreZoneRow(row, books, 'player1'));
+  assert.deepEqual(alone.map((s) => s && [s.parts[2].perHour > 0, s.parts[5].perHour > 0]),
+    [null, [true, false], null, [true, true], null, [false, false], [false, false], [true, false]]);
+  const calls = t.mock.method(JSON, 'parse').mock; // a call into Rust parses one reply
+  assert.deepEqual(scoreZoneRows(pass, books, 'player1'), alone);
+  assert.equal(calls.callCount(), 1);
 });
 
 test('rankZones / countRuns: a stopped pass ranks what it has; failed runs are counted, not ranked', () => {
