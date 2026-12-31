@@ -24,7 +24,7 @@ import { call } from '../../shared/wasm.js';
 const { MONSTER_ABILITIES } = call('constants', { module: 'abilities' });
 
 const { abilityDetailMap, abilitySlotsLevelRequirementList, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
-  combatTriggerDependencyDetailMap } = await import('../../shared/dataProvider.js');
+  combatTriggerDependencyDetailMap } = await import('./data.js');
 
 /** What the tool can vary: each slot by DTO index, and the cast order. */
 export const COORDINATES = ['s0', 's1', 's2', 's3', 's4', 'order'];

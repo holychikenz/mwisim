@@ -11,7 +11,7 @@ import { COORDINATES, bestSwap, candidatesAt, estimateSwapDescent, swapContext, 
 import { prepareSwapRun, runSwapSearch } from '../lib/tools/swaps.js';
 import { costTables } from '../lib/optimizerTool.js';
 
-const { itemDetailMap } = await import('../../shared/dataProvider.js');
+const { itemDetailMap } = await import('../lib/data.js');
 
 const I = (name) => `/items/${name}`;
 const E = (slot) => `/equipment_types/${slot}`;

@@ -273,7 +273,7 @@ async function trial({ js, put, player }) {
   const stats = await js('shared/guildTrialStats.js');
   const on = calls(put, 'trial', stats);
   const { trial: play, withSeed } = await engine(js);
-  await constants(put, 'guildTrialStats', stats);
+  await constants(put, 'guildTrialStats', 'SELF_UPKEEP_SOURCES' in stats ? stats : (await js('shared/wasm.js')).call('constants', { module: 'guildTrialStats' }));
   const five = ['tank', 'healer', 'melee', 'ranged', 'magic'].map((b, i) => player(b, 200, i + 1));
   const badger = (seed, more) => play(seed, { players: five, trialHrid: '/guild_combat/badger', startTier: 100, trialOptions: {}, attackDetail: 'summary', ...more });
   const results = [await badger(1), await badger(2), await badger(3, { trialHrid: '/guild_combat/swarm', startTier: 110 }), await badger(4, { players: [player('bare', 1)], attackDetail: undefined })];

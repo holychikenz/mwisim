@@ -15,7 +15,7 @@ const ROOT = new URL('../../', import.meta.url);
 const skip = !existsSync(fileURLToPath(new URL('rust/pkg/csim_twin_bg.wasm', ROOT))) && 'wasm engine not built';
 
 const { playerDetails, monsterDetails, checkPlayerDto } = await import('../lib/unitDetails.js');
-const dp = await import('../../shared/dataProvider.js');
+const { loadGameData } = await import('../lib/simulator.js');
 const { buildCrateBuffs, buildExtraBuffs, buildLabUpgradeBuffs, knownCrates } = await import('../lib/target.js');
 const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 const { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL, resolveGuildBuffs } = await import('../../ui/src/utils/guildBuffs.js');
@@ -33,7 +33,7 @@ for (const k of LAB_CASES) evalBuilds.add(`${k.build}|${k.level}`);
 for (const name of Object.keys(BUILDS)) evalBuilds.add(`${name}|100`);
 for (const key of evalBuilds) {
   const [name, level] = key.split('|');
-  dtos.push(toCsimPlayer(BUILDS[name], { level: Number(level), index: 1, items: dp.itemDetailMap, abilityData: dp.abilityDetailMap }));
+  dtos.push(toCsimPlayer(BUILDS[name], { level: Number(level), index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') }));
 }
 const labFixtures = readdirSync(new URL('fixtures/lab/', ROOT))
   .filter((f) => f.endsWith('.json'))
@@ -44,13 +44,13 @@ for (const fx of labFixtures) dtos.push(fx.player.dto);
 // Every house room at 8, every achievement, and per-player shrines + seals on the DTO.
 const loaded = (dto) => ({
   ...dto,
-  houseRooms: Object.fromEntries(Object.keys(dp.houseRoomDetailMap).map((h) => [h, 8])),
-  achievements: Object.fromEntries(Object.keys(dp.achievementDetailMap).map((h) => [h, true])),
+  houseRooms: Object.fromEntries(Object.keys(loadGameData('houseRoomDetailMap')).map((h) => [h, 8])),
+  achievements: Object.fromEntries(Object.keys(loadGameData('achievementDetailMap')).map((h) => [h, true])),
   extraBuffs: resolveGuildBuffs(Object.fromEntries(GUILD_COMBAT_BUFFS.map((b) => [b.hrid, MAX_GUILD_BUFF_LEVEL])))
     .concat(resolveSealBuffs(SEAL_OPTIONS.map((o) => o.value))),
 });
 // No live zone has had buffs since the Dragon patch, so fall back to none.
-const zoneBuffs = Object.values(dp.actionDetailMap).find((a) => a.combatZoneInfo && a.buffs?.length)?.buffs ?? [];
+const zoneBuffs = Object.values(loadGameData('actionDetailMap')).find((a) => a.combatZoneInfo && a.buffs?.length)?.buffs ?? [];
 const VARIANTS = [
   ['bare', (d) => d, [], []],
   ['zone buffs', (d) => d, zoneBuffs, []],
@@ -75,7 +75,7 @@ test('player_details answers ok on every fixture build, with and without buffs',
 
 test('monster_details answers ok at every tier and at labyrinth room levels', { skip }, () => {
   const list = [];
-  for (const hrid of Object.keys(dp.combatMonsterDetailMap)) {
+  for (const hrid of Object.keys(loadGameData('combatMonsterDetailMap'))) {
     for (let t = 0; t <= 5; t++) list.push({ hrid, difficultyTier: t, roomLevel: 0 });
     for (const roomLevel of [20, 60, 100, 150, 250, 400]) list.push({ hrid, difficultyTier: 0, roomLevel });
   }

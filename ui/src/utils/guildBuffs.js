@@ -8,7 +8,7 @@
 // build), hence the relevant combat entries are inlined here.
 //
 // Each buff carries per-level bonus fields (ratioBoostLevelBonus /
-// flatBoostLevelBonus). The engine does NOT read those: worker.js hands the
+// flatBoostLevelBonus). The engine does NOT read those: simWorker.js hands the
 // finished objects straight to CombatUnit.addPermanentBuff, which consumes the
 // finished `ratioBoost` / `flatBoost` values directly (it never constructs a
 // levelled Buff). So the UI must fold the shrine level into finished values

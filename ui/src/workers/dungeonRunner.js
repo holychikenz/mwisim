@@ -1,5 +1,5 @@
 // Dungeon runs and zone repeats over Workers: message plumbing around rust/src/dungeon_runs.rs, which plans the split and merges the
-// results. src/multiWorker.js runs these over a pool, hooks/useSimulation.js over one worker when it has none. Await initWasm() first.
+// results. multiWorker.js runs these over a pool, hooks/useSimulation.js over one worker when it has none. Await initWasm() first.
 import { call } from '../../../shared/wasm.js';
 
 /** Runs per worker, at most one shard per core. */
@@ -33,7 +33,7 @@ export async function runDungeonRunsSerial({ totalRuns, maxRunDurationNs, runBat
 
 /**
  * A planet zone's Workers field: `count` independent simulations of message.simulationTimeLimit, spread over `workers`
- * (src/worker.js instances, one simulation at a time each) and merged, so 16 runs of 100 h read as one of 1600 h. Each worker
+ * (simWorker.js instances, one simulation at a time each) and merged, so 16 runs of 100 h read as one of 1600 h. Each worker
  * has its own Math.random, and runs that share one continue its stream: no two repeat. onProgress gets the overall fraction.
  */
 export async function runZoneRepeats({ count, workers, message, onProgress }) {
@@ -44,7 +44,7 @@ export async function runZoneRepeats({ count, workers, message, onProgress }) {
   let next = 0;
   let failed = false;
   await Promise.all(workers.slice(0, count).map(async (worker) => {
-    // maxRuns: undefined keeps worker.js in hours mode.
+    // maxRuns: undefined keeps simWorker.js in hours mode.
     const run = workerBatchRunner(worker, message);
     // One failure fails the whole: the other workers start nothing new.
     while (next < count && !failed) {
@@ -63,7 +63,7 @@ export async function runZoneRepeats({ count, workers, message, onProgress }) {
 }
 
 /**
- * A runBatch for runDungeonRunsSerial: each batch is one `start_simulation` message with `maxRuns: n` on `worker` (a src/worker.js
+ * A runBatch for runDungeonRunsSerial: each batch is one `start_simulation` message with `maxRuns: n` on `worker` (a simWorker.js
  * Worker, or anything with postMessage/onmessage), one at a time. `message` is the rest of that message.
  */
 export function workerBatchRunner(worker, message) {

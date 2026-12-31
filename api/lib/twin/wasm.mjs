@@ -1,6 +1,6 @@
 // =============================================================================
 // The wasm twin backend for Node: the same `wasm-pack --target web` package the
-// browser worker loads (src/twinWasm.js), instantiated synchronously, with the
+// browser worker loads (ui/src/workers/twinWasm.js), instantiated synchronously, with the
 // data files handed over as text (no parse/stringify on the JS side).
 // =============================================================================
 

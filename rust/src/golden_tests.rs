@@ -73,6 +73,25 @@ fn run_simulation(session: &mut Session, args: &Value) -> Value {
     json!({ "value": as_js_reads(&reply["simResult"]) })
 }
 
+/// api/lib/simulator.js runGuildTrialSimulation on a seeded stream. It refuses a count below 1 itself.
+fn run_guild_trial(session: &mut Session, args: &Value) -> Option<Value> {
+    let options = &args["options"];
+    options["iterations"].as_u64().filter(|n| *n > 0)?;
+    let mut ask = |name: &str, args: &Value| -> Value { serde_json::from_str::<Value>(&api::call(None, session, &json!({ "fn": name, "args": args }).to_string())).unwrap()["value"].take() };
+    let mut trial = json!({ "trialHrid": options["trialHrid"], "participantCount": options.get("participantCount").cloned().unwrap_or_else(|| json!(options["players"].as_array().unwrap().len())) });
+    trial.as_object_mut().unwrap().extend(options.get("startTier").map(|tier| ("startTier".to_string(), tier.clone())));
+    let request = json!({ "kind": "trial", "players": options["players"], "partyBuffs": ask("buffs.buildCommunityBuffs", options), "guildTrial": trial,
+        "iterations": options["iterations"], "attackDetail": "summary", "reply": "summaries", "rngState": args["seed"] });
+    let mut reply: Value = serde_json::from_str(&crate::run(data(), &request.to_string(), None)).unwrap();
+    if reply["ok"] == false {
+        return Some(reply);
+    }
+    let summaries = reply["simResults"].take();
+    let mut opts = options.get("aggregateOptions").cloned().unwrap_or_else(|| json!({}));
+    opts["startTier"] = options["startTier"].clone();
+    Some(json!({ "value": { "aggregate": ask("trial.aggregateTrialResults", &json!({ "summaries": summaries, "opts": opts })), "summaries": summaries } }))
+}
+
 #[test]
 fn every_ported_golden() {
     let pending: Vec<String> = serde_json::from_str(&read("tools/golden/pending.json")).unwrap();
@@ -88,6 +107,9 @@ fn every_ported_golden() {
             let name = want["fn"].as_str().unwrap();
             let reply = if name == "dungeon.runSimulation" {
                 run_simulation(&mut session, &want["args"])
+            } else if name == "trial.runGuildTrialSimulation" {
+                let Some(reply) = run_guild_trial(&mut session, &want["args"]) else { continue };
+                reply
             } else {
                 serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap()
             };

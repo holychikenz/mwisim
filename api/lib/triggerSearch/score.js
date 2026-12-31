@@ -30,10 +30,8 @@
 
 import * as wasm from '../../../shared/wasm.js';
 import { dropInputs } from '../../../shared/twinEngine.js';
-
-const { sumDamageToEnemies } = await import('../../../shared/guildTrialStats.js');
 // Drop credit reads every kill's drop table (rust/src/drops.rs).
-const { combatMonsterDetailMap } = await import('../../../shared/dataProvider.js');
+import { combatMonsterDetailMap } from '../data.js';
 
 /** Nanoseconds in an hour. Same constant as api/cli.js:14 and App.jsx:50. */
 export const ONE_HOUR_NS = 60 * 60 * 1e9;
@@ -275,7 +273,7 @@ export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCo
   const perHour = (value) => (hours > 0 ? value / hours : 0);
 
   // manaUsed is populated unconditionally for every player, so its keys are the
-  // canonical roster — the same trick extractTrialSummary uses.
+  // canonical roster — as in rust/src/trial_stats.rs.
   const playerHrids = Object.keys(simResult?.manaUsed || {});
   const playerHridSet = new Set(playerHrids);
 
@@ -292,10 +290,7 @@ export function scoreSimResult(simResult, { consumableCosts = null, dropCreditCo
     for (const amount of Object.values(bySkill || {})) experience += Number(amount) || 0;
   }
 
-  let damage = 0;
-  for (const hrid of playerHrids) {
-    damage += sumDamageToEnemies(simResult?.attacks, hrid, playerHridSet);
-  }
+  const damage = engine.call('trial.damageByPlayer', { attacks: simResult?.attacks, players: playerHrids }).reduce((a, b) => a + b, 0);
 
   // CONSUMABLE USAGE. Essential, not decorative: the objective is encounters per
   // hour, and eating more often costs that metric nothing while costing the player

@@ -36,7 +36,7 @@
 // =============================================================================
 
 const { combatTriggerConditionDetailMap, combatTriggerComparatorDetailMap, combatTriggerDependencyDetailMap } =
-  await import('../../../shared/dataProvider.js');
+  await import('../data.js');
 
 /**
  * The seven searchable conditions, keyed by hrid.

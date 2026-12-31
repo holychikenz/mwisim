@@ -41,7 +41,7 @@
 // =============================================================================
 
 const { itemDetailMap, enhancementLevelTotalMultiplierTable } = await import(
-  '../../../shared/dataProvider.js'
+  '../data.js'
 );
 
 /**

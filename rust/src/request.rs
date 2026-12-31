@@ -207,6 +207,9 @@ pub struct Request {
     /// ({damage, hits, misses}, all any reader takes from the histogram).
     #[serde(default)]
     pub attack_detail: Option<String>,
+    /// Trial requests only: "summaries" answers with trial_stats.rs `extract_trial_summary` of each run in place of its SimResult.
+    #[serde(default)]
+    pub reply: Option<String>,
 }
 
 /// `player_details` / `monster_details`: derived stats only, no simulation.

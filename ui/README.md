@@ -6,13 +6,13 @@ only frontend.
 ## Architecture
 
 ```
-ui/src/hooks/useSimulation.js ──▶ new Worker(../../src/worker.js)
+ui/src/hooks/useSimulation.js ──▶ new Worker(../workers/simWorker.js)
 ui/src/hooks/useGameData.js  ──▶ imports ../../src/combatsimulator/data/*.json
 ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim-dto.js
 ```
 
 - **No server required.** The engine runs in a browser Web Worker using
-  the `src/worker.js` message protocol (`start_simulation` /
+  the `src/workers/simWorker.js` message protocol (`start_simulation` /
   `simulation_progress` / `simulation_result` / `simulation_error`).
 - **The optimisers** (Triggers, Gear, Loadout, Abilities, Progress, Swaps) run
   the API's own tools (`api/lib/tools/*.js`) in the browser:
@@ -23,7 +23,7 @@ ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim
   buffs, All Zones, Run), left rail (party + per-player config), main area
   (results dashboard with tabs).
 - **All Zones** sweeps every zone/tier combination in a pool of workers
-  (`src/workers/allZonesWorker.js`, one `src/worker.js` shard per
+  (`src/workers/allZonesWorker.js`, one `src/workers/simWorker.js` shard per
   combination) and ranks them by XP/h and effective encounters/hour. See
   [../ALL-ZONES.md](../ALL-ZONES.md).
 - **"Load my character"** re-imports a stored character from its game snapshot
@@ -31,7 +31,7 @@ ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim
   themselves (`src/utils/autoImport.js`; off in the settings menu): what was edited or deleted here is kept, and
   party slots are not touched. The member sheet marks each edited loadout and has a button to take the game's version.
 - **Iron item times** are computed locally: the snapshot goes through the Rust valuation
-  (`rust/crates/mwi-econ`, wasm `item_values`) in a `src/worker.js` job. Needs `./build.sh wasm`.
+  (`rust/crates/mwi-econ`, wasm `item_values`) in a `src/workers/simWorker.js` job. Needs `./build.sh wasm`.
 
 ## Commands
 

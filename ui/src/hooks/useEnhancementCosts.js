@@ -27,7 +27,7 @@ const CALL_TIMEOUT_MS = 20_000;
  * call timing out kills the worker, rejects the call in flight, and fails every later one.
  */
 function enhanceWorker(character, signal) {
-  const worker = new Worker(new URL('../../../src/worker.js', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('../workers/simWorker.js', import.meta.url), { type: 'module' });
   const text = JSON.stringify(character);
   let fail = null; // rejects the call in flight
   let dead = null; // why the worker was killed; every later call fails with it at once

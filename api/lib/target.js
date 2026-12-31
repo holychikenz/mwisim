@@ -30,7 +30,7 @@
 // =============================================================================
 
 const { labyrinthCrateDetailMap, combatMonsterDetailMap, actionDetailMap } =
-  await import('../../shared/dataProvider.js');
+  await import('./data.js');
 
 /** Room levels the UI offers. Clamped rather than rejected — see normaliseTarget. */
 export const MIN_ROOM_LEVEL = 1;

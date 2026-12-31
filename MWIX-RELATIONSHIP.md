@@ -1,8 +1,7 @@
 # csim ↔ MWIX
 
 > **The JS engine is gone** (docs/engine-retirement/PLAN.md, 2d): `src/combatsimulator/`
-> now holds only `data/` and four re-export stubs (`dataProvider`, `simSettings`,
-> `guildTrialStats`, `trialLadder`). cowstuff froze its vendored `_vendor/csim-core.js`;
+> now holds only `data/`. cowstuff froze its vendored `_vendor/csim-core.js`;
 > `tampermonkey/build-csim.py` must read csim at `380b32e` or earlier. The layout below
 > is historical.
 

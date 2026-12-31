@@ -21,7 +21,7 @@
 import { MAX_ENHANCEMENT_LEVEL } from './equipmentScan/candidates.js';
 import { descentWorkload } from './descent.js';
 
-const { itemDetailMap } = await import('../../shared/dataProvider.js');
+const { itemDetailMap } = await import('./data.js');
 
 const SLOT_LABELS = Object.fromEntries([['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hands', 'Hands'],
   ['main_hand', 'Main Hand'], ['two_hand', 'Two Hand'], ['off_hand', 'Off Hand'], ['back', 'Back'], ['neck', 'Neck'],

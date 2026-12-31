@@ -21,7 +21,7 @@
 #   gen          regenerate rust/src/generated.rs
 #   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns, or fails with no rust/pkg)
 #   lint         eslint in ui/
-#   test         api unit tests
+#   test         api and ui tests
 #   check        api test + sim:check + eval:check + twin-quick (what CI runs)
 #   all          everything above
 #   rust         cargo build + test of the Rust twin (rust/) and test of rust/crates/mwi-econ; needs a Rust toolchain

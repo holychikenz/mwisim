@@ -14,7 +14,7 @@ import { call } from '../../../shared/wasm.js';
 
 const { LAB_MONSTERS, LAB_SKILLS, SHORT_RUNS, XP_PER_ROOM_LEVEL } = call('constants', { module: 'labyrinth' });
 const floorLevels = (floor) => call('lab.floorLevels', { floor });
-const { combatStyleDetailMap } = await import('../../../shared/dataProvider.js');
+const { combatStyleDetailMap } = await import('../data.js');
 
 const CANCELLED = 'Full run cancelled';
 const LOWEST = floorLevels(1)[0];

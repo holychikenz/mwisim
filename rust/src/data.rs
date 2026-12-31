@@ -1,4 +1,4 @@
-//! Game data (dataProvider.js + data/*.json). Only the fields the engine reads;
+//! Game data (src/combatsimulator/data/*.json). Only the fields the engine reads;
 //! unknown fields are skipped. A missing number deserialises to NaN, which is
 //! how `undefined` behaves in every arithmetic and comparison the engine does.
 

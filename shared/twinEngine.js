@@ -4,6 +4,11 @@
 // worker both import it; the backend (native child process or wasm) is
 // registered by the caller.
 //
+// It stays JavaScript because it is about a JavaScript global: SCLIRoster seeds
+// Math.random before it calls csim (api/lib/triggerSearch/rng.js) and expects the
+// engine to draw from that stream. It can go once SCLIRoster passes a seed to
+// Rust's `run` instead, and csim's own callers do (the optimiser does from S5).
+//
 // The twin TAKES OVER THE JS RANDOM STREAM rather than being given a seed:
 // under a seeded Math.random (api/lib/determinism.mjs mulberry32, whose whole
 // state is one u32 behind `.state()`), it continues the exact stream and the
@@ -11,7 +16,7 @@
 // Unseeded, the twin is seeded from one Math.random() draw.
 // =============================================================================
 
-let backend = null; // set by the caller (api/lib/twin/index.mjs, src/worker.js)
+let backend = null; // set by the caller (api/lib/twin/index.mjs, ui/src/workers/simWorker.js)
 export const setTwinBackend = (b) => { backend = b; };
 export const getTwinBackend = () => backend;
 
@@ -36,7 +41,7 @@ export const TWIN_DATA_NAMES = [
 /**
  * The twin's request shapes, written once; every seam builds its request here.
  * `attackDetail: 'summary'` asks for { damage, hits, misses } per attacks cell in place of the per-value
- * histogram: a faster run and a far smaller result, for a caller that only totals (sumDamageToEnemies).
+ * histogram: a faster run and a far smaller result, for a caller that only totals (trial_stats.rs sum_damage_to_enemies).
  */
 const detail = (attackDetail) => (attackDetail ? { attackDetail } : {});
 export const twinZoneRequest = ({ players, partyBuffs = [], zone, simulationTimeLimit, runLimits, totalRuns, attackDetail }) =>
@@ -50,9 +55,9 @@ export const twinLabRequest = ({ players, partyBuffs = [], labyrinth, simulation
   ({ kind: 'labyrinth', players, partyBuffs, labyrinth, simulationTimeLimit, ...(runLimits ? { runLimits } : {}), ...detail(attackDetail) });
 /** One simulate() job: a zone when `zone` is set, else a labyrinth room. */
 export const twinRunRequest = ({ zone, labyrinth, ...rest }) => (zone ? twinZoneRequest({ zone, ...rest }) : twinLabRequest({ labyrinth, ...rest }));
-/** With `iterations`, the twin runs that many trials on one stream and resolves to an array of SimResults. */
-export const twinTrialRequest = ({ players, partyBuffs = [], trialHrid, startTier, participantCount, trialOptions, iterations, attackDetail }) =>
-  ({ kind: 'trial', players, partyBuffs, guildTrial: { trialHrid, startTier, participantCount: participantCount ?? players.length, trialOptions }, ...(iterations !== undefined ? { iterations } : {}), ...detail(attackDetail) });
+/** With `iterations`, the twin runs that many trials on one stream and resolves to an array of SimResults; `reply: 'summaries'` asks for a summary of each instead. */
+export const twinTrialRequest = ({ players, partyBuffs = [], trialHrid, startTier, participantCount, trialOptions, iterations, attackDetail, reply }) =>
+  ({ kind: 'trial', players, partyBuffs, guildTrial: { trialHrid, startTier, participantCount: participantCount ?? players.length, trialOptions }, ...(iterations !== undefined ? { iterations } : {}), ...detail(attackDetail), ...(reply ? { reply } : {}) });
 
 // The values JSON cannot carry, spelled as canonical() spells them.
 const SENTINELS = new Map([['@undefined', undefined], ['@NaN', NaN], ['@Infinity', Infinity], ['@-Infinity', -Infinity]]);

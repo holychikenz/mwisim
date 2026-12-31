@@ -24,7 +24,7 @@
 // =============================================================================
 
 const { monsterDetails, playerDetails } = await import('../unitDetails.js');
-const { actionDetailMap } = await import('../../../shared/dataProvider.js');
+const { actionDetailMap } = await import('../data.js');
 const { buildCrateBuffs } = await import('../target.js');
 
 /** Fallback when a zone cannot be resolved. Matches the peer's 10000. */

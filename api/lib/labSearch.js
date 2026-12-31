@@ -17,7 +17,7 @@ const { DEFAULT_SUPPLIES, LAB_MONSTERS, MAX_FLOOR, ROOM_SECONDS, TORCH_PRESERVE 
 const floorLevels = (floor) => call('lab.floorLevels', { floor });
 const meetsTarget = (target, options) => call('lab.meetsTarget', { target, options });
 const roomsAtLevel = (level, rushFloor) => call('lab.roomsAtLevel', { level, rushFloor });
-const { abilityDetailMap, itemDetailMap } = await import('../../shared/dataProvider.js');
+const { abilityDetailMap, itemDetailMap } = await import('./data.js');
 
 export const clamp = (value, fallback, min, max) => {
   const n = Number(value);

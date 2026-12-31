@@ -1,5 +1,7 @@
-import { runTrialIterations } from "../shared/guildTrialRuns.js";
-import { setTwinBackend, runTwin, twinRunRequest } from "../shared/twinEngine.js";
+// One job per message on this worker's own wasm engine: a zone or labyrinth simulation, a shard of a guild trial, iron item
+// values, or enhancement costs. Messages: hooks/useSimulation.js, hooks/usePrices.js, hooks/useEnhancementCosts.js.
+import { runTrialIterations } from "../../../shared/guildTrialRuns.js";
+import { setTwinBackend, runTwin, twinRunRequest } from "../../../shared/twinEngine.js";
 import { loadWasmTwin } from "./twinWasm.js";
 
 onmessage = async function (event) {

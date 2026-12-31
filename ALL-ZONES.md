@@ -47,7 +47,7 @@ HeaderControls ──"All Zones"──▶ AllZonesModal        (grid: rows = zon
                                       │ Run sweep
                                       ▼
 App.handleRunAllZones ──▶ useAllZones ──▶ workers/allZonesWorker.js   (pool)
-                                                   │  N × new Worker(src/worker.js)
+                                                   │  N × new Worker(workers/simWorker.js)
                                                    ▼
                               summariseZoneRun(simResult) per combination
                                                    │  streamed, one row at a time
@@ -184,7 +184,7 @@ in without re-running anything.
 |---|---|
 | `ui/src/utils/zones.js` | Zone taxonomy: what is simulable, tier ceilings, hrid coercion |
 | `ui/src/utils/allZones.js` | Combination keys, run summarisation, estimate, persistence (worker-safe) |
-| `ui/src/workers/allZonesWorker.js` | The pool: one `src/worker.js` shard per combination |
+| `ui/src/workers/allZonesWorker.js` | The pool: one `ui/src/workers/simWorker.js` shard per combination |
 | `ui/src/hooks/useAllZones.js` | Worker lifecycle, progress, buffered row streaming, watchdog, cancel, the swept party (`meta.playerHrids`); `run({ onDone })` gets every row when the pool finishes |
 | `ui/src/utils/zoneProgress.js` | The zone finder's variants, Progress-currency score and ranking (not worker-safe: imports `engine.js`, the page's wasm) |
 | `ui/src/hooks/useZoneFinder.js` | The zone finder's two passes, on a `useAllZones` pool of its own |

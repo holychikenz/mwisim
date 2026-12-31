@@ -27,7 +27,7 @@ import { existsSync as wasmBuilt } from 'node:fs';
 const wasmSkip = !wasmBuilt(new URL('../../rust/pkg/csim_twin_bg.wasm', import.meta.url)) && 'wasm engine not built';
 const { playerDetails } = await import('../lib/unitDetails.js');
 const { BUILDS, toCsimPlayer } = await import('../bench/builds.mjs');
-const dp = await import('../../shared/dataProvider.js');
+const { loadGameData } = await import('../lib/simulator.js');
 const {
   resolveGuildBuffs,
   resolveGuildBuildingBuffs,
@@ -131,7 +131,7 @@ test('every shrine definition carries at least one buff', () => {
 
 /** An ungeared L100 player's max HP and MP with these party buffs (wasm twin). */
 function maxes(partyBuffs) {
-  const dto = toCsimPlayer(BUILDS.bare, { level: 100, index: 1, items: dp.itemDetailMap, abilityData: dp.abilityDetailMap });
+  const dto = toCsimPlayer(BUILDS.bare, { level: 100, index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') });
   const [d] = playerDetails([dto], { zoneBuffs: [], partyBuffs });
   assert.equal(d.ok, true, d.error);
   return [d.combatDetails.maxHitpoints, d.combatDetails.maxManapoints];

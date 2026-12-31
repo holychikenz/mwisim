@@ -1,6 +1,8 @@
-import { aggregateTrialResults } from "../shared/guildTrialStats.js";
-import { initWasm } from "../shared/wasm.js";
-import { planShards, mergeSimResults, runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from "../ui/src/workers/dungeonRunner.js";
+// Spreads one trial's iterations, a dungeon's runs or a zone's repeats over nested simWorker.js workers and
+// merges what they answer. Messages: hooks/useSimulation.js.
+import { aggregateTrialResults } from "../../../shared/guildTrialStats.js";
+import { initWasm } from "../../../shared/wasm.js";
+import { planShards, mergeSimResults, runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from "./dungeonRunner.js";
 
 onmessage = async function (event) {
     try {
@@ -39,7 +41,7 @@ onmessage = async function (event) {
 
                 const runShard = (shardIndex, shardIterations) =>
                     new Promise((resolve, reject) => {
-                        const simulationWorker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
+                        const simulationWorker = new Worker(new URL('simWorker.js', import.meta.url), { type: 'module' });
                         shardWorkers.push(simulationWorker);
                         simulationWorker.postMessage({
                             type: "start_guild_trial",
@@ -95,7 +97,7 @@ onmessage = async function (event) {
         case "start_simulation_dungeon_runs": {
             // A dungeon as `maxRuns` runs, each failed if still going after
             // `maxRunDurationNs`. Runs are split into one shard per core
-            // (planShards); each shard is ONE nested worker.js that runs its
+            // (planShards); each shard is ONE nested simWorker.js that runs its
             // runs in batches, one start_simulation per batch (planBatches),
             // and the shards merge back into one SimResult laid end to end on
             // one clock (mergeSimResults). Shards come back raw; the idle
@@ -104,7 +106,7 @@ onmessage = async function (event) {
             // Payload: { players[], zone, extra, guildBuffs[], simulationTimeLimit,
             //   maxRuns, maxRunDurationNs }
             // Without nested workers (some browsers) the caller is told so and
-            // runs the same batches over a single worker.js itself.
+            // runs the same batches over a single simWorker.js itself.
             if (typeof Worker !== "function") {
                 this.postMessage({ type: "dungeon_runs_unsupported" });
                 break;
@@ -123,7 +125,7 @@ onmessage = async function (event) {
                 const shards = planShards(maxRuns, navigator.hardwareConcurrency);
                 const runsDone = shards.map(() => 0);
                 const runShard = (runs, i) => {
-                    const simulationWorker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
+                    const simulationWorker = new Worker(new URL('simWorker.js', import.meta.url), { type: 'module' });
                     shardWorkers.push(simulationWorker);
                     return runDungeonRunsSerial({
                         totalRuns: runs,
@@ -150,7 +152,7 @@ onmessage = async function (event) {
         }
         case "start_simulation_zone_runs": {
             // A planet zone run `zoneRuns` times for simulationTimeLimit each,
-            // on a pool of nested worker.js (one per core), merged into one
+            // on a pool of nested simWorker.js (one per core), merged into one
             // SimResult laid end to end (runZoneRepeats).
             // Payload: { players[], zone, extra, guildBuffs[], simulationTimeLimit, zoneRuns }
             // Without nested workers the caller is told so and runs them itself.
@@ -160,10 +162,10 @@ onmessage = async function (event) {
             }
             const pool = [];
             try {
-                const { zoneRuns: count, type, ...message } = event.data;
+                const { zoneRuns: count, ...message } = event.data;
                 const size = Math.min(navigator.hardwareConcurrency || 4, count);
                 for (let i = 0; i < size; i++) {
-                    pool.push(new Worker(new URL('worker.js', import.meta.url), { type: 'module' }));
+                    pool.push(new Worker(new URL('simWorker.js', import.meta.url), { type: 'module' }));
                 }
                 const simResult = await runZoneRepeats({
                     count,

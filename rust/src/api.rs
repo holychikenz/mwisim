@@ -5,7 +5,7 @@
 use crate::catalog::Catalog;
 use crate::data::GameData;
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
-use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi};
+use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -176,6 +176,24 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             _ => dungeon_runs::merge_sim_results(Vec::new()),
         },
         "dungeon.addRunIdleTime" => dungeon_runs::add_run_idle_time(args.remove("result").unwrap_or_default()),
+        "trial.sumDamageToEnemies" => {
+            let players = strings(args.get("playerHridSet"), "playerHridSet")?;
+            Ok(num(trial_stats::sum_damage_to_enemies(of(&args, "attacks"), text(&args, "sourceHrid")?, &players.iter().map(String::as_str).collect::<Vec<_>>())))
+        }
+        // What each of `players` dealt to enemies, in one call: the table is most of a result.
+        "trial.damageByPlayer" => {
+            let players = strings(args.get("players"), "players")?;
+            let all: Vec<&str> = players.iter().map(String::as_str).collect();
+            Ok(all.iter().map(|hrid| num(trial_stats::sum_damage_to_enemies(of(&args, "attacks"), hrid, &all))).collect())
+        }
+        "trial.sumHealingDone" => Ok(num(trial_stats::sum_healing_done(of(&args, "healingDone"), text(&args, "healerHrid")?))),
+        "trial.extractTrialSummary" => Ok(trial_stats::extract_trial_summary(of(&args, "simResult"))),
+        "trial.computeTrialRewards" => {
+            let (builders_hall, treasury) = trial_stats::reward_bonuses(of(&args, "options"));
+            let paid = trial_stats::compute_trial_rewards(to_number(args.get("tiersCleared")), builders_hall, treasury, trial_stats::progress(option(&args, "finalTierHpRemovedFrac")));
+            Ok(json!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
+        }
+        "trial.aggregateTrialResults" => Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, of(&args, "opts"))),
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -242,6 +260,11 @@ fn constants(module: &str) -> Result<Value, Failure> {
             "MIN_RUNS_PER_SHARD": dungeon_runs::MIN_RUNS_PER_SHARD,
             "MIN_RUN_HOURS": dungeon_runs::MIN_RUN_HOURS,
             "ONE_HOUR_NS": dungeon_runs::ONE_HOUR_NS,
+        })),
+        "guildTrialStats" => Ok(json!({
+            "SELF_UPKEEP_SOURCES": trial_stats::SELF_UPKEEP_SOURCES,
+            "TOKENS_BASE_POINTS_SHARE": trial_stats::TOKENS_BASE_POINTS_SHARE,
+            "TOKENS_PARTICIPATION_MULTIPLIER": trial_stats::TOKENS_PARTICIPATION_MULTIPLIER,
         })),
         "trialLadder" => Ok(json!({
             "TRIAL_DURATION_NS": guild_trial::TRIAL_DURATION_NS,

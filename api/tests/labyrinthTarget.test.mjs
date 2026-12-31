@@ -124,7 +124,7 @@ test('buildCrateBuffs drops unknown crates instead of concatenating undefined', 
 
 test('audit3-12: the browser worker builds lab upgrades with the one capped function', async () => {
   const { readFileSync } = await import('fs');
-  const worker = readFileSync(new URL('../../src/worker.js', import.meta.url), 'utf8');
+  const worker = readFileSync(new URL('../../ui/src/workers/simWorker.js', import.meta.url), 'utf8');
   assert.doesNotMatch(worker, /function buildLabUpgradeBuffs/, 'worker has its own uncapped copy again');
   assert.match(worker, /twin\.call\("buffs\.buildLabUpgradeBuffs"/);
   const [damage] = buildLabUpgradeBuffs({ combatDamage: MAX_LAB_UPGRADE_LEVEL + 60 });

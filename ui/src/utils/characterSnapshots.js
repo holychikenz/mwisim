@@ -1,7 +1,7 @@
 // =============================================================================
 // characterSnapshots — raw `init_character_data` snapshots, keyed by the game
 // characterId: what the iron item-time valuation (rust/src/lib.rs item_values,
-// run in src/worker.js) reads, and what CharacterImport re-imports from.
+// run in ui/src/workers/simWorker.js) reads, and what CharacterImport re-imports from.
 //
 // Kept OUT of csim_characters on purpose: a snapshot is ~100-300 KB, and the
 // store is exported and shared, which a snapshot must never be. Written by the

@@ -6,9 +6,10 @@
 // in-worker scoring: see poolWorker.js.
 // =============================================================================
 
-const { installSeededRandom } = await import('./rng.js');
-const { scoreSimResult } = await import('./score.js');
-const { runTwin, twinRunRequest } = await import('../../../shared/twinEngine.js');
+// Static, as in score.js: the bundler may put these in one chunk, and a chunk whose top-level await waits for itself hangs (tools/checkChunks.mjs).
+import { installSeededRandom } from './rng.js';
+import { scoreSimResult } from './score.js';
+import { runTwin, twinRunRequest } from '../../../shared/twinEngine.js';
 
 /**
  * Exactly one of `zoneConfig` / `labyrinthConfig` is set; the route guarantees

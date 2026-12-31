@@ -12,7 +12,7 @@ import { useSnapshots } from './useSnapshots';
 //   source = 'market' — live marketplace.json (coins).
 //   source = 'iron'   — time values (seconds), per character, computed here
 //                       from the character's raw snapshot (utils/characterSnapshots.js)
-//                       by the Rust valuation in wasm (src/worker.js "item_values").
+//                       by the Rust valuation in wasm (workers/simWorker.js "item_values").
 //                       THE DEFAULT: this is an ironcow tool, and seconds are the
 //                       only unit commensurable with combat time, which the
 //                       trigger optimiser needs to cost food and drink honestly.
@@ -160,7 +160,7 @@ function persist(state) {
 /** cowstuff's /api/value/market payload for one raw character, from a fresh sim worker (~150 ms of wasm). */
 function itemValuesInWorker(characterData) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../../../src/worker.js', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('../workers/simWorker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       worker.terminate();
       if (data.type !== 'item_values_result') return reject(new Error(String(data.error)));

@@ -4,7 +4,7 @@
 //
 // Portable: api/lib/triggerSearch/bounds.js runs in Node and in the browser's
 // optimiser workers. Node loads api/lib/twin/wasm.mjs (fs), the browser
-// src/twinWasm.js; the Node path is a non-literal import so Vite never bundles it.
+// ui/src/workers/twinWasm.js; the Node path is a non-literal import so Vite never bundles it.
 //
 //   playerDetails(dtos, { partyBuffs, zoneBuffs, bare }) -> [entry]
 //     each player as a zone run builds it at combat start: zoneBuffs, then
@@ -32,7 +32,7 @@ try {
     reload = async () => { await m.wasmBackend(); runSync = m.runSync; };
     await reload();
   } else {
-    const { loadWasmTwin } = await import('../../src/twinWasm.js');
+    const { loadWasmTwin } = await import('../../ui/src/workers/twinWasm.js');
     reload = async () => { runSync = (await loadWasmTwin()).runSync; };
     await reload();
   }

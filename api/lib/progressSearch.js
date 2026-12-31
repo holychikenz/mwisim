@@ -3,7 +3,7 @@
 // weapon damages with, attack, any extra stat asked for, and every slotted
 // ability, each by N levels (never past 200), and what those levels cost.
 // The paired per-level scan is scanEquipment's (equipmentScan/scan.js).
-//   * levelExperienceTable (shared/, from the game's client data) is cumulative:
+//   * levelExperienceTable (the game's client data) is cumulative:
 //     +N from the start of level L costs t[L+N] - t[L]. Abilities share it.
 //   * an ability levels from books (abilityBookDetail.experienceGain XP each),
 //     so +N costs ceil((t[L+N] - t[L]) / gain) books. The store keeps levels,
@@ -11,10 +11,10 @@
 //   * the level-gap debuff is XP-only (simResult.js), so no party debuff is
 //     recomputed when a level is raised.
 // =============================================================================
-import LEVEL_XP from '../../shared/levelExperienceTable.json';
+import LEVEL_XP from '../../src/combatsimulator/data/levelExperienceTable.json';
 import { abilityContext } from './abilitySearch.js';
 
-const { abilityDetailMap, itemDetailMap } = await import('../../shared/dataProvider.js');
+const { abilityDetailMap, itemDetailMap } = await import('./data.js');
 
 export const MAX_LEVEL = LEVEL_XP.length - 1; // 200
 export const DEFAULT_LEVELS = 10;

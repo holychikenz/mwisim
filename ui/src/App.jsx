@@ -638,7 +638,7 @@ function App() {
         }
         // Labyrinth context: the worker understands extra.mwixLabUpgrades and
         // extra.mwixMaze (the lab-shop combat upgrades apply only when the
-        // maze toggle is on — see csim/src/worker.js).
+        // maze toggle is on — see ui/src/workers/simWorker.js).
         const labUpgrades = ctx?.labUpgrades || null;
         const maze = ctx?.maze || null;
         if (labUpgrades) {
@@ -2162,7 +2162,7 @@ function App() {
     const extra = {
       ...extraOptions,
       // Lab-shop upgrades apply only when the maze context is on; the
-      // worker gates them on extra.mwixMaze.enabled (see csim/src/worker.js).
+      // worker gates them on extra.mwixMaze.enabled (see ui/src/workers/simWorker.js).
       mwixLabUpgrades: labConfig.upgrades,
       mwixMaze: { enabled: isLab || mazeContext }
     };
@@ -2200,7 +2200,7 @@ function App() {
       // guildActionTypeBuffsMap["/action_types/combat"]) — but they are bought
       // per MEMBER, so they are no longer a party-wide list. Each player's own
       // shrines, and their own seals, ride on their DTO as `extraBuffs`, which
-      // src/worker.js concatenates onto this list. This field now carries
+      // ui/src/workers/simWorker.js concatenates onto this list. This field now carries
       // nothing on the zone/labyrinth path, and is kept explicit so that a
       // reader does not have to wonder whether it was forgotten.
       guildBuffs: [],

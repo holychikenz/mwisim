@@ -645,4 +645,4 @@ every figure a lower bound.
   `extra.mwixLabUpgrades` + `extra.mwixMaze`, because on this path there is no maze
   toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself moved
   to `api/lib/target.js`, and `labStats.js` now imports it — two copies of a mirror of
-  `src/worker.js` was one too many to keep honest.
+  `ui/src/workers/simWorker.js` was one too many to keep honest.

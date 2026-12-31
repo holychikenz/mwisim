@@ -5,9 +5,7 @@ import { runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats
 // =============================================================================
 // useSimulation — runs the combat simulator in a browser Web Worker.
 //
-// The worker entry is upstream's own `src/worker.js`, consumed verbatim via
-// Vite's `new Worker(new URL(...))` support. The message protocol is therefore
-// identical to upstream's simulator's:
+// The worker is workers/simWorker.js. Its messages:
 //
 //   →  { type: "start_simulation", players, zone, labyrinth,
 //        simulationTimeLimit, extra, guildBuffs }
@@ -22,29 +20,25 @@ import { runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats
 //        simulationTimeLimit, extra, guildBuffs, maxRuns, maxRunDurationNs }
 //   ←  simulation_progress / simulation_result / simulation_error, as above
 //   ←  { type: "dungeon_runs_unsupported" }   no nested workers in this browser:
-//        the same batches then run here over a single worker.js
+//        the same batches then run here over a single simWorker.js
 //
 // A planet zone given `zoneRuns` > 1 (the Workers field) is that many
 // independent runs of simulationTimeLimit, merged into one result:
 //
 //   →  { type: "start_simulation_zone_runs", ...as start_simulation, zoneRuns }
 //   ←  simulation_progress / simulation_result / simulation_error, as above
-//   ←  { type: "zone_runs_unsupported" }   run here over one worker.js instead
-//
-// Because we never modify worker.js or the engine, upstream rebases pass
-// straight through this seam.
+//   ←  { type: "zone_runs_unsupported" }   run here over one simWorker.js instead
 // =============================================================================
 
 function createSimWorker() {
-  return new Worker(new URL('../../../src/worker.js', import.meta.url), {
+  return new Worker(new URL('../workers/simWorker.js', import.meta.url), {
     type: 'module'
   });
 }
 
 // Guild trials and dungeon runs shard their work across a worker pool, so they
-// run through upstream's `src/multiWorker.js` (which itself spawns nested
-// `worker.js` shards). Guild-trial protocol (consumed verbatim from Phase 2
-// plumbing; dungeon runs are in the header above):
+// run through workers/multiWorker.js (which itself spawns nested simWorker.js
+// shards). Guild-trial protocol (dungeon runs are in the header above):
 //
 //   →  { type: "start_simulation_guild_trial", players, guildTrial, guildBuffs,
 //        extra, iterations, aggregateOptions }
@@ -52,7 +46,7 @@ function createSimWorker() {
 //   ←  { type: "simulation_result_guildTrial", aggregate, summaries }
 //   ←  { type: "simulation_error", error }
 function createMultiWorker() {
-  return new Worker(new URL('../../../src/multiWorker.js', import.meta.url), {
+  return new Worker(new URL('../workers/multiWorker.js', import.meta.url), {
     type: 'module'
   });
 }
@@ -133,7 +127,7 @@ export function useSimulation() {
 
   // Dungeon runs or zone runs without multiWorker (it could not start, or this
   // browser has no nested workers): the same work, one simulation after
-  // another, over one worker.js. Slower, since it uses a single core, but it
+  // another, over one simWorker.js. Slower, since it uses a single core, but it
   // gives the same answer. `job(worker, onProgress)` resolves to the SimResult.
   const runSeriallyHere = useCallback((job) => {
     stopWorker();
@@ -197,7 +191,7 @@ export function useSimulation() {
       simulationTimeLimit: params.simulationTimeLimit,
       extra: params.extra ?? {},
       // Guild shrine buffs apply to all combat, not just trials — see the
-      // adaptation note in worker.js. Pre-resolved by resolveGuildBuffs().
+      // adaptation note in simWorker.js. Pre-resolved by resolveGuildBuffs().
       guildBuffs: params.guildBuffs ?? []
     };
     const dungeonRuns = params.maxRuns != null;

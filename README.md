@@ -12,6 +12,16 @@ engine was deleted, docs/engine-retirement/PLAN.md). Game data in
 cd ui && npm run dev  # http://localhost:5173
 ```
 
+## Layout
+
+| Path | What is in it |
+|---|---|
+| `rust/src/` | The engine (`run`) and every rule around it as JSON calls (`api.rs`); native and wasm. `rust/crates/mwi-econ`: item values, enhancing, alchemy |
+| `src/combatsimulator/data/` | The game's own data, and nothing else. SCLIRoster, cow-server and MWIX read it here |
+| `ui/` | The page. Its web workers are in `ui/src/workers/`: `simWorker.js` runs one simulation, `multiWorker.js` and `allZonesWorker.js` spread many over a pool of it, `twinWasm.js` loads the engine into each |
+| `api/` | The optimisers (`api/lib/`), the tests and the parity gates |
+| `shared/` | The JavaScript side of calling Rust (`wasm.js`, `twinEngine.js`), and two files that SCLIRoster imports. Each header says when it can go |
+
 ## Labyrinth tools
 
 Under the Lab target, on top of the single-room tools:

@@ -26,6 +26,7 @@ pub mod rng;
 pub mod roi;
 pub mod sim_result;
 pub mod simulator;
+pub mod trial_stats;
 pub mod trigger;
 pub mod unit;
 pub mod utilities;
@@ -232,6 +233,11 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         Some("summary") => true,
         Some(d) => return Err(twin_only(format!("twin: attackDetail must be \"histogram\" or \"summary\", got {d:?}"))),
     };
+    let summaries = match req.reply.as_deref() {
+        None => false,
+        Some("summaries") if trial_req.is_some() => true,
+        Some(r) => return Err(twin_only(format!("twin: reply may only be \"summaries\", of a trial, got {r:?}"))),
+    };
     let limit = if trial_req.is_some() { TRIAL_DURATION_NS } else { req.simulation_time_limit.unwrap_or(f64::NAN) };
     let run_limits = match &req.run_limits {
         None => None,
@@ -285,7 +291,13 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             return Err((m, r, Some(sim.rng.a)));
         }
         state = sim.rng.a;
-        results.push(sim.sim_result.to_json());
+        let result = sim.sim_result.to_json();
+        results.push(if summaries {
+            let result = serde_json::from_str(&result).map_err(|e| twin_only(format!("twin: {e}")))?;
+            trial_stats::extract_trial_summary(&result).to_string()
+        } else {
+            result
+        });
         if sim.trace.is_some() {
             trace_out = Some(sim.trace_out.join(","));
         }

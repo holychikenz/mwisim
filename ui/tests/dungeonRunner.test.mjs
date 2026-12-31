@@ -30,7 +30,7 @@ test('runDungeonRunsSerial runs the planned batches, reports progress, and merge
   assert.equal(progress.at(-1), 1);
 });
 
-test('workerBatchRunner drives a worker.js one start_simulation per batch', async () => {
+test('workerBatchRunner drives a simWorker.js one start_simulation per batch', async () => {
   const posted = [];
   const worker = {
     postMessage(msg) {

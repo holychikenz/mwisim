@@ -1,3 +1,13 @@
+// =============================================================================
+// simulator — csim's simulations and data files for a Node caller.
+//
+// Kept at this path for SCLIRoster: optimizer/src/csim.js names it, and its
+// sim/engine.js and sim/worker.js import runGuildTrialSimulation and loadGameData.
+// Those two can go once SCLIRoster calls csim's Rust itself (rust/src/lib.rs `run`
+// with `reply: "summaries"`) and reads the data folder. runSimulation and getZones
+// are for api/cli.js, and go when that is Rust.
+// =============================================================================
+
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync } from 'fs';
@@ -38,7 +48,7 @@ export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { ex
 export async function runSimulation({ players, zone, simulationTimeLimit, extra = {}, guildBuffs = [], maxRuns, maxRunDurationNs }, onProgress = null) {
   const limits = call('dungeon.runLimits', { maxRuns, maxRunDurationNs, simulationTimeLimit });
   // Guild SHRINE buffs are permanent character buffs and apply to every fight,
-  // not just guild trials — mirrors the same concat in src/worker.js. Guild
+  // not just guild trials — mirrors the same concat in ui/src/workers/simWorker.js. Guild
   // BUILDING buffs are excluded here: those are trial-only.
   const partyBuffs = buildExtraBuffs(extra).concat(guildBuffs);
 

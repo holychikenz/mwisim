@@ -1,20 +1,15 @@
 // =============================================================================
 // twinWasm — the browser worker's loader for the wasm Rust twin (rust/pkg/,
-// built by `./build.sh wasm`). The page needs that build to start at all
-// (ui/src/main.jsx); loadWasmTwin() throws if it is missing.
-// No top-level await here: it is statically imported by src/worker.js, whose onmessage must be set before any await.
+// built by `./build.sh wasm`, without which the page does not build either).
+// No top-level await here: it is statically imported by simWorker.js, whose onmessage must be set before any await.
 // =============================================================================
 
-import * as dataProvider from "../shared/dataProvider.js";
-import { TWIN_DATA_NAMES, bindCalls } from "../shared/twinEngine.js";
-
-const pkg = Object.values(import.meta.glob("../rust/pkg/csim_twin.js", { eager: true }))[0];
+import * as pkg from "../../../rust/pkg/csim_twin.js";
 // The glue's source, for a fresh module copy after a trap (the glue memoises its instance per module).
-const pkgSource = Object.values(import.meta.glob("../rust/pkg/csim_twin.js", { eager: true, query: "?raw", import: "default" }))[0];
-const wasmUrl = Object.values(import.meta.glob("../rust/pkg/csim_twin_bg.wasm", { eager: true, query: "?url", import: "default" }))[0];
-
-// dataProvider's export name where it differs from the data file's base name.
-const EXPORT_NAME = { enhancementLevelTotalBonusMultiplierTable: "enhancementLevelTotalMultiplierTable" };
+import pkgSource from "../../../rust/pkg/csim_twin.js?raw";
+import wasmUrl from "../../../rust/pkg/csim_twin_bg.wasm?url";
+import { bindCalls } from "../../../shared/twinEngine.js";
+import data from "./gameData.js";
 
 let loading = null;
 let loads = 0;
@@ -22,7 +17,6 @@ let loads = 0;
 /** The wasm backend ({ run(json, onProgress), call(fn, args), ensureCatalog(maps), … }), loaded once per worker, and again after a trap. */
 export function loadWasmTwin() {
     loading ??= (async () => {
-        if (!pkg || !wasmUrl) throw new Error("The Rust (wasm) engine is not in this build: run ./build.sh wasm ui");
         let mod = pkg;
         if (loads++ > 0) {
             const url = URL.createObjectURL(new Blob([pkgSource], { type: "text/javascript" }));
@@ -33,10 +27,7 @@ export function loadWasmTwin() {
             }
         }
         await mod.default({ module_or_path: wasmUrl });
-        // shortcut: each worker re-stringifies the 13 maps (~5 ms of a ~20 ms load, measured in Node); pass raw text or a filtered subset (plan R3) if per-worker start-up on wasm starts to matter.
-        // The live dataProvider maps, so the twin sees what the rest of this realm sees.
-        const data = {};
-        for (const name of TWIN_DATA_NAMES) data[name] = dataProvider[EXPORT_NAME[name] ?? name];
+        // shortcut: each worker re-stringifies the 14 maps (~5 ms of a ~20 ms load, measured in Node); pass raw text or a filtered subset (plan R3) if per-worker start-up on wasm starts to matter.
         mod.load_data(JSON.stringify(data));
         // The three maps the item valuation and enhancement costing (rust/src/lib.rs item_values,
         // enhance_calculate) read; built on first use, as sim jobs never need them.

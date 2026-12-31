@@ -3,10 +3,10 @@ import { summariseZoneRun } from '../utils/allZones.js';
 // =============================================================================
 // allZonesWorker — a pool that runs one zone/tier combination per shard
 //
-// Spawns upstream's own `src/worker.js` (one instance per combination, the same
+// Spawns simWorker.js (one instance per combination, the same
 // `start_simulation` protocol useSimulation speaks) and keeps N of them busy
-// until the queue drains. The same nested-worker pattern as upstream's
-// multiWorker.js, which this deliberately does NOT reuse:
+// until the queue drains. The same nested-worker pattern as multiWorker.js,
+// which this deliberately does NOT reuse:
 //
 //   payload shape multiWorker's `start_simulation_all_zones` forwards players,
 //                 zone, extra and the time limit — but not `guildBuffs`, and it
@@ -91,7 +91,7 @@ onmessage = async function (event) {
             // Inline `new URL(..., import.meta.url)`: Vite's worker transform
             // only recognises the literal form, so hoisting it to a const would
             // survive dev and break the production bundle.
-            const shard = new Worker(new URL('../../../src/worker.js', import.meta.url), {
+            const shard = new Worker(new URL('./simWorker.js', import.meta.url), {
                 type: 'module',
             });
 

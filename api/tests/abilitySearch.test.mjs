@@ -14,7 +14,7 @@ import { rankCandidates } from '../lib/equipmentScan/scan.js';
 import { isPlayerAbility } from '../../ui/src/engine.js';
 import { prepareAbilityRun, runAbilitySearch } from '../lib/tools/abilities.js';
 
-const { abilityDetailMap } = await import('../../shared/dataProvider.js');
+const { abilityDetailMap } = await import('../lib/data.js');
 
 const A = (name) => `/abilities/${name}`;
 const TRIGGER = { dependencyHrid: '/combat_trigger_dependencies/self', conditionHrid: 'x', comparatorHrid: 'y', value: 1 };

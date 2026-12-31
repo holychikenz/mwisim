@@ -207,7 +207,7 @@ test('errors before the first draw keep their JS class and leave the stream unto
   }
 });
 
-test('run limits on a labyrinth job throw the JS RangeError, before any draw (src/worker.js seam)', { skip }, async () => {
+test('run limits on a labyrinth job throw the JS RangeError, before any draw (ui/src/workers/simWorker.js seam)', { skip }, async () => {
   const labyrinth = { labyrinthHrid: '/monsters/cyclops', roomLevel: 60 };
   const runLimits = { maxRuns: 2, maxRunDurationNs: 600e9 };
   const tw = await throwThenDraw(() => runTwin(getTwinBackend(), twinRunRequest({ players: [basePlayer()], labyrinth, simulationTimeLimit: 3600e9, runLimits })));

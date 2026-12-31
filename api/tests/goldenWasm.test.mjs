@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { withSeed } from '../lib/determinism.mjs';
-import { runSimulation } from '../lib/simulator.js';
+import { runGuildTrialSimulation, runSimulation } from '../lib/simulator.js';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
@@ -26,7 +26,10 @@ const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEn
   [room, Array.from({ length: 501 }, (_, level) => (level <= limit ? base + slope * level : Infinity))])) } : args);
 
 /** What is still a JavaScript entry point over Rust, on a seeded stream. */
-const runners = { 'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)) };
+const runners = {
+  'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)),
+  'trial.runGuildTrialSimulation': ({ seed, options }) => withSeed(seed, () => runGuildTrialSimulation(options)),
+};
 
 const pending = json('tools/golden/pending.json');
 const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input

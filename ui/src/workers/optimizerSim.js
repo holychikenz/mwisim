@@ -6,10 +6,10 @@
 // =============================================================================
 
 import { setTwinBackend } from "../../../shared/twinEngine.js";
-import { loadWasmTwin } from "../../../src/twinWasm.js";
+import { loadWasmTwin } from "./twinWasm.js";
 
-// Loaded after onmessage is set: runJob.js has top-level await, and a module worker
-// drops the messages (here `init`) that arrive while its imports evaluate.
+// Loaded after onmessage is set: a module worker drops the messages (here `init`)
+// that arrive while a top-level await in its imports is pending.
 const loaded = import("../../../api/lib/triggerSearch/runJob.js");
 
 onmessage = async ({ data }) => {
@@ -27,7 +27,7 @@ onmessage = async ({ data }) => {
     let runJob, twin;
     try {
         ({ runJob } = await loaded);
-        // Per job, as src/worker.js does per message: after a trap loadWasmTwin() hands back a fresh instance (cached otherwise).
+        // Per job, as simWorker.js does per message: after a trap loadWasmTwin() hands back a fresh instance (cached otherwise).
         twin = await loadWasmTwin();
     } catch (error) {
         // No engine is a dead worker, not a failed candidate: browserPool ends it, so its later jobs are not all errors.
