@@ -205,7 +205,8 @@ export function LabPanel({ builds = false, plan, onPlanChange, loading, characte
           <SkillGear key={openSkill} skill={openSkill} snapshot={snapshot} loadoutId={skillLoadoutId(snapshot, openSkill, picks)} edits={gearEdits?.[openSkill]}
             stats={skills?.[openSkill]} items={items} disabled={loading} onChange={(edits) => onGearEdit(openSkill, edits)} onClose={() => setOpenSkill(null)} />
         )}
-        {builds && <Text size="xs" c="dimmed">The loadouts here are what each build is compared with; a build is kept only if it goes deeper, or as deep and faster.</Text>}
+        {builds && <Text size="xs" c="dimmed">The loadouts here are what each build is compared with; a build is kept only if it goes deeper, or as deep and faster.{plan.twoKits
+          && ` Below floor ${plan.swapFloor}, of the builds that meet the target in every room, the fastest on average over the rooms a run clears wins; Full Run's rush floor (${supplies.rushFloor}) sets how many each floor counts for.`}</Text>}
     </Stack>
   );
 }

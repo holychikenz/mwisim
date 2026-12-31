@@ -95,6 +95,16 @@ export const DEFAULT_SUPPLIES = { rushFloor: 4, torches: 400, torch: '/items/exp
 
 /** Rooms entered from corner to corner by the shortest way, the exit included. */
 const crossing = (floor) => 2 * (gridSize(floor) - 1);
+const treasureRooms = (floor) => Math.min(floor, 6);
+/**
+ * About how many rooms a run clears on the floor of `level`: the way to the exit up to `rushFloor`, every room after it.
+ * Rooms and levels are drawn evenly within a floor, so this is also how often a room of that level comes up.
+ * shortcut: no room is closed and the torches last; take the counts from playRun when builds should follow those limits.
+ */
+export function roomsAtLevel(level, rushFloor) {
+  const floor = Math.floor(level / LEVELS_PER_FLOOR);
+  return floor <= rushFloor ? crossing(floor) - 1 : gridSize(floor) ** 2 - 2 - treasureRooms(floor);
+}
 
 /**
  * Average openables, from the game's own Labyrinth guide (2026-12-25): the exit gives 1 + (floor - 6) / 5 refinement chests from
@@ -162,7 +172,7 @@ function playRun(secondsAt, { rooms, maxFloor, rushFloor, planFloor, torches, pr
     seconds[0] = 0;
     seconds[exit] = 0; // the entrance and the exit are not rooms to clear
     const treasure = new Set();
-    while (treasure.size < Math.min(floor, 6)) treasure.add(1 + Math.floor(random() * (exit - 1)));
+    while (treasure.size < treasureRooms(floor)) treasure.add(1 + Math.floor(random() * (exit - 1)));
     for (const at of treasure) seconds[at] = 0;
 
     const tally = { crossed: false, torches: 0, shrouds: 0, treasure: 0, chests: 0, boxes: 0, combatBoxes: 0, tokens: 0, runes: 0, seconds: 0, cleared: {} };
