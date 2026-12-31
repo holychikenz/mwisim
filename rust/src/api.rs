@@ -4,8 +4,9 @@
 
 use crate::catalog::Catalog;
 use crate::data::GameData;
-use crate::optimizer::tools::loadout;
-use crate::optimizer::{candidates, job, score, stats, target, tool};
+use crate::optimizer::exec::{Evaluator, Event, JobResult, Planned, Running, Search};
+use crate::optimizer::tool::{Fidelity, DEFAULT_FIDELITY};
+use crate::optimizer::{candidates, job, progress, scan, score, stats, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -47,6 +48,15 @@ impl Failure {
 #[derive(Default)]
 pub struct Session {
     pub catalog: Catalog,
+    /// By handle: the searches that run.
+    searches: HashMap<u32, Search>,
+    last_search: u32,
+}
+
+impl Session {
+    pub fn new(catalog: Catalog) -> Session {
+        Session { catalog, ..Session::default() }
+    }
 }
 
 /// Never panics on bad input.
@@ -303,13 +313,48 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
                 "scan": tool::Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null)).to_json(), "subjectIndex": body.get("subjectIndex"),
             }))
         }
-        "tool.loadouts" => {
-            let body = of(&args, "body");
-            let setup = tool::Setup::of(&session.catalog, body, true)?;
-            let found = loadout::loadouts(&setup, &setup.players[tool::subject_index(body)], body);
-            let (candidates, dtos): (Vec<_>, Vec<_>) = found.candidates.into_iter().unzip();
-            Ok(json!({ "candidates": candidates, "dtos": dtos, "skipped": found.skipped }))
+        "scan.estimateWorkload" => {
+            let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
+            let given = truthy(args.get("options"));
+            let (hours, replicates) = if given { (of("hours", f64::NAN), of("replicates", f64::NAN)) } else { (f64::NAN, f64::NAN) };
+            Ok(scan::Workload::of(to_number(args.get("candidateCount")), hours, replicates).to_json())
         }
+        // For fixtures/golden alone: what either scan says when it is given no candidates.
+        "scan.scanEquipment" | "scan.rankCandidates" => {
+            let run = scan::Run { players: Rc::default(), candidates: Vec::new(), objective: String::new(), fidelity: DEFAULT_FIDELITY, seed_base: 0.0 };
+            let scans = name == "scan.scanEquipment";
+            let run = move |io| -> Running { Box::pin(async move { if scans { scan::scan(&io, run).await } else { scan::rank(&io, run).await } }) };
+            Search::new(no_target(""), Box::new(run)).step(Vec::new(), false)?.finished.unwrap_or(Ok(Value::Null))
+        }
+        "progress.xpBetween" => Ok(num(progress::Tables::of(&session.catalog)?.xp_between(to_number(args.get("from")), to_number(args.get("to"))))),
+        "progress.mainStatOf" => Ok(progress::Tables::of(&session.catalog)?.main_stat(of(&args, "dto")).into()),
+        "progress.bookFor" => {
+            let tables = progress::Tables::of(&session.catalog)?;
+            Ok(tables.book_for(defined(&args, "abilityHrid").and_then(Value::as_str)).map_or("@undefined".into(), |(hrid, _)| hrid.clone().into()))
+        }
+        "progress.withCosts" => Ok(progress::with_costs(object(&args, "row")?.clone()).into()),
+        "optimizer.preview" => {
+            let reply = tools::preview(&session.catalog, text(&args, "path")?, of(&args, "body"), of(&args, "poolSize"));
+            Ok(json!({ "status": reply.status, "json": reply.json }))
+        }
+        // `{ path, body }`: a tool's run. Or `{ rank: { ids, objective, hours, replicates, alpha, seedBase, cancelled } }`: the ranking of
+        // candidates only the caller knows, for the tools that are still JavaScript; its jobs have no players. Answers `{ handle, start }`,
+        // or `{ status, json }` for a request that is refused.
+        "search.start" => {
+            let planned = match args.get("rank") {
+                Some(rank) => rank_only(rank)?,
+                None => match tools::plan(&session.catalog, text(&args, "path")?, of(&args, "body")) {
+                    Ok(planned) => planned,
+                    Err(reply) => return Ok(json!({ "status": reply.status, "json": reply.json })),
+                },
+            };
+            session.last_search += 1;
+            session.searches.insert(session.last_search, Search::new(planned.evaluator, planned.run));
+            Ok(json!({ "handle": session.last_search, "start": planned.start }))
+        }
+        "search.step" => search_step(session, &args),
+        // Forgets a search before its end. One that has ended is forgotten already.
+        "search.drop" => Ok(session.searches.remove(&handle(&args)?).is_some().into()),
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -332,6 +377,63 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "math.pow" => Ok(numbers(&args, "xs")?.into_iter().zip(numbers(&args, "ys")?).map(|(x, y)| num(js::pow(x, y))).collect()),
         _ => Err(Failure::Error(format!("csim call: no function {name:?}"))),
     }
+}
+
+fn handle(args: &Map<String, Value>) -> Result<u32, Failure> {
+    Ok(float(args, "handle")? as u32)
+}
+
+/// For a run whose jobs do not leave as they are.
+fn no_target(cancelled: &str) -> Evaluator {
+    Evaluator { zone: Value::Null, labyrinth: Value::Null, extra_buffs: Vec::new(), consumable_costs: Value::Null, drop_credit_costs: Value::Null, cancelled: cancelled.into() }
+}
+
+fn rank_only(options: &Value) -> Result<Planned, Failure> {
+    let options = options.as_object().ok_or_else(|| wrong("rank", "an object"))?;
+    let candidates = strings(options.get("ids"), "ids")?.into_iter().map(|id| (json!({ "id": id }), Rc::default())).collect();
+    let fidelity = Fidelity { hours: float(options, "hours")?, replicates: float(options, "replicates")?, alpha: float(options, "alpha")? };
+    if fidelity.replicates > 1000.0 {
+        return Err(wrong("replicates", "at most 1000")); // each is a column of every candidate's table
+    }
+    let run = scan::Run { players: Rc::default(), candidates, objective: text(options, "objective")?.into(), fidelity, seed_base: float(options, "seedBase")? };
+    Ok(Planned { start: json!({}), evaluator: no_target(text(options, "cancelled")?), run: Box::new(move |io| Box::pin(async move { scan::rank(&io, run).await })) })
+}
+
+/// `{ handle, done?: [{ batch, results: [{ id, metrics } | { id, error }] }], abort? }` -> `{ events: [{ frame } | { batch, jobs }], finished }`.
+/// Events are in order. The last frame of a search is its `result`, `cancelled` or `error`, and the search is then forgotten.
+fn search_step(session: &mut Session, args: &Map<String, Value>) -> Result<Value, Failure> {
+    let handle = handle(args)?;
+    let result = |r: &Value| {
+        let r = r.as_object().ok_or_else(|| wrong("results", "objects"))?;
+        let failed = r.get("error").filter(|e| truthy(Some(e)));
+        Ok(JobResult { id: js::to_text(r.get("id")), outcome: failed.map_or_else(|| Ok(r.get("metrics").cloned().unwrap_or_default()), |e| Err(js::to_text(Some(e)))) })
+    };
+    let batch = |b: &Value| {
+        let b = b.as_object().ok_or_else(|| wrong("done", "objects"))?;
+        Ok((float(b, "batch")? as u32, list(b, "results")?.iter().map(result).collect::<Result<_, Failure>>()?))
+    };
+    let done = rows(args, "done").iter().map(batch).collect::<Result<_, Failure>>()?;
+    let search = session.searches.get_mut(&handle).ok_or_else(|| Failure::Error(format!("csim search: no search {handle}")))?;
+    let step = search.step(done, truthy(args.get("abort")))?;
+    let event = |event: Event| match event {
+        Event::Batch(batch, jobs) => json!({ "batch": batch, "jobs": jobs.iter().map(|job| search.evaluator().job_json(job)).collect::<Vec<_>>() }),
+        Event::Progress(progress) => {
+            let mut frame = Map::from_iter([("type".to_string(), json!("progress"))]);
+            frame.extend(entries(Some(&progress)).into_iter().map(|(k, v)| (k.clone(), v.clone())));
+            json!({ "frame": frame })
+        }
+    };
+    let mut events: Vec<Value> = step.events.into_iter().map(event).collect();
+    let finished = step.finished.is_some();
+    if let Some(end) = step.finished {
+        events.push(json!({ "frame": match end {
+            Ok(result) => json!({ "type": "result", "result": result }),
+            Err(Failure::Abort(message)) => json!({ "type": "cancelled", "error": message }),
+            Err(failure) => json!({ "type": "error", "error": failure.message().0 }),
+        } }));
+        session.searches.remove(&handle);
+    }
+    Ok(json!({ "events": events, "finished": finished }))
 }
 
 /// A JS module's exported constants.
@@ -359,6 +461,11 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
         "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
         "target" => Ok(json!({ "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL, "MAX_ROOM_LEVEL": target::MAX_ROOM_LEVEL, "MIN_ROOM_LEVEL": target::MIN_ROOM_LEVEL })),
         "candidates" => Ok(json!({ "DEFAULT_STEP": candidates::DEFAULT_STEP, "MAX_ENHANCEMENT_LEVEL": candidates::Multipliers::of(&session.catalog)?.max_level() })),
+        "scan" => {
+            let d = DEFAULT_FIDELITY;
+            Ok(json!({ "DEFAULT_SCAN": { "hours": num(d.hours), "replicates": num(d.replicates), "step": num(candidates::DEFAULT_STEP), "alpha": num(d.alpha) }, "DEFAULT_SEED_BASE": num(scan::DEFAULT_SEED_BASE) }))
+        }
+        "progress" => Ok(json!({ "DEFAULT_LEVELS": num(progress::DEFAULT_LEVELS), "EXTRA_STATS": progress::EXTRA_STATS, "MAX_LEVEL": num(progress::Tables::of(&session.catalog)?.max_level()) })),
         "score" => Ok(json!({
             "ALL_REPORTED_METRICS": score::all_reported_metrics(),
             "COMPLETION_OBJECTIVES": score::COMPLETION_OBJECTIVES,
@@ -516,13 +623,27 @@ fn sort(args: &Map<String, Value>) -> Result<Value, Failure> {
     Ok(json!(order))
 }
 
+/// `obj!({ "key": value, … })` is `json!` for wide objects, whose values are moved in. json! writes the insertion out again for every
+/// field, some 300 bytes of wasm each; this fills them in one shared function.
+macro_rules! obj {
+    ({ $($key:literal: $value:expr),* $(,)? }) => { $crate::api::object_of(&mut [$(($key, serde_json::Value::from($value))),*]) };
+}
+pub(crate) use obj;
+
+#[inline(never)]
+pub fn object_of(fields: &mut [(&str, Value)]) -> Value {
+    fields.iter_mut().map(|(key, value)| (key.to_string(), value.take())).collect()
+}
+
 /// A number for the reply.
+#[inline(never)]
 pub fn num(x: f64) -> Value {
     if x.is_finite() { x.into() } else { format!("@{}", js::num_str(x)).into() }
 }
 
 /// A number for the reply, or null.
-fn num_or_null(x: Option<f64>) -> Value {
+#[inline(never)]
+pub fn num_or_null(x: Option<f64>) -> Value {
     x.map_or(Value::Null, num)
 }
 
@@ -543,17 +664,20 @@ pub fn number(v: &Value) -> Option<f64> {
 }
 
 /// JS `Number(v)`; a property that is not there is undefined, so NaN.
+#[inline(never)]
 pub fn to_number(v: Option<&Value>) -> f64 {
     v.map_or(f64::NAN, |v| number(v).unwrap_or_else(|| js::number(v)))
 }
 
 /// JS `Number(v) || 0`.
+#[inline(never)]
 pub fn number_or_zero(v: Option<&Value>) -> f64 {
     let n = to_number(v);
     if js::truthy(n) { n } else { 0.0 }
 }
 
 /// JS truthiness of what a property holds.
+#[inline(never)]
 pub fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
@@ -565,6 +689,7 @@ pub fn truthy(v: Option<&Value>) -> bool {
 }
 
 /// `Object.entries(v || {})`, in the order JS walks an object: integer keys first, by value.
+#[inline(never)]
 pub fn entries(v: Option<&Value>) -> Vec<(&String, &Value)> {
     let mut all: Vec<_> = v.and_then(Value::as_object).into_iter().flatten().collect();
     if all.iter().any(|(k, _)| js::is_array_index(k)) {

@@ -2,7 +2,9 @@
 
 use crate::api::{self, Session};
 use crate::catalog::Catalog;
-use crate::test_support::{data, read};
+use crate::optimizer::exec::{Event, JobResult, Search};
+use crate::optimizer::tools;
+use crate::test_support::{catalog, data, read};
 use serde_json::{json, Value};
 
 /// std's exp, log and sin differ from V8's in the last bits; only what comes from them gets a tolerance.
@@ -101,6 +103,17 @@ fn run_guild_trial(session: &mut Session, args: &Value) -> Option<Value> {
     Some(json!({ "value": { "aggregate": ask("trial.aggregateTrialResults", &json!({ "summaries": summaries, "opts": opts })), "summaries": summaries } }))
 }
 
+/// A tool's two answers to one body.
+fn plan_and_preview(args: &Value) -> Value {
+    let path = args["path"].as_str().unwrap();
+    let preview = tools::preview(catalog(), path, &args["body"], &args["poolSize"]);
+    let plan = match tools::plan(catalog(), path, &args["body"]) {
+        Ok(planned) => json!({ "start": planned.start }),
+        Err(refused) => json!({ "status": refused.status, "json": refused.json }),
+    };
+    json!({ "value": { "preview": { "status": preview.status, "json": preview.json }, "plan": plan } })
+}
+
 /// What tools/golden/pending.json calls a line: its file, then its function, a tool's path, or the module of its constants. An entry there
 /// is the beginning of the lines that are not ported.
 fn line_name(file: &str, line: &Value) -> String {
@@ -119,7 +132,7 @@ fn every_ported_golden() {
     let mut files: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     files.retain(|f| f.ends_with(".jsonl")); // builds.json is input, tool-*.json are whole runs
     assert!(!files.is_empty());
-    let mut session = Session { catalog: Catalog::from_dir(crate::DATA_DIR).unwrap() };
+    let mut session = Session::new(Catalog::from_dir(crate::DATA_DIR).unwrap());
     let mut wrong = Vec::new();
     for file in files {
         for (i, line) in read(&format!("fixtures/golden/{file}")).lines().enumerate() {
@@ -133,6 +146,8 @@ fn every_ported_golden() {
             } else if name == "trial.runGuildTrialSimulation" {
                 let Some(reply) = run_guild_trial(&mut session, &want["args"]) else { continue };
                 reply
+            } else if name == "optimizer.plan" {
+                plan_and_preview(&want["args"])
             } else {
                 serde_json::from_str(&api::call(Some(data()), &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap()
             };
@@ -144,4 +159,107 @@ fn every_ported_golden() {
         }
     }
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong[..wrong.len().min(20)].join("\n"));
+}
+
+/// One recorded run of a tool, again: its first difference. Each batch must be the next one recorded, asked for after as many frames,
+/// and it is answered with what was recorded, first in, first out.
+fn replay(path: &str, dtos: &[Value], run: &Value) -> Option<String> {
+    let planned = tools::plan(catalog(), path, &run["body"]).unwrap_or_else(|refused| panic!("refused: {}", refused.json));
+    if let Some(d) = differs("", "", &planned.start, &run["start"]) {
+        return Some(format!("start{d}"));
+    }
+    let (batches, frames) = (run["batches"].as_array().unwrap(), run["frames"].as_array().unwrap());
+    let mut search = Search::new(planned.evaluator, planned.run);
+    // `sent` counts the start frame.
+    let (mut asked, mut sent, mut answers) = (0, 1, std::collections::VecDeque::new());
+    loop {
+        let step = search.step(answers.pop_front().into_iter().collect(), false).unwrap();
+        for event in step.events {
+            match event {
+                Event::Progress(mut frame) => {
+                    frame.as_object_mut().unwrap().shift_insert(0, "type".into(), "progress".into());
+                    if let Some(d) = differs("", "", &frame, frames.get(sent - 1).unwrap_or(&Value::Null)) {
+                        return Some(format!("frame {sent}{d}"));
+                    }
+                    sent += 1;
+                }
+                Event::Batch(number, jobs) => {
+                    let Some(batch) = batches.get(asked) else { return Some(format!("batch {asked} is not in the recording")) };
+                    if batch["after"] != sent {
+                        return Some(format!("batch {asked} after {sent} frames, want {}", batch["after"]));
+                    }
+                    let recorded = batch["jobs"].as_array().unwrap();
+                    for (i, job) in jobs.iter().enumerate() {
+                        let mut want = recorded.get(i).cloned().unwrap_or_default();
+                        let label = format!("batch {asked}, job {i} ({})", job.id);
+                        if want.is_null() {
+                            return Some(format!("{label} is not in the recording"));
+                        }
+                        let players = want["players"].take();
+                        let got = search.evaluator().job_json(job);
+                        // A room's common fields, then the job's own.
+                        let mut room = run["common"].get("labyrinthConfig").cloned().unwrap_or_default();
+                        if let (Some(room), Some(own)) = (room.as_object_mut(), want["labyrinthConfig"].as_object()) {
+                            room.extend(own.clone());
+                        }
+                        let ids: Vec<Value> = players.as_array().unwrap().iter().map(|p| dtos[p.as_u64().unwrap() as usize].clone()).collect();
+                        let common = |k: &str| run["common"][k].clone();
+                        let want = [
+                            ("id", want["id"].clone()), ("playersData", ids.into()), ("zoneConfig", common("zoneConfig")), ("labyrinthConfig", room), ("extraBuffs", common("extraBuffs")),
+                            ("consumableCosts", common("consumableCosts")), ("dropCreditCosts", common("dropCreditCosts")), ("simulationTimeLimit", want["simulationTimeLimit"].clone()), ("seed", want["seed"].clone()),
+                        ];
+                        let bad = want.iter().find_map(|(k, want)| {
+                            let mut got = got[k].clone();
+                            if let (Value::Object(room), Some(want), "labyrinthConfig") = (&got, want.as_object(), *k) {
+                                // Put together from two parts here, so the order of its keys is not compared.
+                                let ordered = want.keys().filter_map(|k| Some((k.clone(), room.get(k)?.clone())));
+                                got = ordered.chain(room.iter().filter(|(k, _)| !want.contains_key(*k)).map(|(k, v)| (k.clone(), v.clone()))).collect();
+                            }
+                            differs("", k, &got, want).map(|d| format!(".{k}{d}"))
+                        });
+                        if let Some(d) = bad {
+                            return Some(format!("{label}{d}"));
+                        }
+                    }
+                    if jobs.len() != recorded.len() {
+                        return Some(format!("batch {asked} has {} jobs, want {}", jobs.len(), recorded.len()));
+                    }
+                    let results = batch["results"].as_array().unwrap().iter();
+                    let result = |r: &Value| JobResult { id: r["id"].as_str().unwrap().into(), outcome: r.get("error").map_or_else(|| Ok(r["metrics"].clone()), |e| Err(e.as_str().unwrap().into())) };
+                    answers.push_back((number, results.map(result).collect()));
+                    asked += 1;
+                }
+            }
+        }
+        let Some(end) = step.finished else {
+            if answers.is_empty() {
+                return Some("it waits for a batch it did not ask for".into());
+            }
+            continue;
+        };
+        if (asked, sent) != (batches.len(), frames.len()) {
+            return Some(format!("{asked} batches and {sent} frames, want {} and {}", batches.len(), frames.len()));
+        }
+        let last = match end {
+            Ok(result) => return differs("", "", &result, &run["result"]).map(|d| format!("result{d}")),
+            Err(failure) => json!({ "type": "error", "error": failure.message().0 }),
+        };
+        return differs("", "", &last, &frames[sent - 1]).map(|d| format!("last frame{d}"));
+    }
+}
+
+#[test]
+fn every_recorded_run_of_a_ported_tool() {
+    let mut wrong = Vec::new();
+    for tool in ["triggers", "equipment", "loadout", "abilities", "progress", "swaps", "lab-run", "lab-build"] {
+        let path = if tool.starts_with("lab-") { tool.to_string() } else { format!("optimize-{tool}") };
+        if !tools::knows(&path) {
+            continue;
+        }
+        let recorded: Value = serde_json::from_str(&read(&format!("fixtures/golden/tool-{tool}.json"))).unwrap();
+        for run in recorded["runs"].as_array().unwrap() {
+            wrong.extend(replay(&path, recorded["dtos"].as_array().unwrap(), run).map(|d| format!("{tool}, {}: {d}", run["name"])));
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
 }

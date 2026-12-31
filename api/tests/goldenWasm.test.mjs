@@ -13,6 +13,7 @@ import { wasmBackend } from '../lib/twin/wasm.mjs';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
+import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const json = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -32,7 +33,13 @@ const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEn
 const runners = {
   'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)),
   'trial.runGuildTrialSimulation': ({ seed, options }) => withSeed(seed, () => runGuildTrialSimulation(options)),
+  // A tool's two answers to one body.
   // A call, on an instance that has the engine's data.
+  'optimizer.plan': ({ path, body, poolSize }) => {
+    const { handle, ...plan } = call('search.start', { path, body });
+    if (handle) call('search.drop', { handle });
+    return { preview: call('optimizer.preview', { path, body, poolSize }), plan };
+  },
   'optimizer.job': async (args) => (await wasmBackend()).call('optimizer.job', args),
 };
 
@@ -62,6 +69,49 @@ for (const file of files.filter((f) => f.endsWith('.jsonl') && !isPending(f))) {
       assert.equal(JSON.stringify(got), JSON.stringify(want), `${file}:${i + 1} ${fn}`);
     }
   });
+}
+
+/**
+ * One recorded run of a tool, again, through the page's own loop. Each batch must be the next one recorded, job for job, asked for
+ * after as many frames; it is answered with what was recorded, first in, first out. Then the frames and the result.
+ */
+async function replay({ dtos }, path, { body, start, common, batches, frames, result }) {
+  const same = (got, want, what) => assert.equal(JSON.stringify(encode(got)), JSON.stringify(want), what);
+  const sent = [];
+  let [asked, answered] = [0, Promise.resolve()];
+  const pool = {
+    run(jobs) {
+      const batch = batches[asked];
+      const label = `batch ${asked++}`;
+      assert.ok(batch, `${label} is not in the recording`);
+      assert.equal(sent.length, batch.after, `${label}: frames sent before it`);
+      for (const [i, { labyrinthConfig, ...job }] of jobs.entries()) {
+        assert.ok(batch.jobs[i], `${label}, job ${i} (${job.id}) is not in the recording`);
+        const { players, labyrinthConfig: room, ...own } = batch.jobs[i];
+        const { labyrinthConfig: shared, ...rest } = common;
+        same(job, { id: own.id, playersData: players.map((p) => dtos[p]), ...rest, simulationTimeLimit: own.simulationTimeLimit, seed: own.seed }, `${label}, job ${i} (${job.id})`);
+        assert.deepEqual(encode(labyrinthConfig), room && { ...shared, ...room }, `${label}, job ${i} (${job.id}): its room`);
+      }
+      assert.equal(jobs.length, batch.jobs.length, `${label}: jobs`);
+      return (answered = answered.then(() => reviveTwinResult(structuredClone(batch.results))));
+    },
+    async destroy() {},
+  };
+  const refused = await runSearch({ path, body: reviveTwinResult(structuredClone(body)), poolSize: 3, createPool: async () => pool, send: (frame) => { sent.push(structuredClone(frame)); } });
+  assert.equal(refused, undefined);
+  // A batch that is not as recorded fails inside the pool, which ends the run in an `error` frame: say that first.
+  const last = sent.at(-1);
+  if (last.type === 'error' && frames.at(-1).type !== 'error') assert.fail(last.error);
+  same(sent[0], { type: 'start', poolSize: 3, ...start }, 'start');
+  same(sent.slice(1).map((frame, i, all) => (i === all.length - 1 && frame.type === 'result' ? { type: 'result' } : frame)), frames, 'frames');
+  if (last.type === 'result') same(last.result, result, 'result');
+  assert.equal(asked, batches.length, 'batches');
+}
+
+for (const file of files.filter((f) => f.startsWith('tool-') && !isPending(f))) {
+  const tool = file.slice('tool-'.length, -'.json'.length);
+  const recorded = json(`fixtures/golden/${file}`);
+  for (const run of recorded.runs) test(`golden ${file}: ${run.name}`, () => replay(recorded, tool.startsWith('lab-') ? tool : `optimize-${tool}`, run));
 }
 
 test('a failed call throws its own kind of error', () => {

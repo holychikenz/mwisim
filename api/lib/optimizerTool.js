@@ -1,5 +1,5 @@
 // =============================================================================
-// optimizerTool — the optimiser tools without a transport. Each tool
+// optimizerTool — the optimiser tools that are still JavaScript, without a transport. Each tool
 // (api/lib/tools/*.js) is { path, preview(body), plan(body) }; previewTool and
 // planTool answer a request body, and runPlanned runs a plan on any pool,
 // sending the frames `start`, `progress`, `result`, `error` / `cancelled`. The
@@ -9,8 +9,7 @@
 // =============================================================================
 
 import { makePoolEvaluator } from './triggerSearch/poolCore.js';
-import { setup as readRequest } from './optimizerRules.js';
-import { DEFAULT_SEED_BASE } from './equipmentScan/scan.js';
+import { DEFAULT_SEED_BASE, setup as readRequest } from './optimizerRules.js';
 
 /** A request the tool refuses: answered as { success: false, error, ...extra } with `status`, never as a run. Rust's refusals have the same two fields. */
 export class Refusal extends Error {
@@ -23,11 +22,12 @@ export class Refusal extends Error {
 
 const refused = (error) => ({ status: error.status, json: { success: false, error: error.message, ...error.extra } });
 
-/** A tool's preview as { status, json }: 200 with poolSize, its refusal, or 500 when it throws. */
+/** A tool's preview as { status, json }: 200 with poolSize, its refusal, or 500 when it throws. A trap in Rust is thrown on: it ends the realm's instance. */
 export function previewTool(tool, body, poolSize) {
   try {
     return { status: 200, json: { success: true, ...tool.preview(body ?? {}), poolSize } };
   } catch (error) {
+    if (error instanceof WebAssembly.RuntimeError) throw error;
     return error.status !== undefined ? refused(error) : { status: 500, json: { success: false, error: error.message } };
   }
 }
@@ -66,7 +66,7 @@ export async function runPlanned(planned, { createPool, poolSize, send, signal }
 
 /**
  * The tool for one that ranks replacements for ONE member of the party,
- * players[subjectIndex]: Loadout, Abilities, Progress and Swaps. The tool supplies
+ * players[subjectIndex]: Abilities and Swaps. The tool supplies
  *   prepare(base, body) → { candidates, workload, refusal?, echo?, ...its own state }
  *     (refusal: why this run must not start — the preview echoes it, the run is refused with it)
  *   run(prepared, { evaluate, signal, onProgress, seedBase, cancelMessage }) → result

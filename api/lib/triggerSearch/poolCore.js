@@ -1,7 +1,7 @@
 // =============================================================================
 // poolCore — the portable half of the optimiser pool: the job queue over any
 // workers, the cancellation error, the worker cap, and the `evaluate` bridge
-// search.js and scan.js are written against. pool.js spawns worker_threads;
+// search.js and ui/src/workers/searchLoop.js are written against. pool.js spawns worker_threads;
 // the browser (ui/src/workers/browserPool.js) spawns Web Workers running the
 // same jobs (rust/src/optimizer/job.rs).
 // =============================================================================

@@ -1,6 +1,6 @@
 // =============================================================================
 // The Loadout and Abilities tools: the UI's pure helpers (whose slot, which
-// loadouts), the loadout route's prepare, and a tiny seeded end-to-end run of
+// loadouts), and a tiny seeded end-to-end run of
 // both routes on the real pool (fly T0, 0.1 h, 2 replicates, 1 worker).
 // =============================================================================
 import test from 'node:test';
@@ -10,13 +10,16 @@ import { fileURLToPath } from 'url';
 
 import { loadEngine } from '../eval/engine.mjs';
 import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import loadoutTool from '../lib/tools/loadout.js';
 import abilityTool from '../lib/tools/abilities.js';
-import progressTool from '../lib/tools/progress.js';
 import swapTool from '../lib/tools/swaps.js';
-import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import { planTool, previewTool, runPlanned } from '../lib/optimizerTool.js';
 import { createSimulationPool } from '../lib/triggerSearch/pool.js';
+import { call } from '../../shared/wasm.js';
+import { runSearch } from '../../ui/src/workers/searchLoop.js';
+
+// A tool that is Rust goes by its path (rust/src/optimizer/tools).
+const [loadoutTool, progressTool] = ['optimize-loadout', 'optimize-progress'];
+const preview = (tool, body) => (typeof tool === 'string' ? call('optimizer.preview', { path: tool, body, poolSize: 1 }) : previewTool(tool, body, 1)).json;
 
 const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload, nextPartyStep, prunedAfterTurn } =
   await import('../../ui/src/utils/candidateOptimizer.js');
@@ -103,10 +106,14 @@ const BASE_BODY = { zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 0 }
 /** Plan and run a tool as the UI's host does, on the real pool, and return its frames, in order. */
 async function frames(tool, body) {
   const sent = [];
+  const io = { poolSize: 1, send: (f) => sent.push(f), signal: new AbortController().signal, createPool: (size) => createSimulationPool({ size }) };
+  if (typeof tool === 'string') {
+    assert.equal(await runSearch({ path: tool, body, ...io }), undefined);
+    return sent;
+  }
   const { planned, json } = planTool(tool, body);
   if (!planned) return [json];
-  await runPlanned(planned, { poolSize: 1, send: (f) => sent.push(f), signal: new AbortController().signal,
-    createPool: (size) => createSimulationPool({ size }) });
+  await runPlanned(planned, io);
   return sent;
 }
 
@@ -121,10 +128,10 @@ function assertRunShape(list) {
 test('Loadout route end to end: preview, ranked rows on paired seeds, deterministic', async (t) => {
   const body = { ...BASE_BODY, players: [melee], subjectIndex: 0,
     candidates: [{ name: 'same', player: melee }, { name: 'bare #1', player: bare }] };
-  const preview = previewTool(loadoutTool, body, 1).json;
-  assert.equal(preview.success, true);
-  assert.equal(preview.candidates, 2);
-  assert.equal(preview.workload.total, 6);
+  const shown = preview(loadoutTool, body);
+  assert.equal(shown.success, true);
+  assert.equal(shown.candidates, 2);
+  assert.equal(shown.workload.total, 6);
 
   const result = assertRunShape(await frames(loadoutTool, body));
   assert.deepEqual(result.rows.map((r) => r.label), ['same', 'bare #1']);
@@ -158,17 +165,17 @@ test('drop credit rides the pool: rows carry the breakdown only when the table i
 });
 
 test('drop credit makes a run costed where the bill is known — nothing slotted — but not beside an unpriced plate', async (t) => {
-  const preview = async (player, extra) => previewTool(loadoutTool, { ...BASE_BODY, players: [player], subjectIndex: 0, candidates: [{ name: 'same', player }], ...extra }, 1).json;
+  const shown = (player, extra) => preview(loadoutTool, { ...BASE_BODY, players: [player], subjectIndex: 0, candidates: [{ name: 'same', player }], ...extra });
   const credit = { dropCreditCosts: { '/items/sugar': 1 } };
-  const alone = await preview(bare, credit); // eats nothing: a bill of zero
+  const alone = shown(bare, credit); // eats nothing: a bill of zero
   assert.equal(alone.consumableCostsKnown, true);
   assert.equal(alone.objective, 'effectiveEncountersPerHour');
-  const unpriced = await preview(melee, credit); // food and coffee slotted, none priced: the bill is unknown
+  const unpriced = shown(melee, credit); // food and coffee slotted, none priced: the bill is unknown
   assert.equal(unpriced.consumableCostsKnown, false);
   assert.equal(unpriced.objective, 'encountersPerHour');
-  assert.equal((await preview(bare, {})).consumableCostsKnown, false);
+  assert.equal((shown(bare, {})).consumableCostsKnown, false);
   // A Loadout candidate that eats, with nothing priced, leaves the bill as unknown as the party's own plate would.
-  const mixed = previewTool(loadoutTool, { ...BASE_BODY, players: [bare], subjectIndex: 0, candidates: [{ name: 'eats', player: melee }], ...credit }, 1).json;
+  const mixed = preview(loadoutTool, { ...BASE_BODY, players: [bare], subjectIndex: 0, candidates: [{ name: 'eats', player: melee }], ...credit });
   assert.equal(mixed.consumableCostsKnown, false);
   assert.equal(mixed.objective, 'encountersPerHour');
 });
@@ -179,11 +186,11 @@ test('Abilities route end to end: one swap and one cast order, default triggers,
   const body = { ...BASE_BODY, players: [subject], subjectIndex: 0, coordinates: ['s0', 'order'],
     ownedAbilities: { '/abilities/critical_aura': 10, '/abilities/fierce_aura': 5, '/abilities/berserk': 10,
       '/abilities/cleave': 10, '/abilities/precision': 10, '/abilities/not_a_thing': 3 } };
-  const preview = previewTool(abilityTool, body, 1).json;
-  assert.equal(preview.success, true);
-  assert.equal(preview.candidates, 2);
-  assert.equal(preview.slots.length, 6);
-  assert.equal(preview.workload.total, 6);
+  const shown = preview(abilityTool, body);
+  assert.equal(shown.success, true);
+  assert.equal(shown.candidates, 2);
+  assert.equal(shown.slots.length, 6);
+  assert.equal(shown.workload.total, 6);
   // The party loop's prune list drops candidates by id.
   assert.equal(previewTool(abilityTool, { ...body, exclude: ['order:2-1'] }, 1).json.candidates, 1);
 
@@ -201,53 +208,29 @@ test('Abilities route end to end: one swap and one cast order, default triggers,
   assert.deepEqual(again.rows, result.rows);
 });
 
-test('Loadout route: no candidates, or a subjectIndex outside the party, is a 400', async (t) => {
-  const empty = planTool(loadoutTool, { ...BASE_BODY, players: [melee], subjectIndex: 0, candidates: [] });
-  assert.equal(empty.status, 400);
-  assert.equal(empty.json.error, 'This character has no other saved loadout to compare');
-  const outside = planTool(loadoutTool, { ...BASE_BODY, players: [melee], subjectIndex: 3, candidates: [{ name: 'b', player: bare }] });
-  assert.equal(outside.status, 400);
-  assert.equal(outside.json.success, false);
-});
-
 test('Abilities route: a best-combination pass bigger than one change at a time is refused, with the reason in the preview', async (t) => {
   const everything = Object.fromEntries(Object.keys(abilityData).map((hrid) => [hrid, 1]));
   const body = { ...BASE_BODY, players: [{ ...melee, intelligenceLevel: 100 }], subjectIndex: 0, search: 'best', ownedAbilities: everything };
-  const preview = previewTool(abilityTool, body, 1).json;
-  assert.equal(preview.success, true); // a 200, so the panel keeps its slot checkboxes
-  assert.ok(preview.workload.candidates > 151, `${preview.workload.candidates} per pass`);
-  assert.match(preview.refusal, /Untick a slot/);
+  const shown = preview(abilityTool, body);
+  assert.equal(shown.success, true); // a 200, so the panel keeps its slot checkboxes
+  assert.ok(shown.workload.candidates > 151, `${shown.workload.candidates} per pass`);
+  assert.match(shown.refusal, /Untick a slot/);
   const run = planTool(abilityTool, body);
   assert.equal(run.status, 400);
-  assert.equal(run.json.error, preview.refusal);
+  assert.equal(run.json.error, shown.refusal);
   assert.equal((previewTool(abilityTool, { ...body, coordinates: ['s0', 'order'] }, 1).json).refusal, null);
   const swaps = previewTool(abilityTool, { ...body, search: 'swaps' }, 1).json;
   assert.equal(swaps.refusal, null);
   assert.ok(swaps.skipped > 0);
 });
 
-test('fidelity: hours, replicates and alpha clamp or fall back to the defaults; the equipment scan adds its step', () => {
-  const DEFAULTS = { hours: 24, replicates: 6, alpha: 0.05 };
-  const cases = [
-    [{ hours: 5000, replicates: 45.5, alpha: 0.9, step: 99 }, { hours: 1000, replicates: 40, alpha: 0.5 }, 20],
-    [{ hours: 0.05, replicates: 2.5, alpha: 0.0001, step: 0 }, { hours: 24, replicates: 2, alpha: 0.0001 }, 6],
-    [{ hours: 0.1, replicates: 2, alpha: 0.5, step: 1 }, { hours: 0.1, replicates: 2, alpha: 0.5 }, 1],
-    [{ hours: 'x', replicates: 1.99, alpha: -1, step: 2.7 }, DEFAULTS, 2],
-    [undefined, DEFAULTS, 6],
-    [null, DEFAULTS, 6],
-  ];
-  for (const [scan, fidelity, step] of cases) {
-    assert.deepEqual(prepareEquipmentRun({ players: [melee], zone: BASE_BODY.zone, scan }).scan, { ...fidelity, step }, JSON.stringify(scan));
-  }
-});
-
 test('Progress route end to end: the probes, per-level rows with costs, deterministic', async (t) => {
   const subject = { ...ranged, abilities: [null, ranged.abilities[1], null, null, null] };
   const body = { ...BASE_BODY, players: [subject], subjectIndex: 0, levels: 10 };
-  const preview = previewTool(progressTool, body, 1).json;
-  assert.equal(preview.success, true);
-  assert.deepEqual(preview.probes.map((p) => p.label), ['Ranged +10', 'Attack +10', 'Rain Of Arrows +10 lvls']);
-  assert.equal(preview.workload.total, 8);
+  const shown = preview(progressTool, body);
+  assert.equal(shown.success, true);
+  assert.deepEqual(shown.probes.map((p) => p.label), ['Ranged +10', 'Attack +10', 'Rain Of Arrows +10 lvls']);
+  assert.equal(shown.workload.total, 8);
 
   const result = assertRunShape(await frames(progressTool, body));
   assert.equal(result.rows.length, 3);
@@ -272,11 +255,11 @@ test('Swaps route end to end: owned consumables and gear, default ticks, determi
   const owned = [{ itemHrid: '/items/ultra_defense_coffee', enhancementLevel: 0, count: 2 },
     { itemHrid: '/items/anchorbound_plate_body', enhancementLevel: 5, count: 1 }, { itemHrid: '/items/cursed_bow', enhancementLevel: 0, count: 1 }];
   const body = { ...BASE_BODY, players: [melee], subjectIndex: 0, owned };
-  const preview = previewTool(swapTool, body, 1).json;
-  assert.equal(preview.success, true);
-  assert.equal(preview.candidates, 4); // the coffee into each of 3 drink slots, and the unrefined body (defense, as worn)
-  assert.equal(preview.workload.total, 10);
-  const twoHand = preview.groups.find((g) => g.key === '/equipment_types/two_hand');
+  const shown = preview(swapTool, body);
+  assert.equal(shown.success, true);
+  assert.equal(shown.candidates, 4); // the coffee into each of 3 drink slots, and the unrefined body (defense, as worn)
+  assert.equal(shown.workload.total, 10);
+  const twoHand = shown.groups.find((g) => g.key === '/equipment_types/two_hand');
   assert.equal(twoHand.items.find((i) => i.hrid === '/items/cursed_bow').default, false);
 
   const result = assertRunShape(await frames(swapTool, body));

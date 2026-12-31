@@ -6,9 +6,8 @@
 // `evaluate(jobs)` whose jobs may carry their own labyrinthConfig (poolCore.js).
 // =============================================================================
 import { Refusal } from './optimizerTool.js';
-import { buildExtraBuffs, buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, stripConsumables } from './optimizerRules.js';
+import { buildExtraBuffs, buildLabUpgradeBuffs, MAX_ROOM_LEVEL, normaliseTarget, rankCandidates, stripConsumables } from './optimizerRules.js';
 import { call } from '../../shared/wasm.js';
-import { rankCandidates } from './equipmentScan/scan.js';
 import { descend } from './descent.js';
 import * as swaps from './swapSearch.js';
 import * as skills from './abilitySearch.js';

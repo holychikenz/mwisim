@@ -1,6 +1,6 @@
 # Equipment Optimisation — what one enhancement level is worth
 
-Design notes for `api/lib/equipmentScan/` + `POST /api/optimize-equipment` + the
+Design notes for `rust/src/optimizer/{scan,candidates,tools/equipment}.rs` + `POST /api/optimize-equipment` + the
 **Gear** mode in `ui/`. Sibling to `TRIGGER-OPTIMIZER.md`, and it reuses that
 feature's worker pool, seeded RNG, scoring and consumable-cost economics wholesale.
 

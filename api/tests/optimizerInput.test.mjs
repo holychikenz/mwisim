@@ -16,7 +16,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const engine = await loadEngine(ROOT);
 const { itemDetailMap: items, abilityDetailMap: abilityData } = engine.gameData;
 const triggers = (await import('../lib/tools/triggers.js')).default;
-const equipment = (await import('../lib/tools/equipment.js')).default;
 const { previewTool } = await import('../lib/optimizerTool.js');
 
 async function post(tool, body) {
@@ -27,15 +26,13 @@ async function post(tool, body) {
 const players = [toCsimPlayer(BUILDS.magic, { level: 100, index: 1, items, abilityData })];
 const fly = { zoneHrid: '/actions/combat/fly', difficultyTier: 0 };
 
-test('audit-7c: both routes answer 400 to an unknown objective and accept a known one', async () => {
-  for (const [tool, path] of [[triggers, 'optimize-triggers'], [equipment, 'optimize-equipment']]) {
-    const bad = await post(tool, { players, zone: fly, objective: 'profitPerHour' });
-    assert.equal(bad.statusCode, 400, path);
-    assert.match(bad.body.error, /objective/);
-    const good = await post(tool, { players, zone: fly, objective: 'experiencePerHour' });
-    assert.equal(good.statusCode, 200, path);
-    assert.equal(good.body.objective, 'experiencePerHour');
-  }
+test('audit-7c: the triggers tool answers 400 to an unknown objective and accepts a known one', async () => {
+  const bad = await post(triggers, { players, zone: fly, objective: 'profitPerHour' });
+  assert.equal(bad.statusCode, 400);
+  assert.match(bad.body.error, /objective/);
+  const good = await post(triggers, { players, zone: fly, objective: 'experiencePerHour' });
+  assert.equal(good.statusCode, 200);
+  assert.equal(good.body.objective, 'experiencePerHour');
 });
 
 test('audit2-7: a metric of which less is better is refused as an objective', async () => {

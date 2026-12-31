@@ -12,9 +12,9 @@
 //!
 //! The t distribution is the regularised incomplete beta function by continued fraction (Lentz), its quantile by bisection.
 
-use crate::api::num;
+use crate::api::{num, obj};
 use crate::js;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 const BETACF_MAX_ITERATIONS: u32 = 300;
 const BETACF_EPSILON: f64 = 1e-14;
@@ -192,7 +192,7 @@ pub fn paired_comparison(candidate: &[f64], baseline: &[f64], alpha: f64, family
 impl Comparison {
     pub fn to_json(&self) -> Value {
         let or_null = |x: Option<f64>| x.map_or(Value::Null, num);
-        json!({
+        obj!({
             "samples": self.samples,
             "candidateMean": num(self.candidate_mean),
             "baselineMean": num(self.baseline_mean),

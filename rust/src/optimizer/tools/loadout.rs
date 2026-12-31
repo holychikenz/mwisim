@@ -1,19 +1,32 @@
 //! Loadout: every saved loadout of one party member against the one it wears now, on shared seeds. The page sends each as a player;
 //! the ids, and all that belongs to the character and not to the loadout, are ours.
 
+use super::{with_player, Prepared, Subject};
 use crate::js;
+use crate::optimizer::scan::rank;
 use crate::optimizer::target;
 use crate::optimizer::tool::{posted_loadouts, slots_consumable, Setup, MAX_LOADOUT_CANDIDATES};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
-pub struct Loadouts {
+pub(super) static TOOL: Subject = Subject {
+    prepare: |_, setup, k, body| {
+        let Loadouts { candidates, skipped } = loadouts(setup, &setup.players[k], body);
+        let candidates = candidates.into_iter().map(|(row, player)| (row, with_player(&setup.players, k, player))).collect();
+        Ok(Prepared { candidates, refusal: None, echo: Map::from_iter([("skipped".to_string(), skipped.into())]) })
+    },
+    run: |io, run| Box::pin(async move { rank(&io, run).await }),
+    cancelled: "Loadout comparison cancelled",
+    empty: "This character has no other saved loadout to compare",
+};
+
+struct Loadouts {
     /// `{ id, name, label }` and the player who wears it.
-    pub candidates: Vec<(Value, Value)>,
+    candidates: Vec<(Value, Value)>,
     /// How many are over the limit, and not tried.
-    pub skipped: usize,
+    skipped: usize,
 }
 
-pub fn loadouts(setup: &Setup, subject: &Value, body: &Value) -> Loadouts {
+fn loadouts(setup: &Setup, subject: &Value, body: &Value) -> Loadouts {
     let posted = posted_loadouts(body);
     let candidate = |(i, c): (usize, &&Value)| {
         // Not the page's name: that may hold the '#' job ids are split on.

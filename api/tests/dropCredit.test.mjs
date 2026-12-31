@@ -1,7 +1,7 @@
 // =============================================================================
 // Drop credit — the consumables a run drops offset its consumable bill in every
-// effective rate: the optimiser's in rust/src/optimizer/score.rs; here the
-// equipment route's gating, and the UI's pricing layer, breakdown and bear preset.
+// effective rate: the optimiser's in rust/src/optimizer/{score,tool}.rs; here the
+// UI's pricing layer, breakdown and bear preset.
 //
 // Run from api/:  npm test
 // =============================================================================
@@ -11,7 +11,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { MIN_CLOCK_DIVISOR, consumableClass, effectiveRatePerHour } from '../../ui/src/engine.js';
-import { prepareEquipmentRun } from '../lib/tools/equipment.js';
 import {
   BEAR_ZONE_ZEROED,
   buildDropCreditCosts,
@@ -31,27 +30,6 @@ const bear = (encounters, kills) => ({
   combatDropQuantity: { player1: 0 }, debuffOnLevelGap: { player1: 0 }, consumablesUsed: { player1: { '/items/donut': 120 } },
 });
 const COSTS = { '/items/donut': 30 }; // 120 donuts an hour: a 3600 s bill
-
-test('the credit table rides beside a known bill — a cost table, or a party that slots nothing — never into a labyrinth', () => {
-  const player = { hrid: 'player1', equipment: {}, abilities: [], food: [], drinks: [] };
-  const eats = { ...player, drinks: [{ hrid: '/items/stamina_coffee', triggers: [] }] };
-  const zone = { zoneHrid: '/actions/combat/gummy_bear', difficultyTier: 0 };
-  const dropCreditCosts = { '/items/sugar': 2, '/items/wheat': -1, '/items/egg': null };
-  const run = (players, extra) => prepareEquipmentRun({ players, zone, ...extra });
-  assert.deepEqual(run([eats], { consumableCosts: COSTS, dropCreditCosts }).dropCreditCosts, { '/items/sugar': 2 });
-  assert.equal(run([eats], { consumableCosts: COSTS }).dropCreditCosts, null);
-  // Nothing to eat is a bill of zero, as the zone tab's "nothing consumed": credited, and the objective is costed.
-  const alone = run([player], { dropCreditCosts });
-  assert.deepEqual(alone.dropCreditCosts, { '/items/sugar': 2 });
-  assert.equal(alone.objective, 'effectiveEncountersPerHour');
-  // A slotted coffee with no price leaves the bill unknown: no credit, and raw throughput, as before.
-  const unpriced = run([eats], { dropCreditCosts });
-  assert.equal(unpriced.dropCreditCosts, null);
-  assert.equal(unpriced.objective, 'encountersPerHour');
-  assert.equal(run([player]).objective, 'encountersPerHour');
-  assert.equal(prepareEquipmentRun({ players: [player], labyrinth: { labyrinthHrid: '/monsters/cyclops', roomLevel: 100 },
-    consumableCosts: COSTS, dropCreditCosts }).dropCreditCosts, null);
-});
 
 // -----------------------------------------------------------------------------
 // the UI's layer: the table, the zone results, the Costs page

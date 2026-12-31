@@ -10,7 +10,7 @@ import {
   COORDINATES, abilityContext, bestCandidate, candidatesAt, coordinateSummary, estimateDescent, labelOf,
 } from '../lib/abilitySearch.js';
 import { descend } from '../lib/descent.js';
-import { rankCandidates } from '../lib/equipmentScan/scan.js';
+import { rankCandidates } from '../lib/optimizerRules.js';
 import { isPlayerAbility } from '../../ui/src/engine.js';
 import { prepareAbilityRun, runAbilitySearch } from '../lib/tools/abilities.js';
 

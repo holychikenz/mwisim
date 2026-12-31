@@ -46,10 +46,9 @@ import {
   validateTriggerShape,
 } from '../lib/triggerSearch/params.js';
 
-import { DEFAULT_SCAN } from '../lib/equipmentScan/scan.js';
 import { boundsFromSpawnInfo, deriveBounds, deriveEnemyBounds } from '../lib/triggerSearch/bounds.js';
 
-import { DEFAULT_RANK_EPSILON, MAX_DERIVED_EPSILON } from '../lib/optimizerRules.js';
+import { DEFAULT_RANK_EPSILON, DEFAULT_SCAN, MAX_DERIVED_EPSILON } from '../lib/optimizerRules.js';
 import { mulberry32, withSeed } from '../lib/determinism.mjs';
 import { estimateWorkload, optimizeTriggers } from '../lib/triggerSearch/search.js';
 

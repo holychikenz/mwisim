@@ -1,10 +1,10 @@
 //! Which equipped pieces are worth probing at a higher enhancement level, and by how much. Every piece is measured and listed: the
 //! question is not the best build but where the next level is worth spending. So this says only which pieces cannot matter, and why.
 
-use crate::api::{entries, num, number_or_zero, to_number, truthy, Failure};
+use crate::api::{entries, num, obj, number_or_zero, to_number, truthy, Failure};
 use crate::catalog::Catalog;
 use crate::js;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 /// A single level gains well under the noise of any zone worth optimising for, so six are measured and the gain divided by six. The
 /// multiplier table is convex, so that overstates the next level a little: `multiplierRatio` in each row says by how much.
@@ -78,11 +78,11 @@ pub fn enumerate_equipment(catalog: &Catalog, players: &[Value], step: f64) -> R
             let scannable = reason.is_none();
             let taken = if scannable { js::min(requested, max - level) } else { 0.0 };
             let name = item.and_then(|i| i.get("name")).filter(|n| truthy(Some(n))).cloned();
-            rows.push(json!({
+            rows.push(obj!({
                 "id": format!("{index}:{slot}"),
                 "playerIndex": index,
                 "playerHrid": player.get("hrid").filter(|h| !h.is_null() && *h != "@undefined").cloned().unwrap_or_else(|| format!("player{}", index + 1).into()),
-                "slotKey": slot,
+                "slotKey": slot.as_str(),
                 "slotName": slot_label(slot),
                 "itemHrid": hrid,
                 "itemName": name.unwrap_or_else(|| hrid.rsplit('/').next().unwrap_or("").replace('_', " ").into()),
@@ -93,7 +93,7 @@ pub fn enumerate_equipment(catalog: &Catalog, players: &[Value], step: f64) -> R
                 "multiplierRatio": if scannable { table.ratio(level, level + taken).map(num) } else { None },
                 "scannable": scannable,
                 "reason": reason,
-                "gainedStats": if scannable { gained } else { Vec::new() },
+                "gainedStats": if scannable { gained.into_iter().cloned().collect() } else { Vec::new() },
             }));
         }
     }
@@ -118,6 +118,7 @@ pub fn apply_enhancement(max_level: f64, players: &[Value], row: &Value) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use crate::test_support::{catalog, two_slot_build};
 
     const HEAD: &str = "/equipment_types/head";

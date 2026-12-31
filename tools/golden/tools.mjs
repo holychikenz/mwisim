@@ -86,10 +86,22 @@ function bodies(p, js) {
 }
 
 async function loaded(js, data) {
-  const { previewTool, planTool, runPlanned } = await js('api/lib/optimizerTool.js');
+  const old = await js('api/lib/optimizerTool.js');
+  const { runSearch } = (await jsModule(js, 'ui/src/workers/searchLoop.js')) ?? {};
+  const { call } = (await jsModule(js, 'shared/wasm.js')) ?? {};
   const resolveSealBuffs = await rule(js, 'shared/personalBuffs.js', 'resolveSealBuffs', (call) => (hrids) => call('buffs.resolveSealBuffs', { hrids }));
   const tools = {};
-  for (const [path, file] of Object.entries(TOOLS)) tools[path] = (await js(`api/lib/tools/${file}.js`)).default;
+  for (const [path, file] of Object.entries(TOOLS)) tools[path] = (await jsModule(js, `api/lib/tools/${file}.js`))?.default ?? { path: path.startsWith('lab-') ? path : `optimize-${path}`, rust: true };
+  // A tool that is Rust, in the terms of one that is not.
+  const planned = ({ path }, body) => {
+    const { handle, start, ...refused } = call('search.start', { path, body });
+    if (!handle) return refused;
+    call('search.drop', { handle });
+    return { planned: { start, rust: { path, body } } };
+  };
+  const previewTool = (tool, body, poolSize) => (tool.rust ? call('optimizer.preview', { path: tool.path, body, poolSize }) : old.previewTool(tool, body, poolSize));
+  const planTool = (tool, body) => (tool.rust ? planned(tool, body) : old.planTool(tool, body));
+  const runPlanned = (plan, io) => (plan.rust ? runSearch({ ...plan.rust, ...io }) : old.runPlanned(plan, io));
   return { previewTool, planTool, runPlanned, resolveSealBuffs, tools, items: data('itemDetailMap'), abilityData: data('abilityDetailMap') };
 }
 

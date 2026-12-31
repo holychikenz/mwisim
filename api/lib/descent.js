@@ -4,7 +4,7 @@
 // confirmed on fresh seeds, and the cap that refuses an oversized pass. What a
 // coordinate offers is the tool's (abilitySearch.js, swapSearch.js).
 // =============================================================================
-import { estimateWorkload, rankCandidates } from './equipmentScan/scan.js';
+import { estimateWorkload, rankCandidates } from './optimizerRules.js';
 
 /** One change at a time tries at most this many; a character who owns everything offers ~200. The rest are reported as skipped. */
 export const MAX_CANDIDATES = 150;

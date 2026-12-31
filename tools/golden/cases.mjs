@@ -47,7 +47,7 @@ async function jsHelpers({ put, random }) {
   const ids = range(2000, id);
   for (let i = 0; i < 2000; i += 100) await put('js.localeCompare', { a: ids[i], bs: ids.slice(i, i + 100) }, () => ids.slice(i, i + 100).map((b) => compare(ids[i], b)));
 
-  // The order the comparators in scan.js, score.js, drops.js and labSearch.js give, as indexes. Null and NaN make some of them inconsistent.
+  // The order the comparators of the scan, score, drops and lab search give, as indexes. Null and NaN make some of them inconsistent.
   const by = {
     locale: (a, b) => String(a).localeCompare(String(b)),
     utf16: undefined,

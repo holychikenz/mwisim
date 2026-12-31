@@ -1,8 +1,8 @@
 // =============================================================================
-// optimizerHost — the optimiser tools (api/lib/tools/*.js) run in the browser,
-// so the UI needs no csim API. The transport-free previewTool / planTool /
-// runPlanned (api/lib/optimizerTool.js), with postMessage for the frames and a
-// pool of Web Workers (browserPool.js) for worker_threads.
+// optimizerHost — the optimiser tools run in the browser, so the UI needs no
+// csim API: those in Rust (rust/src/optimizer/tools) through searchLoop.js, the
+// rest (api/lib/tools/*.js) through api/lib/optimizerTool.js. postMessage takes
+// the frames, and a pool of Web Workers (browserPool.js) runs the simulations.
 //
 //   in:  { type: 'preview', id, path, body } → { type: 'preview', id, status, json }
 //        { type: 'run', path, body }         → { type: 'refused', status, json }
@@ -10,7 +10,7 @@
 // One run per host; useOptimizerRun starts a fresh host for each.
 // =============================================================================
 
-import { initWasm } from "../../../shared/wasm.js";
+import { call, initWasm } from "../../../shared/wasm.js";
 
 // Loaded after onmessage is set, not by static imports: a module worker drops the messages that arrive while
 // its imports evaluate, and api/lib's top-level awaits make that long enough to lose the first request.
@@ -19,15 +19,15 @@ const loaded = initWasm().then(() => Promise.all([
     import("../../../api/lib/optimizerTool.js"),
     import("../../../api/lib/triggerSearch/poolCore.js"),
     import("./browserPool.js"),
-    ...["abilities", "equipment", "labBuild", "labRun", "loadout", "progress", "swaps", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
-])).then(([optimizerTool, poolCore, browserPool, ...tools]) => ({
+    import("./searchLoop.js"),
+    ...["abilities", "labBuild", "labRun", "swaps", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
+])).then(([optimizerTool, poolCore, browserPool, searchLoop, ...tools]) => ({
     ...optimizerTool,
     ...poolCore,
     ...browserPool,
+    ...searchLoop,
     TOOLS: Object.fromEntries(tools.map(({ default: tool }) => [tool.path, tool])),
 }));
-
-const unknownTool = (path) => ({ status: 404, json: { success: false, error: `No optimiser tool ${String(path)}` } });
 
 // shortcut: the heartbeat proves the host alive, not that a pool job progresses (as the API's SSE heartbeat); add a per-job timeout if a hung candidate shows up.
 const HEARTBEAT_MS = 10_000;
@@ -45,29 +45,39 @@ onmessage = async ({ data }) => {
         close();
         return;
     }
-    const { TOOLS, planTool, previewTool, runPlanned, clampPoolSize, browserPoolSize, createBrowserPool } = modules;
+    const { TOOLS, planTool, previewTool, runPlanned, runSearch, clampPoolSize, browserPoolSize, createBrowserPool } = modules;
     const tool = TOOLS[data?.path];
     const poolSize = clampPoolSize(data?.body?.workers, browserPoolSize());
+    // Any path without a JavaScript tool is Rust's, which answers 404 to one it does not know.
+    const request = { path: String(data?.path), body: data?.body };
     if (data?.type === "preview") {
-        postMessage({ type: "preview", id: data.id, ...(tool ? previewTool(tool, data.body, poolSize) : unknownTool(data.path)) });
+        try {
+            postMessage({ type: "preview", id: data.id, ...(tool ? previewTool(tool, data.body, poolSize) : call("optimizer.preview", { ...request, poolSize })) });
+        } catch (error) {
+            // A trap ends the Rust instance this host previews with, so the host goes too: `loadFailed` has the page start another.
+            postMessage({ type: "preview", id: data.id, loadFailed: true, status: 500, json: { success: false, error: error?.message || String(error) } });
+            close();
+        }
         return;
     }
     if (data?.type !== "run") return;
-    const { planned, status, json } = tool ? planTool(tool, data.body) : unknownTool(data.path);
-    if (!planned) {
-        postMessage({ type: "refused", status, json });
-        return;
-    }
-    // Never aborted here: the page cancels by terminating this host, which ends the pool's workers with it.
-    const controller = new AbortController();
     // A heartbeat, as the API's SSE comments: useOptimizerRun's stall watchdog sees a live host through a long candidate.
     const heartbeat = setInterval(() => postMessage({ type: "heartbeat" }), HEARTBEAT_MS);
-    await runPlanned(planned, {
+    const run = {
         poolSize,
-        signal: controller.signal,
+        // Never aborted here: the page cancels by terminating this host, which ends the pool's workers with it.
+        signal: new AbortController().signal,
         send: (frame) => postMessage({ type: "frame", frame }),
         createPool: createBrowserPool,
-    });
+    };
+    let refused;
+    if (tool) {
+        const { planned, ...answer } = planTool(tool, data.body);
+        if (planned) await runPlanned(planned, run);
+        else refused = answer;
+    } else {
+        refused = await runSearch({ ...request, ...run });
+    }
     clearInterval(heartbeat);
-    postMessage({ type: "done" });
+    postMessage(refused ? { type: "refused", ...refused } : { type: "done" });
 };

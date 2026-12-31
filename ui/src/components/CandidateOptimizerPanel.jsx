@@ -223,7 +223,7 @@ export function AbilitySearchOptions({ preview, config, onConfigChange, loading 
   );
 }
 
-const EXTRA_STAT_OPTIONS = [['defense', 'Defense'], ['stamina', 'Stamina'], ['intelligence', 'Intelligence']]; // api/lib/progressSearch.js EXTRA_STATS
+const EXTRA_STAT_OPTIONS = [['defense', 'Defense'], ['stamina', 'Stamina'], ['intelligence', 'Intelligence']]; // rust/src/optimizer/progress.rs EXTRA_STATS
 
 /** The Progress tool's own options: how many levels each probe adds, and which extra stats to probe. */
 export function ProgressOptions({ preview, config, onConfigChange, loading }) {

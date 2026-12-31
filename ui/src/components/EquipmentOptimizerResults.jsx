@@ -574,7 +574,7 @@ export function EquipmentOptimizerResults({
   } = results;
 
   const costed = !!results.consumableCostsKnown;
-  // The headline names the first family-wise significant GAIN (as scan.js), not merely the top row.
+  // The headline names the first family-wise significant GAIN (as rust/src/optimizer/scan.rs), not merely the top row.
   const leader = rows.find((row) => verdictOf(row) === 'strong-gain') ?? rows[0];
 
   return (

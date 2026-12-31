@@ -4,10 +4,10 @@ import { headlineRow } from '../utils/candidateOptimizer';
 import { ClearResultsButton, NumTd, VerdictBadge } from './ResultParts';
 
 // =============================================================================
-// CandidateResults — a rankCandidates result (api/lib/equipmentScan/scan.js):
+// CandidateResults — a ranking (rust/src/optimizer/scan.rs rank):
 // what the member wears now, then every alternative best first, each with its
 // paired delta, p-value, verdict and an Apply. Shared by the subject tools; a
-// scanEquipment result (Progress) shows its per-level gain instead.
+// scan's result (Progress) shows its per-level gain instead.
 // =============================================================================
 
 const COLUMNS = {

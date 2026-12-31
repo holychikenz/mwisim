@@ -173,7 +173,7 @@ baseline is simulated at every stage (`il`) so deltas are always like-for-like.
 (This port's stage 4 differs: each distinct finalist is paired with the baseline on
 6 seeds `s+3..s+8`, the verify hours split across them (72 h → 6 × 12 h), and a row
 counts as a real gain only when its paired Student-t interval clears zero after a
-Šidák family-wise correction — `rankCandidates` in `api/lib/equipmentScan/scan.js`.
+Šidák family-wise correction — `rank` in `rust/src/optimizer/scan.rs`.
 A baseline that fails every verification run leaves nothing to pair, so the search
 refuses rather than ranking against an earlier stage.)
 

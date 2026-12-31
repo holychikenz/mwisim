@@ -11,10 +11,7 @@
 //
 //   * target      — rust/src/optimizer/target.rs
 //   * scoring     — rust/src/optimizer/score.rs
-//   * saturation  — clear rate is bounded at BOTH ends, and a run pinned against
-//                   either can only report ties. This is the invisible one: a
-//                   saturated table looks exactly like a measured table of
-//                   indistinguishable slots, and the two want opposite advice.
+//   * saturation  — rust/src/optimizer/scan.rs
 //   * bounds      — one room-scaled monster, not a spawn enumeration
 //
 // No worker threads and no simulations here: everything below is either a pure
@@ -31,75 +28,8 @@ import {
   collectSearchParams,
   enumerateTriggers,
 } from '../lib/triggerSearch/params.js';
-import { scanEquipment } from '../lib/equipmentScan/scan.js';
 
 const CYCLOPS = '/monsters/cyclops';
-
-// -- saturation --------------------------------------------------------------
-
-test('a scan that clears every attempt reports saturation, not inconclusiveness', async () => {
-  // The distinction is the point. Both tables are ties, but "we could not tell"
-  // asks for more replicates, while "everything already clears" asks for a
-  // harder room — and the second advice is useless if the first is given.
-  const candidates = [
-    { id: '0:/equipment_types/head', scannable: true, step: 6, requestedStep: 6 },
-    { id: '0:/equipment_types/body', scannable: true, step: 6, requestedStep: 6 },
-  ];
-  const evaluate = async (jobs) =>
-    jobs.map((job) => ({
-      id: job.id,
-      metrics: { clearRatePercent: 100, clearsPerHour: 420, labyrinthAttempts: 100 },
-    }));
-
-  const result = await scanEquipment({
-    playerDTOs: [{ hrid: 'player1' }],
-    candidates,
-    evaluate,
-    applyCandidate: (dtos) => dtos,
-    objective: 'clearRatePercent',
-    hours: 1,
-    replicates: 3,
-  });
-
-  assert.equal(result.saturated, 'ceiling');
-  assert.equal(result.inconclusive, true);
-  assert.ok(result.rows.every((row) => row.perLevel === 0));
-});
-
-test('a scan in the measurable band is neither saturated nor inconclusive', async () => {
-  const candidates = [
-    { id: '0:/equipment_types/head', scannable: true, step: 6, requestedStep: 6 },
-    { id: '0:/equipment_types/body', scannable: true, step: 6, requestedStep: 6 },
-  ];
-  // Deterministic and separable: head is worth six points over the probe, body
-  // nothing. With no variance the paired test's degenerate branch calls a
-  // non-zero mean significant, which is the honest reading of "every replicate
-  // agreed exactly".
-  const evaluate = async (jobs) =>
-    jobs.map((job) => {
-      const [id] = String(job.id).split('#');
-      const clearRatePercent = id === '0:/equipment_types/head' ? 76 : 70;
-      return { id: job.id, metrics: { clearRatePercent, clearsPerHour: clearRatePercent } };
-    });
-
-  const result = await scanEquipment({
-    playerDTOs: [{ hrid: 'player1' }],
-    candidates,
-    evaluate,
-    applyCandidate: (dtos) => dtos,
-    objective: 'clearRatePercent',
-    hours: 1,
-    replicates: 3,
-  });
-
-  assert.equal(result.saturated, null);
-  assert.equal(result.inconclusive, false);
-  assert.equal(result.rows[0].id, '0:/equipment_types/head');
-  // Six points over a probe of six levels: one point per level, in percentage
-  // points of clear rate.
-  assert.equal(result.rows[0].perLevel, 1);
-  assert.equal(result.rows[1].perLevel, 0);
-});
 
 // -- bounds ------------------------------------------------------------------
 

@@ -13,7 +13,7 @@ export const OBJECTIVE_OPTIONS = [
   { value: 'effectiveEncountersPerHour', label: 'Effective EPH' },
   { value: 'encountersPerHour', label: 'EPH' },
 ];
-/** Fidelity mirrors api/lib/equipmentScan/scan.js DEFAULT_SCAN. */
+/** Fidelity mirrors rust/src/optimizer/tool.rs DEFAULT_FIDELITY. */
 export const DEFAULT_LOADOUT_OPT_CONFIG = { objective: 'effectiveEncountersPerHour', hours: 24, replicates: 6, alpha: 0.05 };
 export const DEFAULT_ABILITY_OPT_CONFIG = { ...DEFAULT_LOADOUT_OPT_CONFIG, search: 'swaps', passes: 2,
   coordinates: ['s0', 's1', 's2', 's3', 's4', 'order'] };

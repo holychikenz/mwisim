@@ -37,11 +37,12 @@
 // threshold that only beat one particular sequence is found out at the next.
 // =============================================================================
 
-import { DEFAULT_SCAN, rankCandidates } from '../equipmentScan/scan.js';
 import { gridFor, coarseGridSize } from './grids.js';
 import { AbortError } from './poolCore.js';
 import { applyValues, countConditions, readValues } from './params.js';
 import {
+  DEFAULT_SCAN,
+  rankCandidates,
   DEFAULT_INSENSITIVITY_EPSILON,
   DEFAULT_RANK_EPSILON,
   MAX_DERIVED_EPSILON,

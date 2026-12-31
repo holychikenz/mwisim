@@ -8,7 +8,7 @@
 // =============================================================================
 import { bestBuild, depthRanges, labSetup, MAX_ROUNDS } from '../labSearch.js';
 import { Refusal } from '../optimizerTool.js';
-import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
+import { DEFAULT_SEED_BASE } from '../optimizerRules.js';
 import { call } from '../../../shared/wasm.js';
 
 const { LAB_MONSTERS } = call('constants', { module: 'labyrinth' });

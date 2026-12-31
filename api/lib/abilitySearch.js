@@ -3,7 +3,7 @@
 // another owned ability in one slot, or another cast order of slots 1-4, and a
 // coordinate descent's answer (bestCandidate); the search itself is descent.js's.
 // Pure apart from the game data; the statistics are rankCandidates'
-// (equipmentScan/scan.js).
+// (rust/src/optimizer/scan.rs rank).
 //
 // The rules are the game's and the engine's:
 //   * slot i (DTO index; 0 is the special) unlocks at BASE intelligence >=

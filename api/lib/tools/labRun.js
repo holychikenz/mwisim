@@ -8,8 +8,7 @@
 import { depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
 import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
-import { MAX_ROOM_LEVEL } from '../optimizerRules.js';
-import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
+import { DEFAULT_SEED_BASE, MAX_ROOM_LEVEL } from '../optimizerRules.js';
 import { call } from '../../../shared/wasm.js';
 
 const { LAB_MONSTERS, LAB_SKILLS, SHORT_RUNS, XP_PER_ROOM_LEVEL } = call('constants', { module: 'labyrinth' });
