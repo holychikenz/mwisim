@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collectSearchParams, enumerateTriggers } from '../lib/triggerSearch/params.js';
+import { collectSearchParams, enumerateTriggers } from '../lib/optimizerRules.js';
 import { optimizeTriggers } from '../lib/triggerSearch/search.js';
 
 const D = '/combat_trigger_dependencies';
@@ -40,15 +40,6 @@ function namedParty() {
     { hrid: 'player2', abilities: [heal(40)], food: [], drinks: [] },
   ];
 }
-
-test('enumerateTriggers names the player who owns each trigger', () => {
-  const rows = enumerateTriggers(namedParty());
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].playerName, 'Alice');
-  assert.equal(rows[0].playerHrid, 'player1');
-  assert.equal(rows[1].playerName, null, 'absent, not invented');
-  assert.equal(rows[1].playerHrid, 'player2');
-});
 
 test('collectSearchParams and the finished rows carry the player name through', async () => {
   const playerDTOs = namedParty();

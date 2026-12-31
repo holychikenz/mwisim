@@ -1,8 +1,9 @@
 // The optimiser's rules are Rust (rust/src/optimizer/). These hand them to the tools that are still JavaScript, under the names those
 // use; each goes with its last caller.
 
-import { call, ensureCatalog } from '../../shared/wasm.js';
+import { call, ensureCatalog, loadData } from '../../shared/wasm.js';
 import levelExperienceTable from '../../src/combatsimulator/data/levelExperienceTable.json';
+import gameData from '../../ui/src/workers/gameData.js';
 import { stepSearch } from '../../ui/src/workers/searchLoop.js';
 import { abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
   combatTriggerDependencyDetailMap, enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap } from './data.js';
@@ -11,6 +12,8 @@ import { AbortError } from './triggerSearch/poolCore.js';
 // What rust/src/optimizer reads, its own tools too (ui/src/workers/optimizerHost.js loads this module before any runs).
 ensureCatalog({ abilityDetailMap, abilitySlotsLevelRequirementList, actionDetailMap, combatMonsterDetailMap, combatTriggerComparatorDetailMap, combatTriggerConditionDetailMap,
   combatTriggerDependencyDetailMap, enhancementLevelTotalBonusMultiplierTable: enhancementLevelTotalMultiplierTable, itemDetailMap, labyrinthCrateDetailMap, levelExperienceTable });
+
+loadData(gameData); // trigger bounds build the players and monsters
 
 const constants = call('constants', { module: 'score' });
 export const { DEFAULT_INSENSITIVITY_EPSILON, DEFAULT_RANK_EPSILON, MAX_DERIVED_EPSILON, ONE_HOUR_NS } = constants;
@@ -33,6 +36,15 @@ export const insensitiveValues = (sweep, best, options) => {
   const entry = ({ value, metrics }) => ({ value, metrics });
   return call('score.insensitiveValues', { sweep: sweep.map(entry), best: entry(best), options });
 };
+
+export const gridFor = (param, options) => call('grids.gridFor', { param, options });
+export const coarseGridSize = (params) => call('grids.coarseGridSize', { params });
+export const enumerateTriggers = (playerDTOs, options) => call('params.enumerateTriggers', { playerDTOs, options });
+export const collectSearchParams = (playerDTOs, selection, bounds, options) => call('params.collectSearchParams', { playerDTOs, selection, bounds, options });
+export const applyValues = (playerDTOs, params, values) => call('params.applyValues', { playerDTOs, params, values });
+export const countConditions = (playerDTOs) => call('params.countConditions', { playerDTOs });
+export const readValues = (playerDTOs, params) => call('params.readValues', { playerDTOs, params });
+export const deriveBounds = (options) => call('bounds.deriveBounds', { options });
 
 export const buildCrateBuffs = (crates) => call('target.buildCrateBuffs', { crates });
 export const buildLabUpgradeBuffs = (labUpgrades) => call('buffs.buildLabUpgradeBuffs', { labUpgrades });

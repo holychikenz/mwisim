@@ -352,11 +352,12 @@ function labClears(seconds) {
 async function optimizer({ js, data, put, player }) {
   const p = people(player);
   const lib = (file) => jsModule(js, `api/lib/${file}.js`);
-  const { call, ensureCatalog } = (await jsModule(js, 'shared/wasm.js')) ?? {};
+  const { call, ensureCatalog, loadData } = (await jsModule(js, 'shared/wasm.js')) ?? {};
+  loadData?.((await js('ui/src/workers/gameData.js')).default);
   ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'actionDetailMap', 'combatMonsterDetailMap', 'combatTriggerComparatorDetailMap', 'combatTriggerConditionDetailMap', 'combatTriggerDependencyDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
   const grids = await lib('triggerSearch/grids');
-  const g = calls(put, 'grids', grids);
-  await constants(put, 'grids', grids);
+  const g = calls(put, 'grids', grids, call);
+  await constants(put, 'grids', grids, call);
   const sizes = [0, 1, 3, 7.9, 12, 60, 119.99, 1000, 4321, 123456, 5e6, 1e9, NaN, undefined, -5];
   await g('niceStep', ['raw'], [...ODD, 0.3, 1.01, 2, 5, 5.01, 10, 99.99999999999999, 100, 1000, 1e15].map((v) => [v]));
   await g('coarseAbsoluteGrid', ['maxValue', 'targetPoints'], [...sizes.filter((v) => v > 0).map((v) => [v]), [1000, 0], [1000, 40]]);
@@ -370,8 +371,8 @@ async function optimizer({ js, data, put, player }) {
   await g('coarseGridSize', ['params'], [[[]], [kinds]]);
 
   const params = await lib('triggerSearch/params');
-  const par = calls(put, 'params', params);
-  await constants(put, 'params', params);
+  const par = calls(put, 'params', params, call);
+  await constants(put, 'params', params, call);
   const shapes = [trigger('self', 'missing_hp', 'greater_than_equal', 5), trigger('nope', 'missing_hp', 'greater_than_equal'), trigger('self', 'nope', 'greater_than_equal'), trigger('self', 'missing_hp', 'nope'), trigger('self', 'number_of_active_units', 'greater_than_equal', 1),
     trigger('self', 'missing_hp', 'is_active'), trigger('self', 'berserk', 'is_active'), trigger('all_allies', 'lowest_hp_percentage', 'less_than_equal', '60'), trigger('all_enemies', 'number_of_active_units', 'greater_than_equal', 99), trigger('targeted_enemy', 'current_hp', 'greater_than_equal', 1e9), trigger('all_enemies', 'current_hp', 'less_than_equal', null),
     trigger('targeted_enemy', 'current_mp', 'greater_than_equal', 1), trigger('all_allies', 'missing_mp', 'greater_than_equal', 1), trigger('all_enemies', 'missing_mp', 'greater_than_equal', 1), trigger('all_allies', 'missing_hp', 'greater_than_equal', 1), trigger('all_allies', 'number_of_dead_units', 'greater_than_equal', 1), trigger('self', 'current_mp', 'greater_than_equal', 20), trigger('self', 'current_hp', 'greater_than_equal', null)];
@@ -383,13 +384,13 @@ async function optimizer({ js, data, put, player }) {
   const selection = shapes.map((_, triggerIndex) => ({ playerIndex: 0, slotKind: 'abilities', slotIndex: 1, triggerIndex })).concat([{ playerIndex: 3, slotKind: 'food', slotIndex: 0, triggerIndex: 0 }, { playerIndex: 0, slotKind: 'food', slotIndex: 0, triggerIndex: 0 }, { playerIndex: 0, slotKind: 'equipment', slotIndex: 0, triggerIndex: 0 }]);
   await par('collectSearchParams', ['playerDTOs', 'selection', 'bounds', 'options'], [[party, selection, bounds], [party, selection, bounds, { labyrinth: true }], [party, null, bounds], [party, selection.slice(0, 1), {}]]);
   await par('enumerateTriggers', ['playerDTOs', 'options'], [[party], [party, { labyrinth: true }], [null]]);
-  const found = params.collectSearchParams(party, selection, bounds).params;
+  const found = (params?.collectSearchParams(party, selection, bounds) ?? call('params.collectSearchParams', { playerDTOs: party, selection, bounds })).params;
   await par('applyValues', ['playerDTOs', 'params', 'values'], [[party, found, found.map((_, i) => (i === 1 ? NaN : i * 10))], [[], found.slice(0, 1), [5]]]);
   await par('readValues', ['playerDTOs', 'params'], [[party, found], [[], found.slice(0, 1)]]);
   await par('countConditions', ['playerDTOs'], [[party], [undefined]]);
   await par('resolveMaxValue', ['dependencyHrid', 'boundKey', 'bounds', 'playerIndex'], [['/combat_trigger_dependencies/nope', 'hp', bounds], ['/combat_trigger_dependencies/self', 'mp', bounds, 9], ['/combat_trigger_dependencies/self', 'percent', {}], ['/combat_trigger_dependencies/all_allies', 'hp', {}]]);
 
-  const bound = calls(put, 'bounds', await lib('triggerSearch/bounds'));
+  const bound = calls(put, 'bounds', await lib('triggerSearch/bounds'), call);
   const spawn = (name, strength, difficultyTier) => ({ combatMonsterHrid: `/monsters/${name}`, strength, difficultyTier });
   await bound('boundsFromSpawnInfo', ['spawnInfo', 'difficultyTier'], [[null], [{}], [{ spawns: [] }], [{ maxSpawnCount: 3, maxTotalStrength: 4, spawns: [spawn('fly', 1), spawn('rat', 3)] }, 1], [{ maxSpawnCount: '2', spawns: [spawn('fly', 'x', 2), spawn('nope', 1)] }], [{ maxSpawnCount: 0, maxTotalStrength: -5, spawns: [spawn('fly', 1)] }], [{ maxSpawnCount: 40, spawns: [spawn('fly', 1), spawn('rat', 1)] }]]); // the last stops at its node limit
   await bound('deriveEnemyBounds', ['zoneHrid', 'difficultyTier'], [['nope'], ['/actions/combat/fly', 2], ['/actions/combat/gobo_planet'], ['/actions/combat/chimerical_den', 1]]);

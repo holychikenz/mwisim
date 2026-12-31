@@ -11,7 +11,7 @@ import { withSeed } from '../lib/determinism.mjs';
 import { runGuildTrialSimulation, runSimulation } from '../lib/simulator.js';
 import { wasmBackend } from '../lib/twin/wasm.mjs';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
-import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
+import { call, ensureCatalog, initWasm, loadData } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
 import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
@@ -23,6 +23,7 @@ process.env.CSIM_ENGINE = 'wasm';
 await initWasm();
 const maps = Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)]));
 ensureCatalog(maps);
+loadData(maps);
 await (await wasmBackend()).ensureCatalog(maps);
 
 /** The maze goldens give each room's seconds as a line up to a limit, not level by level (also in golden_tests.rs). */
@@ -113,6 +114,15 @@ for (const file of files.filter((f) => f.startsWith('tool-') && !isPending(f))) 
   const recorded = json(`fixtures/golden/${file}`);
   for (const run of recorded.runs) test(`golden ${file}: ${run.name}`, () => replay(recorded, tool.startsWith('lab-') ? tool : `optimize-${tool}`, run));
 }
+
+// The same table natively: rust/src/optimizer/grids.rs
+test('a grid step next to a power of ten does not depend on the last bit of Math.log10', () => {
+  const next = (x, step) => { const v = new DataView(new ArrayBuffer(8)); v.setFloat64(0, x); v.setBigInt64(0, v.getBigInt64(0) + BigInt(step)); return v.getFloat64(0); };
+  for (let k = 0; k <= 22; k += 1) {
+    const ten = Number(`1e${k}`);
+    for (const [raw, want] of [[next(ten, -1), ten], [ten, ten], [next(ten, 1), 2 * ten]]) assert.equal(call('grids.niceStep', { raw }), want, String(raw));
+  }
+});
 
 test('a failed call throws its own kind of error', () => {
   assert.throws(() => call('nope'), { name: 'Error', message: /no function "nope"/ });

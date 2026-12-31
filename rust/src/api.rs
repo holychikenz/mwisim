@@ -7,7 +7,7 @@ use crate::data::GameData;
 use crate::optimizer::descent::{self, Changes};
 use crate::optimizer::exec::{Evaluator, Event, Io, Job, JobResult, Planned, Running, Search};
 use crate::optimizer::tool::{Fidelity, DEFAULT_FIDELITY};
-use crate::optimizer::{ability, candidates, job, progress, scan, score, stats, swap, target, tool, tools};
+use crate::optimizer::{ability, bounds, candidates, grids, job, params, progress, scan, score, stats, swap, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -217,10 +217,9 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             Ok(obj!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
         }
         "trial.aggregateTrialResults" => Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, of(&args, "opts"))),
-        // One simulated and scored candidate: the only call that needs `load_data`.
+        // One simulated and scored candidate.
         "optimizer.job" => {
-            let data = data.ok_or_else(|| Failure::Error("csim wasm twin: load_data() was not called".into()))?;
-            job::run_job(data, &session.catalog, args.remove("job").unwrap_or_default())
+            job::run_job(engine(data)?, &session.catalog, args.remove("job").unwrap_or_default())
         }
         "score.scoreSimResult" => {
             let table = |key| option(&args, key).unwrap_or(&Value::Null);
@@ -329,6 +328,63 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let run = move |io| -> Running { Box::pin(async move { if scans { scan::scan(&io, run).await } else { scan::rank(&io, run).await } }) };
             Search::new(no_target(""), Box::new(run)).step(Vec::new(), false)?.finished.unwrap_or(Ok(Value::Null))
         }
+        "grids.niceStep" => Ok(num(grids::nice_step(defined(&args, "raw").and_then(score::finite).unwrap_or(f64::NAN)))),
+        "grids.coarseAbsoluteStep" => Ok(num(grids::coarse_absolute_step(to_number(args.get("maxValue")), target_points(&args)?))),
+        "grids.coarseAbsoluteGrid" => Ok(values(grids::coarse_absolute(to_number(args.get("maxValue")), target_points(&args)?))),
+        "grids.fineAbsoluteGrid" => {
+            let most = to_number(args.get("maxValue"));
+            let step = defined(&args, "step").map_or_else(|| grids::coarse_absolute_step(most, grids::COARSE_POINTS), |v| to_number(Some(v)));
+            Ok(values(grids::fine_absolute(to_number(args.get("current")), most, step)))
+        }
+        "grids.coarsePercentGrid" => Ok(values(grids::coarse_percent(float_or(&args, "step", grids::COARSE_PERCENT_STEP)?))),
+        "grids.finePercentGrid" => {
+            let (window, step) = (float_or(&args, "window", grids::FINE_PERCENT_WINDOW)?, float_or(&args, "step", grids::FINE_PERCENT_STEP)?);
+            Ok(values(grids::fine_percent(to_number(args.get("current")), window, step)))
+        }
+        "grids.countGrid" => Ok(values(grids::counts(to_number(args.get("maxValue")), args.get("current").and_then(score::finite)))),
+        "grids.gridFor" => Ok(values(grids::of_param(of(&args, "param"), truthy(option(&args, "fine")), option(&args, "current").map_or(0.0, |v| to_number(Some(v)))))),
+        "grids.coarseGridSize" => Ok(grids::coarse_size(rows(&args, "params")).into()),
+        "params.classifySearchableCondition" => Ok(params::classify(text(&args, "conditionHrid")?).map(|(kind, bound)| obj!({ "kind": kind, "boundKey": bound })).into()),
+        "params.validateTriggerShape" => {
+            let trigger = Value::Object(args);
+            Ok(match params::Rules::of(&session.catalog)?.check(&trigger) {
+                Ok(()) => obj!({ "valid": true }),
+                Err(reason) => obj!({ "valid": false, "reason": reason }),
+            })
+        }
+        "params.describeSearchability" => {
+            let slot_kind = option(&args, "slotKind").and_then(Value::as_str).unwrap_or("");
+            Ok(match params::Rules::of(&session.catalog)?.searchable(of(&args, "trigger"), slot_kind, truthy(option(&args, "labyrinth"))) {
+                Ok((kind, bound)) => obj!({ "searchable": true, "kind": kind, "boundKey": bound }),
+                Err(reason) => obj!({ "searchable": false, "reason": reason }),
+            })
+        }
+        "params.resolveMaxValue" => Ok(params::max_value(text(&args, "dependencyHrid")?, text(&args, "boundKey")?, of(&args, "bounds"), Some(float_or(&args, "playerIndex", 0.0)? as usize))),
+        "params.collectSearchParams" => {
+            let (rules, labyrinth) = (params::Rules::of(&session.catalog)?, truthy(option(&args, "labyrinth")));
+            let (params, rejected) = params::collect(&rules, rows(&args, "playerDTOs"), rows(&args, "selection"), of(&args, "bounds"), labyrinth);
+            Ok(obj!({ "params": params, "rejected": rejected }))
+        }
+        "params.enumerateTriggers" => Ok(params::enumerate(&params::Rules::of(&session.catalog)?, rows(&args, "playerDTOs"), truthy(option(&args, "labyrinth"))).into()),
+        "params.applyValues" => {
+            let values: Vec<f64> = rows(&args, "values").iter().map(|v| score::finite(v).unwrap_or(f64::NAN)).collect();
+            Ok(params::apply(rows(&args, "playerDTOs"), rows(&args, "params"), &values).into())
+        }
+        "params.countConditions" => Ok(params::count(rows(&args, "playerDTOs")).into()),
+        "params.readValues" => Ok(values(params::read(rows(&args, "playerDTOs"), rows(&args, "params")))),
+        "bounds.boundsFromSpawnInfo" => Ok(bounds::of_spawn_info(engine(data)?, of(&args, "spawnInfo"), float_or(&args, "difficultyTier", 0.0)?)),
+        "bounds.deriveEnemyBounds" => bounds::of_zone(engine(data)?, &session.catalog, text(&args, "zoneHrid")?, float_or(&args, "difficultyTier", 0.0)?),
+        "bounds.deriveLabyrinthEnemyBounds" => Ok(bounds::of_room(engine(data)?, args.get("monsterHrid").and_then(Value::as_str), number_or_zero(args.get("roomLevel")))),
+        "bounds.derivePlayerBounds" => {
+            let none = json!([]);
+            let buffs = |key| option(&args, key).unwrap_or(&none);
+            Ok(bounds::of_players(engine(data)?, rows(&args, "playerDTOs"), buffs("zoneBuffs"), buffs("extraBuffs")))
+        }
+        "bounds.deriveBounds" => {
+            let none = json!([]);
+            let options = object(&args, "options")?;
+            bounds::derive(engine(data)?, &session.catalog, rows(options, "playerDTOs"), of(options, "target"), defined(options, "extraBuffs").unwrap_or(&none))
+        }
         "progress.xpBetween" => Ok(num(progress::Tables::of(&session.catalog)?.xp_between(to_number(args.get("from")), to_number(args.get("to"))))),
         "progress.mainStatOf" => Ok(progress::Tables::of(&session.catalog)?.main_stat(of(&args, "dto")).into()),
         "progress.bookFor" => {
@@ -385,6 +441,20 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
         "math.pow" => Ok(numbers(&args, "xs")?.into_iter().zip(numbers(&args, "ys")?).map(|(x, y)| num(js::pow(x, y))).collect()),
         _ => Err(Failure::Error(format!("csim call: no function {name:?}"))),
     }
+}
+
+/// The engine's data, for the calls that need `load_data`.
+fn engine(data: Option<&GameData>) -> Result<&GameData, Failure> {
+    data.ok_or_else(|| Failure::Error("csim wasm twin: load_data() was not called".into()))
+}
+
+fn values(all: Vec<f64>) -> Value {
+    all.into_iter().map(num).collect()
+}
+
+fn target_points(args: &Map<String, Value>) -> Result<f64, Failure> {
+    let points = float_or(args, "targetPoints", grids::COARSE_POINTS)?;
+    if points > 1000.0 { Err(wrong("targetPoints", "at most 1000")) } else { Ok(points) } // each is a value of the grid
 }
 
 fn handle(args: &Map<String, Value>) -> Result<u32, Failure> {
@@ -504,6 +574,17 @@ fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
         "consumableCost" => Ok(obj!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
         "target" => Ok(obj!({ "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL, "MAX_ROOM_LEVEL": target::MAX_ROOM_LEVEL, "MIN_ROOM_LEVEL": target::MIN_ROOM_LEVEL })),
         "candidates" => Ok(obj!({ "DEFAULT_STEP": candidates::DEFAULT_STEP, "MAX_ENHANCEMENT_LEVEL": candidates::Multipliers::of(&session.catalog)?.max_level() })),
+        "grids" => Ok(obj!({
+            "COARSE_PERCENT_STEP": grids::COARSE_PERCENT_STEP, "COARSE_POINTS": grids::COARSE_POINTS, "FINE_PERCENT_STEP": grids::FINE_PERCENT_STEP,
+            "FINE_PERCENT_WINDOW": grids::FINE_PERCENT_WINDOW, "FINE_POINTS": grids::FINE_POINTS,
+        })),
+        "params" => {
+            let searchable = |(hrid, kind, bound): (&str, &str, &str)| (hrid.to_string(), obj!({ "kind": kind, "boundKey": bound }));
+            Ok(obj!({
+                "LABYRINTH_CONSUMABLE_REASON": params::LABYRINTH_CONSUMABLE_REASON, "SEARCHABLE_CONDITIONS": params::SEARCHABLE.into_iter().map(searchable).collect::<Map<_, _>>(),
+                "SLOT_KINDS": params::SLOT_KINDS.to_vec(),
+            }))
+        }
         "scan" => {
             let d = DEFAULT_FIDELITY;
             Ok(obj!({ "DEFAULT_SCAN": obj!({ "hours": num(d.hours), "replicates": num(d.replicates), "step": num(candidates::DEFAULT_STEP), "alpha": num(d.alpha) }), "DEFAULT_SEED_BASE": num(scan::DEFAULT_SEED_BASE) }))
@@ -829,6 +910,7 @@ mod tests {
         for (request, kind) in [
             ("", "Error"), ("[]", "Error"), ("{\"fn\":\"nope\"}", "Error"), ("{\"fn\":\"constants\",\"args\":{\"module\":\"nope\"}}", "Error"),
             ("{\"fn\":\"js.numStr\"}", "TypeError"), ("{\"fn\":\"js.toFixed\",\"args\":{\"xs\":[1],\"d\":-1}}", "TypeError"), ("{\"fn\":\"catalog.load\",\"args\":{\"maps\":3}}", "TypeError"),
+            ("{\"fn\":\"bounds.deriveBounds\",\"args\":{\"options\":{}}}", "Error"),
             ("{\"fn\":\"lab.runDepth\",\"args\":{\"tables\":{\"a\":3},\"options\":{}}}", "TypeError"), ("{\"fn\":\"lab.skillingRoom\",\"args\":{\"skillHrid\":\"a\",\"roomLevel\":1,\"options\":{}}}", "TypeError"),
         ] {
             let reply: Value = serde_json::from_str(&call(None, &mut s, request)).unwrap();

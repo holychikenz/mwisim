@@ -2,7 +2,7 @@
 // unitDetails — a player's or monster's derived combat stats from the wasm twin
 // (rust/src/lib.rs `player_details` / `monster_details`), synchronously.
 //
-// Portable: api/lib/triggerSearch/bounds.js runs in Node and in the browser's
+// Portable: api/lib/labStats.js runs in Node and in the browser's
 // optimiser workers. Node loads api/lib/twin/wasm.mjs (fs), the browser
 // ui/src/workers/twinWasm.js; the Node path is a non-literal import so Vite never bundles it.
 //
@@ -39,7 +39,7 @@ try {
 } catch (e) {
   // Not thrown here: a build without rust/pkg must still load every module that imports this one.
   // Native alone cannot stand in: these calls are synchronous and native is a child process.
-  loadError = new Error(`Unit stats (trigger bounds, labyrinth stats) need the wasm engine, even when simulations run on native: ${e?.message ?? e}`);
+  loadError = new Error(`Unit stats (labyrinth stats) need the wasm engine, even when simulations run on native: ${e?.message ?? e}`);
 }
 
 function call(request) {

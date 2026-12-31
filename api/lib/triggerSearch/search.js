@@ -37,10 +37,13 @@
 // threshold that only beat one particular sequence is found out at the next.
 // =============================================================================
 
-import { gridFor, coarseGridSize } from './grids.js';
 import { AbortError } from './poolCore.js';
-import { applyValues, countConditions, readValues } from './params.js';
 import {
+  applyValues,
+  coarseGridSize,
+  countConditions,
+  gridFor,
+  readValues,
   DEFAULT_SCAN,
   rankCandidates,
   DEFAULT_INSENSITIVITY_EPSILON,
@@ -475,7 +478,7 @@ export async function optimizeTriggers({
   // ---------------------------------------------------------------------------
   // Stage 3 — fine coordinate descent on the best combinations. One pass:
   // the beam has already explored breadth, so this is about resolution, and the
-  // fine grid always contains the incumbent (see grids.fineAbsoluteGrid) so a
+  // fine grid always contains the incumbent (see grids.rs fine_absolute) so a
   // pass cannot regress.
   // ---------------------------------------------------------------------------
   let finalists;

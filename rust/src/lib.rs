@@ -358,6 +358,26 @@ pub(crate) fn passes(data: &GameData, req: &Request, mut progress: Option<&mut d
     Ok((state, trace_out))
 }
 
+/// Player number `i` of a party, as [`details`] has it.
+pub(crate) fn player_unit(data: &GameData, dto: &serde_json::Value, i: usize, zone_buffs: &[Buff], party: &[Buff], bare: bool) -> Result<unit::Unit, String> {
+    let dto = request::from_json::<request::PlayerDto>(dto).map_err(|e| format!("players[{i}]: {e}"))?;
+    let mut extra = party.to_vec();
+    // createFromDTO never read extraBuffs, so bare mode must not refuse on them.
+    if !bare {
+        for b in dto.extra_buffs.iter().flatten() {
+            extra.push(Buff::raw(b)?);
+        }
+    }
+    let mut u = player::create_player(data, &dto, (i + 1) as u32, zone_buffs.to_vec(), extra)?;
+    if bare {
+        u.update_combat_details();
+    } else {
+        u.generate_permanent_buffs();
+        u.reset(0.0, &mut Mulberry32::new(0)); // of a player, it draws nothing
+    }
+    Ok(u)
+}
+
 /// `player_details`: each player as a zone run builds it at combat start (create_player with
 /// the zone buffs and partyBuffs + its own extraBuffs, generatePermanentBuffs, reset(0)); with
 /// `bare`, `createFromDTO(dto); updateCombatDetails()` only.
@@ -376,32 +396,11 @@ fn details(data: &GameData, kind: &str, request: &str) -> Result<String, String>
         J::Obj(o)
     };
     let fail = |e: String| J::Obj(vec![("ok".into(), J::Bool(false)), ("error".into(), J::Str(e))]);
-    let mut rng = Mulberry32::new(0); // reset(0) of a player draws nothing
     let out: Vec<J> = if kind == "player_details" {
         req.players
             .iter()
             .enumerate()
-            .map(|(i, v)| {
-                let built = (|| {
-                    let dto = request::from_json::<request::PlayerDto>(v).map_err(|e| format!("players[{i}]: {e}"))?;
-                    let mut extra = party.clone();
-                    // createFromDTO never read extraBuffs, so bare mode must not refuse on them.
-                    if !req.bare {
-                        for b in dto.extra_buffs.iter().flatten() {
-                            extra.push(Buff::raw(b)?);
-                        }
-                    }
-                    let mut u = player::create_player(data, &dto, (i + 1) as u32, zone_buffs.clone(), extra)?;
-                    if req.bare {
-                        u.update_combat_details();
-                    } else {
-                        u.generate_permanent_buffs();
-                        u.reset(0.0, &mut rng);
-                    }
-                    Ok::<_, String>(u)
-                })();
-                built.map(|u| unit_j(&u, vec![])).unwrap_or_else(fail)
-            })
+            .map(|(i, v)| player_unit(data, v, i, &zone_buffs, &party, req.bare).map(|u| unit_j(&u, vec![])).unwrap_or_else(fail))
             .collect()
     } else {
         let mut cache = monster::AbilityCache::default();

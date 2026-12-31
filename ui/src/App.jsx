@@ -1398,9 +1398,8 @@ function App() {
       name: characters.characters?.[party[playerId]?.characterId]?.name || undefined,
       // Shrines and seals ride on the UNIT, exactly as the trial path has done
       // since 2026-09-18. The API concatenates this tail onto its shared buff
-      // list in api/lib/triggerSearch/poolWorker.js and bounds.js, and the
-      // candidate DTOs are deep clones of these (triggerSearch/params.js
-      // applyValues), so every candidate is scored on the real character.
+      // list (rust/src/optimizer/job.rs, bounds.rs), and the candidate DTOs
+      // are deep clones of these (params.rs `apply`), so every candidate is scored on the real character.
       extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, optTarget }), allSeals })
     })));
     return {

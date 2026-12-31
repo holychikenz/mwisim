@@ -1,13 +1,8 @@
 [
   "cli.jsonl",
-  "optimizer.jsonl bounds.",
-  "optimizer.jsonl constants grids",
-  "optimizer.jsonl constants params",
-  "optimizer.jsonl grids.",
   "optimizer.jsonl labRun.",
   "optimizer.jsonl labSearch.",
   "optimizer.jsonl labStats.",
-  "optimizer.jsonl params.",
   "optimizer.jsonl pool.",
   "optimizer.jsonl search.",
   "optimizer.jsonl unitDetails.",

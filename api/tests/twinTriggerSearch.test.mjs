@@ -13,8 +13,7 @@ import { canonical, digest } from '../lib/determinism.mjs';
 import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
 import { NATIVE_BIN } from '../lib/twin/native.mjs';
 import { createSimulationPool, makePoolEvaluator } from '../lib/triggerSearch/pool.js';
-import { deriveBounds } from '../lib/triggerSearch/bounds.js';
-import { enumerateTriggers, collectSearchParams } from '../lib/triggerSearch/params.js';
+import { collectSearchParams, deriveBounds, enumerateTriggers } from '../lib/optimizerRules.js';
 import { optimizeTriggers } from '../lib/triggerSearch/search.js';
 
 const skip = !existsSync(NATIVE_BIN) && 'native engine not built';

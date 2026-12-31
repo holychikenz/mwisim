@@ -19,9 +19,7 @@
 // =============================================================================
 
 import { Refusal, evaluatorArgs } from '../optimizerTool.js';
-import { deriveBounds } from '../triggerSearch/bounds.js';
-import { collectSearchParams, enumerateTriggers } from '../triggerSearch/params.js';
-import { setup as readRequest } from '../optimizerRules.js';
+import { collectSearchParams, deriveBounds, enumerateTriggers, setup as readRequest } from '../optimizerRules.js';
 import { DEFAULT_STAGES, STABLE_VERIFY_HOURS, estimateWorkload, optimizeTriggers } from '../triggerSearch/search.js';
 
 /** Reject absurd stage configurations before they cost anybody an afternoon. */

@@ -11,19 +11,13 @@
 // The thing under test is therefore not "a buff applies" — buffStacking.test.mjs
 // covers that — but that TWO PLAYERS IN ONE PARTY CAN DIFFER. That is the whole
 // feature, and it is the property an accidental `= extraBuffs` overwrite
-// anywhere in the chain would silently destroy.
+// anywhere in the chain would silently destroy. In the engine:
+// rust/src/optimizer/bounds.rs.
 //
 // The seal definitions are rust/src/buffs_config.rs, tested there.
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
-
-import { derivePlayerBounds } from '../lib/triggerSearch/bounds.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 
@@ -33,13 +27,6 @@ const { exportFormatToPlayer, playerToExportFormat } = await import('../../ui/sr
 const SPIRIT = '/guild_buffs/spirit_combat';
 const DAMAGE_SEAL = '/items/seal_of_damage';
 const WISDOM_SEAL = '/items/seal_of_wisdom';
-
-function realDTO(hrid) {
-  const fixturePath = join(__dirname, '../../fixtures/lab/cyclops.holychikenz.game.json');
-  const dto = JSON.parse(readFileSync(fixturePath, 'utf8')).player.dto;
-  dto.hrid = hrid;
-  return dto;
-}
 
 // -----------------------------------------------------------------------------
 // ui/src/utils/playerBuffs.js — the one resolver every DTO site goes through
@@ -155,42 +142,6 @@ test('a set that states guildShrines round-trips it', () => {
     [],
     'owning none must not inherit the party default'
   );
-});
-
-// -----------------------------------------------------------------------------
-// The API honours the per-player tail
-// -----------------------------------------------------------------------------
-
-test('two players in one party can carry different buffs', () => {
-  // derivePlayerBounds builds the Player exactly as the simulation will
-  // (rust/src/optimizer/job.rs), so it is the cheapest place to prove
-  // the DTO's own extraBuffs survive. The Spirit shrine is the lever because
-  // it moves maxHitpoints, which bounds reports directly.
-  const buffed = realDTO('player1');
-  const plain = realDTO('player2');
-  buffed.extraBuffs = resolvePlayerExtraBuffs({ guildShrines: { [SPIRIT]: 20 } });
-  assert.ok(buffed.extraBuffs.length > 0, 'the fixture player really is buffed');
-
-  const bounds = derivePlayerBounds([buffed, plain]);
-  assert.ok(
-    bounds.players[0].maxHitpoints > bounds.players[1].maxHitpoints,
-    'the shrined player must be tougher than their unshrined partymate'
-  );
-  assert.ok(bounds.players[0].maxManapoints > bounds.players[1].maxManapoints);
-});
-
-test('a shared extraBuffs list still reaches every player', () => {
-  // The per-player tail is ADDITIVE. A DTO without the field must behave
-  // exactly as it did before the field existed, or every payload written by an
-  // older client starts simulating differently.
-  const shared = resolvePlayerExtraBuffs({ guildShrines: { [SPIRIT]: 20 } });
-  const withShared = derivePlayerBounds([realDTO('player1'), realDTO('player2')], {
-    extraBuffs: shared,
-  });
-  const without = derivePlayerBounds([realDTO('player1'), realDTO('player2')]);
-
-  assert.ok(withShared.players[0].maxHitpoints > without.players[0].maxHitpoints);
-  assert.equal(withShared.players[0].maxHitpoints, withShared.players[1].maxHitpoints);
 });
 
 // audit2-4: seals are "Only effective outside of Labyrinth and Guild Trial".

@@ -9,7 +9,7 @@ use crate::{js, passes};
 use serde_json::{json, Value};
 
 /// `v` as it would arrive had it crossed as plain JSON: no undefined, and null for NaN and the infinities.
-fn plain(v: Value) -> Value {
+pub(super) fn plain(v: Value) -> Value {
     match v {
         Value::Object(all) => all.into_iter().filter(|(_, v)| v != "@undefined").map(|(k, v)| (k, plain(v))).collect(),
         Value::Array(all) => all.into_iter().map(plain).collect(),

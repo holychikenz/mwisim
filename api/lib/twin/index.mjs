@@ -13,7 +13,7 @@
 // any (SCLIRoster's optimizer/src/csim.js does), or each worker decides alone.
 //
 // The wasm build (./build.sh wasm) is required even when native runs the
-// simulations: api/lib/unitDetails.js (trigger bounds, lab stats) is sync and
+// simulations: api/lib/unitDetails.js (lab stats) is sync and
 // reads player/monster stats from wasm only.
 // =============================================================================
 
