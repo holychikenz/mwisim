@@ -212,7 +212,14 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let paid = trial_stats::compute_trial_rewards(to_number(args.get("tiersCleared")), builders_hall, treasury, trial_stats::progress(option(&args, "finalTierHpRemovedFrac")));
             Ok(obj!({ "points": num(paid.points), "tokensPerEligibleMember": num(paid.tokens_per_eligible_member), "tokensPerParticipant": num(paid.tokens_per_participant) }))
         }
-        "trial.aggregateTrialResults" => Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, of(&args, "opts"))),
+        "trial.aggregateTrialResults" => {
+            let options = of(&args, "opts");
+            // It lists every tier from here up: from far enough down, without end.
+            if to_number(options.get("startTier")) < 0.0 {
+                return Err(Failure::Range("startTier must be 0 or more".into()));
+            }
+            Ok(trial_stats::aggregate_trial_results(list(&args, "summaries")?, options))
+        }
         // One simulated and scored candidate.
         "optimizer.job" => {
             job::run_job(engine(data)?, &session.catalog, args.remove("job").unwrap_or_default())
@@ -906,6 +913,7 @@ mod tests {
             ("", "Error"), ("[]", "Error"), ("{\"fn\":\"nope\"}", "Error"), ("{\"fn\":\"constants\",\"args\":{\"module\":\"nope\"}}", "Error"),
             ("{\"fn\":\"js.numStr\"}", "TypeError"), ("{\"fn\":\"js.toFixed\",\"args\":{\"xs\":[1],\"d\":-1}}", "TypeError"), ("{\"fn\":\"catalog.load\",\"args\":{\"maps\":3}}", "TypeError"),
             ("{\"fn\":\"bounds.deriveBounds\",\"args\":{\"options\":{}}}", "Error"),
+            ("{\"fn\":\"trial.aggregateTrialResults\",\"args\":{\"summaries\":[{}],\"opts\":{\"startTier\":\"@-Infinity\"}}}", "RangeError"),
             ("{\"fn\":\"lab.runDepth\",\"args\":{\"tables\":{\"a\":3},\"options\":{}}}", "TypeError"), ("{\"fn\":\"lab.skillingRoom\",\"args\":{\"skillHrid\":\"a\",\"roomLevel\":1,\"options\":{}}}", "TypeError"),
         ] {
             let reply: Value = serde_json::from_str(&call(None, &mut s, request)).unwrap();

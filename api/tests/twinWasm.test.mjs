@@ -54,3 +54,10 @@ test('an instance or a child that replaces a dead one is handed the game data ag
   await new Promise((resolve) => { setTimeout(resolve, 200); });
   assert.deepEqual(await score(native), { metrics });
 });
+
+test('a trap in the shared instance says what to do, then and at every later call', { skip }, async () => {
+  const { call } = await import('../../shared/wasm.js'); // dead from here on: keep this test last
+  const stopped = { name: 'RuntimeError', message: /^csim's engine stopped \(.+\): reload the page/ };
+  assert.throws(() => call('lab.runDepth', { tables: { '/monsters/siren': Array(501).fill(-Infinity) }, options: { runs: 1 } }), stopped);
+  assert.throws(() => call('dungeon.clampRunCount', { value: 5 }), stopped);
+});

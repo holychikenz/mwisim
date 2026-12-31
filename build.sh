@@ -85,6 +85,7 @@ t_check() {
   # wasm-pack can, before any test (each a no-op when fresh; wasm at most once per run).
   if command -v cargo >/dev/null; then
     say "the generated tables are current"; (cd rust && cargo test --release --locked --quiet -p csim-gen)
+    say "the Rust tests"; (cd rust && cargo test --release --locked --workspace --quiet)
     say "rebuild the twin"; (cd rust && cargo build --release --locked --workspace --quiet)
     if command -v wasm-pack >/dev/null && ! wasm_fresh; then echo "check: wasm build FAILED" >&2; return 1; fi
   fi

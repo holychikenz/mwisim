@@ -23,4 +23,12 @@ export const initWasm = async () => { if (!node) await init(); };
 export const loadData = (maps) => load_data(JSON.stringify(maps));
 
 /** Call one function of rust/src/api.rs, and hand over game data (each map once per realm): see bindCalls. */
-export const { call, ensureCatalog } = bindCalls(rawCall);
+export const { call, ensureCatalog } = bindCalls((json) => {
+  try {
+    return rawCall(json);
+  } catch (e) {
+    // shortcut: a trap leaves this instance dead, and every later call fails here too; load a fresh one, as twinWasm.js does, if real input ever traps.
+    if (e instanceof WebAssembly.RuntimeError) e.message = `csim's engine stopped (${e.message}): reload the page, or restart the program`;
+    throw e;
+  }
+});
