@@ -11,7 +11,7 @@
 // Both come from the wasm twin (api/lib/unitDetails.js), not the JS engine.
 // =============================================================================
 
-import { buildCrateBuffs, buildLabUpgradeBuffs } from './target.js';
+import { buildCrateBuffs, buildLabUpgradeBuffs } from './optimizerRules.js';
 
 import { monsterDetails, playerDetails } from './unitDetails.js';
 
@@ -72,7 +72,7 @@ export function computeLabMonsterStats(monsterHrid, roomLevel) {
 
 export function computeLabPlayerStats(dto, { crates = [], labUpgrades = {} } = {}) {
   // Crate buffs → zoneBuffs, and the lab-shop upgrades → extraBuffs. Both now
-  // come from api/lib/target.js, which the optimisers' worker also uses: this
+  // come from rust/src/buffs_config.rs, which the optimisers' worker also uses: this
   // file used to carry its own copy of the upgrade table, and two copies of a
   // mirror of ui/src/workers/simWorker.js is one too many to keep honest. extraBuffs is the
   // upgrades ALONE (the DTO's own extraBuffs are not added), as it always was here.

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { COORDINATES, bestSwap, candidatesAt, estimateSwapDescent, swapContext, swapGroups } from '../lib/swapSearch.js';
 import { prepareSwapRun, runSwapSearch } from '../lib/tools/swaps.js';
-import { costTables } from '../lib/optimizerTool.js';
+import { call } from '../../shared/wasm.js';
 
 const { itemDetailMap } = await import('../lib/data.js');
 
@@ -156,8 +156,8 @@ test('under a costed objective an unpriced consumable is not ticked by default a
   const owned = [own('defense_coffee'), own('attack_coffee')];
   const at = (extra) => {
     const base = { ...BASE, simPlayers: [subject()], objective: 'effectiveEncountersPerHour', consumableCosts: { [I('defense_coffee')]: 0 }, ...extra };
-    // The tables and the flag as subjectRoutes' setup makes them.
-    return prepareSwapRun({ ...base, ...costTables(base, { labyrinth: false, simPlayers: base.simPlayers }) }, { owned });
+    // The tables and the flag as rust/src/optimizer/tool.rs Setup makes them.
+    return prepareSwapRun({ ...base, ...call('tool.costTables', { body: base, options: { labyrinth: false, simPlayers: base.simPlayers } }) }, { owned });
   };
   const costed = at({});
   const drinks = costed.echo.groups.find((g) => g.key === 'drinks').items;

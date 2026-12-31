@@ -3,15 +3,15 @@
 
 /** A module of the JS under test, or null in a checkout where Rust has taken it over. */
 const jsModule = (js, file) => js(file).catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; });
-/** `calls(prefix, module)(name, params, [[arg, …], …])` records module[name](...args) per argument list; with no module, Rust's `call`. */
+/** `calls(prefix, module)(name, params, [[arg, …], …])` records module[name](...args) per argument list; what the module no longer has is asked of Rust's `call`. */
 const calls = (put, prefix, mod, call) => async (name, params, lists) => {
   for (const list of lists) {
     const args = Object.fromEntries(list.map((v, i) => [params[i], v]));
-    await put(`${prefix}.${name}`, args, () => (mod ? mod[name](...structuredClone(list)) : call(`${prefix}.${name}`, args)));
+    await put(`${prefix}.${name}`, args, () => (mod?.[name] ? mod[name](...structuredClone(list)) : call(`${prefix}.${name}`, args)));
   }
 };
-/** Every export that is not a function. */
-const constants = (put, module, mod) => put('constants', { module }, () => Object.fromEntries(Object.entries(mod).filter(([, v]) => typeof v !== 'function')));
+/** Every export that is not a function; with no module, Rust's. */
+const constants = (put, module, mod, call) => put('constants', { module }, () => (mod ? Object.fromEntries(Object.entries(mod).filter(([, v]) => typeof v !== 'function')) : call('constants', { module })));
 /** A small rule the inputs are built with: its JS in a checkout that still has it, else Rust. */
 const rule = async (js, file, name, ported) => (await js(file).catch(() => null))?.[name] ?? ported((await js('shared/wasm.js')).call);
 const one = (list) => list.map((v) => [v]);
@@ -425,4 +425,4 @@ function builds({ BUILDS, player }) {
 
 export default { 'builds.json': builds, 'js.jsonl': jsHelpers, 'math.jsonl': math, 'labyrinth.jsonl': labyrinth, 'shared.jsonl': shared, 'roi.jsonl': roi,
   'dungeon.jsonl': dungeon, 'trial.jsonl': trial, 'score.jsonl': score, 'jobs.jsonl': jobs, 'cli.jsonl': cli };
-export { COSTS, CREDIT, calls, constants, HOUR, jobRunner, ODD, rule, zoneOf };
+export { COSTS, CREDIT, calls, constants, HOUR, jobRunner, jsModule, ODD, rule, zoneOf };

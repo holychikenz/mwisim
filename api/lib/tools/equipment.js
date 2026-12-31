@@ -13,38 +13,17 @@
 // the next level" is a question about every slot at once.
 // =============================================================================
 
-import { Refusal, costTables, evaluatorArgs, sanitiseFidelity, validateBody } from '../optimizerTool.js';
-import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
-import { defaultObjective, reportedMetricsFor } from '../optimizerRules.js';
-import {
-  DEFAULT_STEP,
-  MAX_ENHANCEMENT_LEVEL,
-  applyEnhancement,
-  enumerateEquipment,
-} from '../equipmentScan/candidates.js';
+import { Refusal, evaluatorArgs } from '../optimizerTool.js';
+import { applyEnhancement, DEFAULT_STEP, enumerateEquipment, MAX_ENHANCEMENT_LEVEL, setup } from '../optimizerRules.js';
 import { DEFAULT_SEED_BASE, estimateWorkload, scanEquipment } from '../equipmentScan/scan.js';
 
 /** Guard rail on user-supplied configuration. */
 const MAX_CANDIDATES = 40;
 
-/**
- * Clamp the scan configuration. These arrive from NumberInputs, so they are user
- * data rather than trusted settings. Hours, replicates and alpha clamp as every
- * paired run's do (optimizerTool.js sanitiseFidelity); the step is the scan's own.
- */
-function sanitiseScan(input) {
-  const integer = (value, fallback, min, max) => {
-    const parsed = Math.floor(Number(value));
-    if (!Number.isFinite(parsed) || parsed < min) return fallback;
-    return Math.min(max, parsed);
-  };
-
-  return {
-    ...sanitiseFidelity(input),
-    // A step of at least one, and never past the cap — an over-cap level yields
-    // an undefined multiplier and silently NaN stats.
-    step: integer(input?.step, DEFAULT_STEP, 1, MAX_ENHANCEMENT_LEVEL),
-  };
+/** The step is the scan's own: at least one, and never past the cap, where the engine's stats are NaN. */
+function sanitiseStep(value) {
+  const parsed = Math.floor(Number(value));
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(MAX_ENHANCEMENT_LEVEL, parsed) : DEFAULT_STEP;
 }
 
 /**
@@ -53,69 +32,14 @@ function sanitiseScan(input) {
  * and the router offers no way to observe it short of running a scan.
  */
 function prepare(body) {
-  const invalid = validateBody(body);
-  if (invalid) throw new Refusal(invalid);
-  const { players, extra = {}, guildBuffs = [] } = body;
-  const scan = sanitiseScan(body.scan);
-  // A dungeon ranks on completed runs, not waves — the same flag, objective and
-  // reported metrics as the trigger optimiser (rust/src/optimizer/score.rs).
-  const target = markDungeon(normaliseTarget(body));
-  const labyrinth = target.kind === 'labyrinth';
-  const dungeon = !!target.dungeon;
-
-  // Same composition runSimulation uses, so a candidate is scored against exactly
-  // the build a normal simulation would produce — plus the lab-shop combat
-  // upgrades when the target is a labyrinth.
-  const extraBuffs = buildExtraBuffs(extra).concat(guildBuffs).concat(targetExtraBuffs(target));
-
-  // Food and drinks are blanked for a labyrinth target. This is not cosmetic
-  // here: an unstripped run would let the build eat its way through rooms the
-  // game would not, and every row in the table would be measured against a
-  // baseline the player cannot field.
-  const simPlayers = targetPlayerDTOs(players, target);
-
-  // Enumerated from the simulated set. Equipment is untouched by the stripping —
-  // a pouch is still worn — so the two sets agree here; it is the SAME set that
-  // is passed, deliberately, so no future divergence can arise. A Guzzling Pouch
-  // in a labyrinth will duly measure zero, since its enhancement raises drink
-  // concentration and there are no drinks. That is the right answer, arrived at
-  // by measurement rather than by a special case.
-  const equipment = enumerateEquipment(simPlayers, { step: scan.step });
-
-  // An explicit selection is a list of row ids ("0:/equipment_types/head").
-  // Absent, everything scannable is scanned, which is the sensible default and
-  // what the preview shows.
+  const base = setup(body);
+  const scan = { ...base.scan, step: sanitiseStep(body.scan?.step) };
+  // Of the players as simulated: a pouch in a labyrinth, where there are no drinks, is measured at zero, not skipped.
+  const equipment = enumerateEquipment(base.simPlayers, { step: scan.step });
+  // An explicit selection is a list of row ids ("0:/equipment_types/head"). Absent, everything scannable is scanned.
   const requested = Array.isArray(body.selection) ? new Set(body.selection.map(String)) : null;
-  const candidates = equipment
-    .filter((row) => row.scannable && (!requested || requested.has(row.id)))
-    .slice(0, MAX_CANDIDATES);
-
-  const skipped = equipment.filter((row) => !row.scannable);
-  // Nothing is eaten in a labyrinth, so there is no bill to count and the
-  // time-denominated objective would only pretend to discriminate.
-  const { consumableCosts, dropCreditCosts, consumableCostsKnown } = costTables(body, { labyrinth, simPlayers });
-
-  // Default to the time-denominated objective whenever the food can be priced.
-  // Raw throughput cannot see the consumable bill, and an enhancement that lets
-  // the build eat less would go unrewarded by it. A labyrinth ranks on the
-  // completion chance instead, and a dungeon on completed runs per hour — see
-  // rust/src/optimizer/score.rs default_objective.
-  const objective =
-    body.objective || defaultObjective({ consumableCostsKnown, labyrinth, dungeon });
-
-  return {
-    scan,
-    target,
-    simPlayers,
-    equipment,
-    candidates,
-    skipped,
-    extraBuffs,
-    consumableCosts,
-    dropCreditCosts,
-    consumableCostsKnown,
-    objective,
-  };
+  const candidates = equipment.filter((row) => row.scannable && (!requested || requested.has(row.id))).slice(0, MAX_CANDIDATES);
+  return { ...base, scan, equipment, candidates, skipped: equipment.filter((row) => !row.scannable) };
 }
 
 export default {
@@ -123,13 +47,13 @@ export default {
 
   /** Which slots can be probed, which cannot and why, and what it will cost. */
   preview(body) {
-    const { scan, target, equipment, candidates, skipped, consumableCosts, consumableCostsKnown, objective } = prepare(body);
+    const { scan, target, reportedMetrics, equipment, candidates, skipped, consumableCosts, consumableCostsKnown, objective } = prepare(body);
     return {
       objective,
       // Echoed back clamped and validated: the panel shows the room level and
       // crates actually in force, not the ones it hoped it sent.
       target,
-      reportedMetrics: reportedMetricsFor(target),
+      reportedMetrics,
       consumableCostsKnown,
       pricedConsumables: consumableCosts ? Object.keys(consumableCosts) : [],
       maxEnhancementLevel: MAX_ENHANCEMENT_LEVEL,
@@ -149,7 +73,7 @@ export default {
     }
     const echo = {
       target: prepared.target,
-      reportedMetrics: reportedMetricsFor(prepared.target),
+      reportedMetrics: prepared.reportedMetrics,
       consumableCostsKnown: prepared.consumableCostsKnown,
     };
     return {

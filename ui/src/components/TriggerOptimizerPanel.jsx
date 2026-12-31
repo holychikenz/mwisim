@@ -216,7 +216,7 @@ export function TriggerOptimizerPanel({
   // From the preview, not a prop: the server echoes the target back clamped and
   // validated, so this describes the run that will actually happen.
   const labyrinth = preview?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon): the objective is then completed
+  // Set by the API (target.rs mark_dungeon): the objective is then completed
   // runs per hour, not encounters — which inside a dungeon count waves.
   const dungeon = !labyrinth && !!preview?.target?.dungeon;
   const rateNoun = dungeon ? 'dungeon completions' : 'encounters';

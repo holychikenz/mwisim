@@ -106,6 +106,12 @@ test('after a trap the next load is a fresh instance, and only then', async () =
 
 // ---- simWorker.js
 
+test('audit3-12: the browser worker builds lab upgrades with the one capped function', () => {
+  const worker = readFileSync(new URL('../src/workers/simWorker.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(worker, /function buildLabUpgradeBuffs/, 'worker has its own uncapped copy again');
+  assert.match(worker, /twin\.call\("buffs\.buildLabUpgradeBuffs"/);
+});
+
 test('a zone run posts its progress and then its result', async () => {
   const posted = await ask(simWorker, zoneRun);
   assert.deepEqual(kinds(posted), ['simulation_progress', 'simulation_result']);

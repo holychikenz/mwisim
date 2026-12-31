@@ -18,11 +18,10 @@
 // client-side stall timeout with no natural frame to send.
 // =============================================================================
 
-import { Refusal, costTables, evaluatorArgs, validateBody } from '../optimizerTool.js';
-import { buildExtraBuffs, markDungeon, normaliseTarget, targetExtraBuffs, targetPlayerDTOs } from '../target.js';
+import { Refusal, evaluatorArgs } from '../optimizerTool.js';
 import { deriveBounds } from '../triggerSearch/bounds.js';
 import { collectSearchParams, enumerateTriggers } from '../triggerSearch/params.js';
-import { defaultObjective, reportedMetricsFor } from '../optimizerRules.js';
+import { setup as readRequest } from '../optimizerRules.js';
 import { DEFAULT_STAGES, STABLE_VERIFY_HOURS, estimateWorkload, optimizeTriggers } from '../triggerSearch/search.js';
 
 /** Reject absurd stage configurations before they cost anybody an afternoon. */
@@ -83,32 +82,17 @@ function uniqueSelection(selection) {
 }
 
 /** Shared setup for both routes: bounds, enumerated triggers, resolved params. */
-function prepare(body) {
-  const { players, extra = {}, guildBuffs = [] } = body;
-  // A dungeon is a zone whose objective is completed runs, not waves, so the
-  // flag rides on the target and is echoed back for the UI to label by.
-  const target = markDungeon(normaliseTarget(body));
+function prepare(base, { players, selection: asked }) {
+  const { target, simPlayers, extraBuffs } = base;
   const labyrinth = target.kind === 'labyrinth';
-  const dungeon = !!target.dungeon;
-
-  // Same composition runSimulation uses (api/lib/simulator.js), so a candidate
-  // is scored against exactly the build a normal simulation would produce — plus,
-  // in a labyrinth, the lab-shop combat upgrades, which are character upgrades
-  // and apply only in there.
-  const extraBuffs = buildExtraBuffs(extra).concat(guildBuffs).concat(targetExtraBuffs(target));
-
-  // The DTOs actually simulated: in a labyrinth, food and drinks are blanked,
-  // because the game confiscates them at the door. Note the enumeration below
-  // reads the ORIGINAL players — a stripped set would have nothing to explain.
-  const simPlayers = targetPlayerDTOs(players, target);
-
   const bounds = deriveBounds({ playerDTOs: simPlayers, target, extraBuffs });
+  // Of the players as sent: with a labyrinth's food already gone there would be nothing to explain.
   const triggers = enumerateTriggers(players, { labyrinth });
 
   // No explicit selection means "sweep everything that can be swept" — the
   // sensible default, and what the preview shows before the user narrows it.
-  const selection = Array.isArray(body.selection)
-    ? uniqueSelection(body.selection).slice(0, MAX_SELECTION)
+  const selection = Array.isArray(asked)
+    ? uniqueSelection(asked).slice(0, MAX_SELECTION)
     : triggers
         .filter((row) => row.searchable)
         .slice(0, MAX_SELECTION)
@@ -123,37 +107,13 @@ function prepare(body) {
   // is rejected by address rather than silently sweeping a value the engine will
   // never read.
   const { params, rejected } = collectSearchParams(simPlayers, selection, bounds, { labyrinth });
-  const { consumableCosts, dropCreditCosts, consumableCostsKnown } = costTables(body, { labyrinth, simPlayers });
-
-  // Default to the time-denominated objective whenever we can actually price the
-  // food, because raw throughput cannot see the bill and will happily recommend
-  // eating constantly for a fraction of a percent. In a labyrinth there is
-  // nothing to eat and nothing to price, so the objective is the completion
-  // chance instead — see rust/src/optimizer/score.rs default_objective.
-  const objective =
-    body.objective || defaultObjective({ consumableCostsKnown, labyrinth, dungeon });
-
-  return {
-    target,
-    simPlayers,
-    bounds,
-    triggers,
-    selection,
-    params,
-    rejected,
-    extraBuffs,
-    consumableCosts,
-    dropCreditCosts,
-    consumableCostsKnown,
-    objective,
-  };
+  return { ...base, bounds, triggers, selection, params, rejected };
 }
 
 /** Validation, clamped stages and the shared setup: what preview and plan both start from. */
 function setup(body) {
-  const invalid = validateBody(body);
-  if (invalid) throw new Refusal(invalid);
-  return { stages: sanitiseStages(body.stages, { stableMode: !!body.stableMode }), ...prepare(body) };
+  const base = readRequest(body); // refuses a bad one
+  return { stages: sanitiseStages(body.stages, { stableMode: !!body.stableMode }), ...prepare(base, body) };
 }
 
 export default {
@@ -161,14 +121,14 @@ export default {
 
   /** What can be searched, over what range, and what it will cost. */
   preview(body) {
-    const { stages, target, bounds, triggers, selection, params, rejected, consumableCosts, consumableCostsKnown, objective } =
+    const { stages, target, reportedMetrics, bounds, triggers, selection, params, rejected, consumableCosts, consumableCostsKnown, objective } =
       setup(body);
     return {
       objective,
       // Echoed back clamped and validated, so the panel can show the room level
       // and crates actually in force rather than the ones it hoped it sent.
       target,
-      reportedMetrics: reportedMetricsFor(target),
+      reportedMetrics,
       // Lets the UI say plainly whether the food bill is being counted, and warn
       // when it is not — that is the difference between a trustworthy consumable
       // recommendation and one biased toward eating constantly.
@@ -193,7 +153,7 @@ export default {
     }
     const echo = {
       target: prepared.target,
-      reportedMetrics: reportedMetricsFor(prepared.target),
+      reportedMetrics: prepared.reportedMetrics,
       consumableCostsKnown: prepared.consumableCostsKnown,
     };
     return {

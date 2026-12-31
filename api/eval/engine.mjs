@@ -82,7 +82,7 @@ export async function loadEngine(root = HERE_ROOT) {
      * Food and drinks are blanked because the game confiscates them at the
      * door; supply crates are the only nutrition inside, and they arrive as the
      * labyrinth's own buffs. Stripping is inlined rather than imported from
-     * api/lib/target.js for the reason in this file's header.
+     * rust/src/optimizer/target.rs for the reason in this file's header.
      */
     async runLab(kase, hours) {
       const dtos = dtosFor(kase).map((dto) => ({ ...dto, food: [null, null, null], drinks: [null, null, null] }));

@@ -388,7 +388,7 @@ test('deriveBounds produces every field resolveMaxValue reads', () => {
   dto.hrid = 'player1';
 
   // deriveBounds takes a TARGET (zone or labyrinth), not a bare zone — see
-  // api/lib/target.js. Passing the old shape would silently fall through to the
+  // rust/src/optimizer/target.rs. Passing the old shape would silently fall through to the
   // unresolved-zone fallback and this test would still pass, so assert
   // `resolved` explicitly rather than trusting a positive hitpoint count.
   const bounds = deriveBounds({

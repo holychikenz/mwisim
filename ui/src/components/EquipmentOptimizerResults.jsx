@@ -530,7 +530,7 @@ export function EquipmentOptimizerResults({
   const rows = Array.isArray(results?.rows) ? results.rows : null;
 
   const labyrinth = results?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon) for a zone that is a dungeon.
+  // Set by the API (target.rs mark_dungeon) for a zone that is a dungeon.
   const dungeon = !labyrinth && !!results?.target?.dungeon;
 
   const columns = useMemo(

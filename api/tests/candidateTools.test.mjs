@@ -10,12 +10,12 @@ import { fileURLToPath } from 'url';
 
 import { loadEngine } from '../eval/engine.mjs';
 import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import loadoutTool, { prepareLoadoutRun } from '../lib/tools/loadout.js';
+import loadoutTool from '../lib/tools/loadout.js';
 import abilityTool from '../lib/tools/abilities.js';
 import progressTool from '../lib/tools/progress.js';
 import swapTool from '../lib/tools/swaps.js';
 import { prepareEquipmentRun } from '../lib/tools/equipment.js';
-import { planTool, previewTool, runPlanned, sanitiseDropCreditCosts, sanitiseFidelity } from '../lib/optimizerTool.js';
+import { planTool, previewTool, runPlanned } from '../lib/optimizerTool.js';
 import { createSimulationPool } from '../lib/triggerSearch/pool.js';
 
 const { pickSubjectSlot, loadoutCandidates, progressColumns, applySwapChanges, applyAbilityChanges, headlineRow, samePayload, nextPartyStep, prunedAfterTurn } =
@@ -86,26 +86,6 @@ test('loadoutCandidates: every OTHER saved loadout as a plain DTO', () => {
     assert.deepEqual(c.player, toPlayerDTO(resolvePlayer(character, character.loadouts[c.name])));
     assert.equal('abilityMemory' in c.player, false);
   }
-});
-
-test('prepareLoadoutRun: server-owned ids, the subject\'s hrid / buffs / level gap, consumables stripped in a lab', () => {
-  const subject = { hrid: 'player2', extraBuffs: [{ x: 1 }], debuffOnLevelGap: -0.3 };
-  const out = prepareLoadoutRun(
-    { target: { kind: 'labyrinth' }, simPlayers: [{ hrid: 'player1' }, subject], subjectIndex: 1, scan: { hours: 1, replicates: 2 } },
-    { candidates: [
-      { name: 'tank#2', player: { hrid: 'x', food: [{ hrid: '/items/donut' }, null, null], drinks: [{ hrid: '/items/coffee' }, null, null] } },
-      { name: 'junk', player: null },
-    ] },
-  );
-  assert.deepEqual(out.candidates.map((c) => c.id), ['loadout0']);
-  assert.equal(out.candidates[0].label, 'tank#2');
-  const dto = out.dtos.get('loadout0');
-  assert.equal(dto.hrid, 'player2');
-  assert.deepEqual(dto.extraBuffs, subject.extraBuffs);
-  assert.equal(dto.debuffOnLevelGap, -0.3);
-  assert.deepEqual(dto.food, [null, null, null]);
-  assert.deepEqual(dto.drinks, [null, null, null]);
-  assert.equal(out.workload.total, 4);
 });
 
 // ---------------------------------------------------------------------------
@@ -193,42 +173,6 @@ test('drop credit makes a run costed where the bill is known — nothing slotted
   assert.equal(mixed.objective, 'encountersPerHour');
 });
 
-test('sanitiseDropCreditCosts: a candidate loadout that slots food counts as eating; a cost table admits it', () => {
-  const credit = { '/items/sugar': 1 };
-  const none = { food: [null, null, null], drinks: [null, null, null] };
-  const eats = { food: [{ hrid: '/items/donut', triggers: [] }, null, null], drinks: [] };
-  const sanitise = (body, consumableCosts) => sanitiseDropCreditCosts({ dropCreditCosts: credit, ...body }, { consumableCosts, simPlayers: [none] });
-  assert.deepEqual(sanitise({}, null), credit);
-  assert.equal(sanitise({ candidates: [{ name: 'eats', player: eats }] }, null), null);
-  assert.deepEqual(sanitise({ candidates: [{ name: 'eats', player: eats }] }, { '/items/donut': 30 }), credit);
-  assert.deepEqual(sanitise({ candidates: [{ name: 'bare', player: none }, null, { player: 'junk' }] }, null), credit);
-});
-
-test('sanitiseDropCreditCosts: only the loadouts a run simulates count, the first 40 that have a player', () => {
-  const credit = { '/items/sugar': 1 };
-  const none = { food: [null, null, null], drinks: [null, null, null] };
-  const eats = { food: [{ hrid: '/items/donut', triggers: [] }, null, null], drinks: [] };
-  const sanitise = (candidates) => sanitiseDropCreditCosts({ dropCreditCosts: credit, candidates }, { consumableCosts: null, simPlayers: [none] });
-  const bare = Array.from({ length: 40 }, (_, i) => ({ name: `b${i}`, player: none }));
-  assert.deepEqual(sanitise([...bare, { name: 'eats', player: eats }]), credit); // the 41st is never simulated
-  assert.equal(sanitise([null, ...bare.slice(1), { name: 'eats', player: eats }]), null); // a junk entry takes no place
-});
-
-test('prepareLoadoutRun: under a costed objective a loadout slotting unpriced food or drink says so, as Swaps does', () => {
-  const base = { target: { kind: 'zone' }, simPlayers: [{ hrid: 'player1' }], subjectIndex: 0, scan: { hours: 1, replicates: 2 },
-    objective: 'effectiveEncountersPerHour', consumableCosts: { '/items/donut': 0 }, consumableCostsKnown: true };
-  const candidates = [
-    { name: 'priced', player: { food: [{ hrid: '/items/donut' }, null, null], drinks: [] } },
-    { name: 'coffee', player: { food: [], drinks: [{ hrid: '/items/coffee' }, null, null] } },
-    { name: 'bare', player: { food: 'junk' } },
-  ];
-  const labels = (extra) => prepareLoadoutRun({ ...base, ...extra }, { candidates }).candidates.map((c) => c.label);
-  assert.deepEqual(labels({}), ['priced', 'coffee · no price', 'bare']);
-  // Raw EPH ignores prices, and with no bill known effective EPH is EPH: nothing to flag.
-  assert.deepEqual(labels({ objective: 'encountersPerHour' }), ['priced', 'coffee', 'bare']);
-  assert.deepEqual(labels({ consumableCosts: null, consumableCostsKnown: false }), ['priced', 'coffee', 'bare']);
-});
-
 test('Abilities route end to end: one swap and one cast order, default triggers, deterministic', async (t) => {
   const slot = (hrid) => ({ hrid, level: 10, triggers: abilityData[hrid].defaultCombatTriggers });
   const subject = { ...melee, abilities: [slot('/abilities/critical_aura'), slot('/abilities/berserk'), slot('/abilities/cleave'), null, null] };
@@ -282,15 +226,6 @@ test('Abilities route: a best-combination pass bigger than one change at a time 
   assert.ok(swaps.skipped > 0);
 });
 
-test('prepareLoadoutRun: loadouts past the cap are reported as skipped, not dropped silently', () => {
-  const out = prepareLoadoutRun(
-    { target: { kind: 'zone' }, simPlayers: [{ hrid: 'player1' }], subjectIndex: 0, scan: { hours: 1, replicates: 2 } },
-    { candidates: Array.from({ length: 42 }, (_, i) => ({ name: `l${i}`, player: {} })) });
-  assert.equal(out.candidates.length, 40);
-  assert.equal(out.echo.skipped, 2);
-  assert.equal(out.workload.total, 41 * 2);
-});
-
 test('fidelity: hours, replicates and alpha clamp or fall back to the defaults; the equipment scan adds its step', () => {
   const DEFAULTS = { hours: 24, replicates: 6, alpha: 0.05 };
   const cases = [
@@ -302,7 +237,6 @@ test('fidelity: hours, replicates and alpha clamp or fall back to the defaults; 
     [null, DEFAULTS, 6],
   ];
   for (const [scan, fidelity, step] of cases) {
-    assert.deepEqual(sanitiseFidelity(scan), fidelity, JSON.stringify(scan));
     assert.deepEqual(prepareEquipmentRun({ players: [melee], zone: BASE_BODY.zone, scan }).scan, { ...fidelity, step }, JSON.stringify(scan));
   }
 });

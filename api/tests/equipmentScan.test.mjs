@@ -5,7 +5,7 @@
 //
 // Three layers, and the middle one is the reason this file is long.
 //
-//   * candidates — pure data predicates over the bundled itemDetailMap. Cheap.
+//   * candidates — rust/src/optimizer/candidates.rs.
 //
 //   * stats — the numerics. These are the tests that matter. An error bar that is
 //     quietly wrong is far worse than no error bar, because the whole point of
@@ -22,16 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  DEFAULT_STEP,
-  MAX_ENHANCEMENT_LEVEL,
-  applyEnhancement,
-  enumerateEquipment,
-  hasLiveEnhancementBonus,
-  liveEnhancementStats,
-  multiplierRatio,
-} from '../lib/equipmentScan/candidates.js';
-
+import { applyEnhancement, enumerateEquipment } from '../lib/optimizerRules.js';
 import { DEFAULT_SCAN, estimateWorkload, scanEquipment } from '../lib/equipmentScan/scan.js';
 
 // ---------------------------------------------------------------------------
@@ -104,154 +95,6 @@ function syntheticEvaluator({ base, weights, pairedNoise = 0, jobNoise = 0 }) {
   };
   return { evaluate, calls };
 }
-
-// ===========================================================================
-// candidates
-// ===========================================================================
-
-test('MAX_ENHANCEMENT_LEVEL comes from the multiplier table and is +20', () => {
-  assert.equal(MAX_ENHANCEMENT_LEVEL, 20);
-});
-
-test('enumerateEquipment marks a normal item scannable and steps it by six', () => {
-  const rows = enumerateEquipment(TWO_SLOT_BUILD);
-  assert.equal(rows.length, 2);
-  for (const row of rows) {
-    assert.equal(row.scannable, true);
-    assert.equal(row.step, DEFAULT_STEP);
-    assert.equal(row.targetLevel, 6);
-    assert.equal(row.reason, null);
-  }
-});
-
-test('enumerateEquipment clamps the step at the cap rather than overshooting it', () => {
-  // An over-cap level indexes past the multiplier table, yielding undefined and
-  // hence NaN stats: a simulation that neither throws nor means anything.
-  const rows = enumerateEquipment(
-    playerWith({ '/equipment_types/head': { hrid: '/items/cheese_helmet', enhancementLevel: 17 } })
-  );
-  assert.equal(rows[0].scannable, true);
-  assert.equal(rows[0].step, 3);
-  assert.equal(rows[0].targetLevel, MAX_ENHANCEMENT_LEVEL);
-  assert.equal(rows[0].requestedStep, DEFAULT_STEP);
-});
-
-test('enumerateEquipment skips an item already at the cap', () => {
-  const rows = enumerateEquipment(
-    playerWith({ '/equipment_types/head': { hrid: '/items/cheese_helmet', enhancementLevel: 20 } })
-  );
-  assert.equal(rows[0].scannable, false);
-  assert.match(rows[0].reason, /already at \+20/);
-});
-
-test('enumerateEquipment skips charms, skilling and combat: they only move experience', () => {
-  for (const hrid of ['/items/advanced_alchemy_charm', '/items/expert_attack_charm']) {
-    const rows = enumerateEquipment(playerWith({ '/equipment_types/charm': { hrid, enhancementLevel: 0 } }));
-    assert.equal(rows[0].scannable, false);
-    assert.match(rows[0].reason, /no simulated combat stat gains/);
-  }
-});
-
-test('enumerateEquipment reports an unknown hrid rather than throwing', () => {
-  const rows = enumerateEquipment(
-    playerWith({ '/equipment_types/head': { hrid: '/items/not_a_real_item', enhancementLevel: 0 } })
-  );
-  assert.equal(rows[0].scannable, false);
-  assert.equal(rows[0].reason, 'unknown item');
-});
-
-test('enumerateEquipment ignores empty slots', () => {
-  const rows = enumerateEquipment(
-    playerWith({
-      '/equipment_types/head': null,
-      '/equipment_types/body': { hrid: '', enhancementLevel: 0 },
-    })
-  );
-  assert.equal(rows.length, 0);
-});
-
-test('hasLiveEnhancementBonus mirrors the engine gate on the BASE stat', () => {
-  // Equipment.getCombatStat consults the bonus only when the base stat is
-  // truthy, so a bonus on an absent stat is dead weight in the engine and must
-  // be dead weight here too.
-  assert.equal(
-    hasLiveEnhancementBonus({
-      equipmentDetail: { combatStats: { armor: 2 }, combatEnhancementBonuses: { armor: 0.04 } },
-    }),
-    true
-  );
-  assert.equal(
-    hasLiveEnhancementBonus({
-      equipmentDetail: { combatStats: { armor: 0 }, combatEnhancementBonuses: { armor: 0.04 } },
-    }),
-    false
-  );
-  assert.equal(
-    hasLiveEnhancementBonus({
-      equipmentDetail: { combatStats: { armor: 2 }, combatEnhancementBonuses: {} },
-    }),
-    false
-  );
-  assert.equal(hasLiveEnhancementBonus({}), false);
-});
-
-test('audit-10: a task badge is unscannable, since task damage is not simulated', () => {
-  // combatUtilities.js TASK_DAMAGE_APPLIES = false: a badge probe would equal the baseline.
-  const rows = enumerateEquipment(
-    playerWith({
-      '/equipment_types/trinket': { hrid: '/items/expert_task_badge', enhancementLevel: 3 },
-    })
-  );
-  assert.equal(rows[0].scannable, false);
-  assert.match(rows[0].reason, /no simulated combat stat/);
-});
-
-test('an ordinary item gains several stats', () => {
-  const rows = enumerateEquipment(
-    playerWith({ '/equipment_types/head': { hrid: '/items/cheese_helmet', enhancementLevel: 0 } })
-  );
-  assert.ok(rows[0].gainedStats.includes('armor'));
-  assert.equal(rows[0].scannable, true);
-});
-
-test('liveEnhancementStats lists exactly the stats the engine will move', () => {
-  const stats = liveEnhancementStats({
-    equipmentDetail: {
-      combatStats: { armor: 2, criticalRate: 0 },
-      combatEnhancementBonuses: { armor: 0.04, criticalRate: 0.002, evasion: 0.1 },
-    },
-  });
-  // criticalRate has a zero base so the engine ignores it; evasion has no base
-  // stat at all. Only armor survives.
-  assert.deepEqual(stats, ['armor']);
-});
-
-test('multiplierRatio is exactly 1 for a single level and above 1 for six', () => {
-  assert.equal(multiplierRatio(0, 1), 1);
-  // The table is convex, so a six-level probe buys more per level than the next
-  // single level does. The reported per-level figure is optimistic by this much.
-  assert.ok(multiplierRatio(0, 6) > 1);
-  assert.ok(multiplierRatio(0, 6) < 1.5);
-  assert.equal(multiplierRatio(20, 20), null);
-});
-
-test('applyEnhancement deep-clones and never mutates the caller', () => {
-  const [row] = enumerateEquipment(TWO_SLOT_BUILD);
-  const applied = applyEnhancement(TWO_SLOT_BUILD, row);
-  assert.equal(applied[0].equipment[row.slotKey].enhancementLevel, 6);
-  assert.equal(TWO_SLOT_BUILD[0].equipment[row.slotKey].enhancementLevel, 0);
-  assert.notEqual(applied[0], TWO_SLOT_BUILD[0]);
-});
-
-test('applyEnhancement clamps to the cap and rejects an empty slot', () => {
-  const [row] = enumerateEquipment(TWO_SLOT_BUILD);
-  const applied = applyEnhancement(TWO_SLOT_BUILD, { ...row, targetLevel: 99 });
-  assert.equal(applied[0].equipment[row.slotKey].enhancementLevel, MAX_ENHANCEMENT_LEVEL);
-  assert.throws(
-    () => applyEnhancement(TWO_SLOT_BUILD, { ...row, slotKey: '/equipment_types/feet' }),
-    /has nothing in/
-  );
-});
 
 // ===========================================================================
 // scan

@@ -15,26 +15,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { markDungeon, normaliseTarget } from '../lib/target.js';
-import { defaultObjective } from '../lib/optimizerRules.js';
 import { collectSearchParams, enumerateTriggers } from '../lib/triggerSearch/params.js';
 import { optimizeTriggers } from '../lib/triggerSearch/search.js';
 
 const D = '/combat_trigger_dependencies';
 const C = '/combat_trigger_conditions';
 const M = '/combat_trigger_comparators';
-
-test('markDungeon flags a dungeon zone and leaves planets alone', () => {
-  const dungeon = markDungeon(normaliseTarget({ zone: { zoneHrid: '/actions/combat/chimerical_den', difficultyTier: 0 } }));
-  assert.equal(dungeon.dungeon, true);
-  assert.equal(dungeon.kind, 'zone');
-
-  const planet = markDungeon(normaliseTarget({ zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 0 } }));
-  assert.equal(planet.dungeon, false);
-
-  const unknown = markDungeon(normaliseTarget({ zone: { zoneHrid: '/actions/combat/no_such_zone' } }));
-  assert.equal(unknown.dungeon, false, 'an unknown zone is not guessed to be a dungeon');
-});
 
 // -----------------------------------------------------------------------------
 // player name on every trigger row
@@ -121,7 +107,7 @@ test('the search ranks a dungeon on completions even when encounters disagree', 
     playerDTOs,
     params,
     evaluate,
-    objective: defaultObjective({ dungeon: true }),
+    objective: 'completionsPerHour',
     stages: {
       calibration: { repeats: 0 },
       initial: { hours: 1, keepPerParam: 3 },

@@ -390,7 +390,7 @@ cache, so they survive a refetch, a source switch, a character switch and a relo
 > EQUIPMENT-OPTIMIZER.md §10. The old key is migrated on load.
 
 **Zero is data, not a missing value**, and every layer had to be taught the
-difference. `buildConsumableCosts`, `sanitiseConsumableCosts` and `score_sim_result`
+difference. `buildConsumableCosts`, `tool.rs known_costs` and `score_sim_result`
 all screened out non-positive costs, which was right for the -1 that
 `buildIronPrices` stores for "unknown" but would silently discard a deliberate 0.
 It matters because an empty cost table flips the objective back to raw throughput
@@ -574,7 +574,7 @@ constraint.
 ### Nothing is eaten in there
 
 The game confiscates food, drinks and teas at the door; supply crates are the only
-nutrition inside. The **server** strips them (`api/lib/target.js`), not the caller —
+nutrition inside. The **server** strips them (`rust/src/optimizer/target.rs`), not the caller —
 an unstripped API run would let the build eat its way through rooms the game would
 not, and every row would be measured against a baseline the player cannot field. This
 is the same correction the UI already applies to ordinary lab sims, and which
@@ -641,6 +641,6 @@ every figure a lower bound.
   reported noise floor before believing a margin.
 - **Lab-shop upgrades** ride inside the `labyrinth` object rather than on
   `extra.mwixLabUpgrades` + `extra.mwixMaze`, because on this path there is no maze
-  toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself moved
-  to `api/lib/target.js`, and `labStats.js` now imports it — two copies of a mirror of
+  toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself is
+  `rust/src/buffs_config.rs` for every caller, `labStats.js` included — two copies of a mirror of
   `ui/src/workers/simWorker.js` was one too many to keep honest.

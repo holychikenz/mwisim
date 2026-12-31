@@ -4,7 +4,8 @@
 
 use crate::catalog::Catalog;
 use crate::data::GameData;
-use crate::optimizer::{job, score, stats};
+use crate::optimizer::tools::loadout;
+use crate::optimizer::{candidates, job, score, stats, target, tool};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -73,7 +74,7 @@ pub fn call(data: Option<&GameData>, session: &mut Session, request: &str) -> St
 fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args: Map<String, Value>) -> Result<Value, Failure> {
     let each = |key: &str, f: &dyn Fn(f64) -> Value| Ok(Value::Array(numbers(&args, key)?.into_iter().map(f).collect()));
     match name {
-        "constants" => constants(text(&args, "module")?),
+        "constants" => constants(session, text(&args, "module")?),
         "catalog.load" => match args.remove("maps") {
             Some(Value::Object(maps)) => {
                 session.catalog.load(maps);
@@ -263,6 +264,52 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
             Ok(stats::paired_comparison(&samples("candidateSamples"), &samples("baselineSamples"), of("alpha", 0.05), of("familySize", 1.0)).to_json())
         }
+        "target.buildCrateBuffs" => target::crate_buffs(&session.catalog, rows(&args, "crates")).map(Value::Array),
+        "target.knownCrates" => Ok(json!(target::known_crates(&session.catalog)?)),
+        "target.stripConsumables" => Ok(target::strip_consumables(rows(&args, "playerDTOs")).into()),
+        "target.normaliseTarget" => target::normalise(&session.catalog, of(&args, "body")),
+        "target.markDungeon" => target::mark_dungeon(&session.catalog, of(&args, "target")),
+        "target.targetExtraBuffs" => Ok(target::extra_buffs(of(&args, "target")).into()),
+        "candidates.multiplierRatio" => {
+            let of = |key| to_number(args.get(key));
+            Ok(num_or_null(candidates::Multipliers::of(&session.catalog)?.ratio(of("from"), of("to"))))
+        }
+        "candidates.enumerateEquipment" => candidates::enumerate_equipment(&session.catalog, rows(&args, "playerDTOs"), to_number(option(&args, "step"))).map(Value::Array),
+        "candidates.applyEnhancement" => {
+            let max = candidates::Multipliers::of(&session.catalog)?.max_level();
+            candidates::apply_enhancement(max, rows(&args, "playerDTOs"), of(&args, "candidate")).map(Value::Array)
+        }
+        "candidates.liveEnhancementStats" => Ok(json!(candidates::live_enhancement_stats(args.get("gameItem")))),
+        "candidates.hasLiveEnhancementBonus" => Ok((!candidates::live_enhancement_stats(args.get("gameItem")).is_empty()).into()),
+        "tool.sanitiseConsumableCosts" => Ok(tool::known_costs(of(&args, "input"))),
+        "tool.sanitiseFidelity" => Ok(tool::Fidelity::sanitised(of(&args, "input")).to_json()),
+        "tool.costTables" => {
+            let costs = tool::Costs::of(of(&args, "body"), truthy(option(&args, "labyrinth")), option(&args, "simPlayers").and_then(Value::as_array).map_or(&[], Vec::as_slice));
+            Ok(json!({ "consumableCosts": costs.consumables, "dropCreditCosts": costs.drop_credit, "consumableCostsKnown": costs.known }))
+        }
+        // Whether a ranking by `options` (as `tool.setup` answers) counts this consumable as free for want of a price.
+        "tool.countsAsFree" => {
+            let table = |key| option(&args, key).cloned().unwrap_or_default();
+            let costs = tool::Costs { consumables: table("consumableCosts"), drop_credit: Value::Null, known: truthy(option(&args, "consumableCostsKnown")) };
+            Ok(costs.counts_as_free(option(&args, "objective").and_then(Value::as_str).unwrap_or(""), text(&args, "hrid")?).into())
+        }
+        // A request body, checked and read, for the tools that are still JavaScript; a bad one is refused.
+        "tool.setup" => {
+            let (body, subject) = (of(&args, "body"), truthy(args.get("subject")));
+            let setup = tool::Setup::of(&session.catalog, body, subject)?;
+            Ok(json!({
+                "target": setup.target, "reportedMetrics": tool::metrics_of(&setup.target), "simPlayers": setup.players, "extraBuffs": setup.extra_buffs, "objective": setup.objective,
+                "consumableCosts": setup.costs.consumables, "dropCreditCosts": setup.costs.drop_credit, "consumableCostsKnown": setup.costs.known,
+                "scan": tool::Fidelity::sanitised(body.get("scan").unwrap_or(&Value::Null)).to_json(), "subjectIndex": body.get("subjectIndex"),
+            }))
+        }
+        "tool.loadouts" => {
+            let body = of(&args, "body");
+            let setup = tool::Setup::of(&session.catalog, body, true)?;
+            let found = loadout::loadouts(&setup, &setup.players[tool::subject_index(body)], body);
+            let (candidates, dtos): (Vec<_>, Vec<_>) = found.candidates.into_iter().unzip();
+            Ok(json!({ "candidates": candidates, "dtos": dtos, "skipped": found.skipped }))
+        }
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -288,7 +335,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
 }
 
 /// A JS module's exported constants.
-fn constants(module: &str) -> Result<Value, Failure> {
+fn constants(session: &Session, module: &str) -> Result<Value, Failure> {
     match module {
         "labyrinth" => {
             let supplies = RunOptions::default();
@@ -310,6 +357,8 @@ fn constants(module: &str) -> Result<Value, Failure> {
         "labUpgrades" => Ok(json!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
         "personalBuffs" => Ok(json!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
         "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
+        "target" => Ok(json!({ "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL, "MAX_ROOM_LEVEL": target::MAX_ROOM_LEVEL, "MIN_ROOM_LEVEL": target::MIN_ROOM_LEVEL })),
+        "candidates" => Ok(json!({ "DEFAULT_STEP": candidates::DEFAULT_STEP, "MAX_ENHANCEMENT_LEVEL": candidates::Multipliers::of(&session.catalog)?.max_level() })),
         "score" => Ok(json!({
             "ALL_REPORTED_METRICS": score::all_reported_metrics(),
             "COMPLETION_OBJECTIVES": score::COMPLETION_OBJECTIVES,

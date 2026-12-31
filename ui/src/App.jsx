@@ -1387,7 +1387,7 @@ function App() {
   const toolBase = useMemo(() => {
     if (!isTool(simMode)) return null;
     // NOT stripped for a labyrinth target, deliberately. The server does the
-    // stripping (api/lib/target.js), and it needs to SEE the food and drink
+    // stripping (rust/src/optimizer/target.rs), and it needs to SEE the food and drink
     // triggers in order to list them back with "stripped on labyrinth entry"
     // beside them — a user who set those thresholds is owed the explanation.
     const players = withLevelGapDebuff(selectedParty.map(playerId => ({
@@ -1423,7 +1423,7 @@ function App() {
       // Drop credit: seconds each over the consumable class, only with the Costs
       // page's toggle on and a seconds source (buildDropCreditCosts). The server
       // credits it beside a known bill — a cost table, or nothing slotted to eat
-      // (api/lib/optimizerTool.js sanitiseDropCreditCosts) — never in a labyrinth.
+      // (rust/src/optimizer/tool.rs Costs::of) — never in a labyrinth.
       dropCreditCosts: buildDropCreditCosts({
         prices: pricing.prices,
         fetchedPrices: pricing.fetchedPrices,
@@ -1519,8 +1519,8 @@ function App() {
   const { runOptimizer: runEquipOptimizer, preview: equipOptPreview } = equipOpt;
 
   // Same per-unit buffs as the trigger optimiser: the scan's candidate DTOs
-  // are structuredClones of these (equipmentScan/candidates.js
-  // applyEnhancement), so `extraBuffs` survives into every probe.
+  // are structuredClones of these (rust/src/optimizer/candidates.rs
+  // apply_enhancement), so `extraBuffs` survives into every probe.
   const equipOptPayload = useMemo(
     () => toolBase && { ...toolBase, scan: toScan(equipOptConfig), workers: equipOptConfig.workers || undefined },
     [toolBase, equipOptConfig]

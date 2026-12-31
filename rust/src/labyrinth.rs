@@ -23,7 +23,7 @@ pub const LAB_MONSTERS: [&str; 10] = [
 /// The time limit of a room, in seconds.
 pub const ROOM_SECONDS: f64 = 120.0;
 const LEVELS_PER_FLOOR: u32 = 20;
-/// The deepest floor whose levels all exist in the simulator (api/lib/target.js MAX_ROOM_LEVEL, 500).
+/// The deepest floor whose levels all exist in the simulator (rust/src/optimizer/target.rs MAX_ROOM_LEVEL, 500).
 pub const MAX_FLOOR: u32 = 24;
 /// Experience for clearing a room, before any bonus: 361 captured clears fit it exactly.
 pub const XP_PER_ROOM_LEVEL: f64 = 50.0;

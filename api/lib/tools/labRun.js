@@ -8,7 +8,7 @@
 import { depthRanges, findLimits, labSetup, secondsAtLevel } from '../labSearch.js';
 import { playerDetails } from '../unitDetails.js';
 import { Refusal } from '../optimizerTool.js';
-import { MAX_ROOM_LEVEL } from '../target.js';
+import { MAX_ROOM_LEVEL } from '../optimizerRules.js';
 import { DEFAULT_SEED_BASE } from '../equipmentScan/scan.js';
 import { call } from '../../../shared/wasm.js';
 

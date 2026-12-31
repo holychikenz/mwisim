@@ -18,7 +18,7 @@
 //   * owned = the posted inventory plus whatever is worn or slotted.
 // Coordinates: 'food:0'..'drinks:2' and the gear slots. Ids never contain '#'.
 // =============================================================================
-import { MAX_ENHANCEMENT_LEVEL } from './equipmentScan/candidates.js';
+import { MAX_ENHANCEMENT_LEVEL } from './optimizerRules.js';
 import { descentWorkload } from './descent.js';
 
 const { itemDetailMap } = await import('./data.js');

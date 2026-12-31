@@ -74,7 +74,7 @@ export function seedsFor(id, count = DEFAULT_SEEDS) {
 // the denominator of the clear rate the optimiser ranks on: if attempts move,
 // every clear rate this repo has ever quoted moved with them.
 //
-// Consumables are confiscated at the labyrinth door (api/lib/target.js), so
+// Consumables are confiscated at the labyrinth door (rust/src/optimizer/target.rs), so
 // these builds are run with food and drinks stripped. Crates are the only
 // nutrition inside, which is what the crate variants are for.
 

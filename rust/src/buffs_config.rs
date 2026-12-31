@@ -148,6 +148,18 @@ mod tests {
         }
     }
 
+    // lab-shop upgrades become ratio or flat boosts, and only when purchased
+    // audit3-12: the browser worker builds lab upgrades with the one capped function (its other half: ui/tests/workers.test.mjs)
+    #[test]
+    fn a_lab_upgrade_is_a_ratio_or_a_flat_boost_and_is_capped() {
+        let buffs = |levels: Value| lab_upgrade_buffs(Some(&levels));
+        assert!(buffs(json!({})).is_empty() && buffs(json!({ "combatDamage": 0 })).is_empty());
+        let both = buffs(json!({ "combatDamage": 5, "castSpeed": 3 }));
+        let boosts = |b: &Value| (b["typeHrid"].as_str().unwrap().to_string(), b["ratioBoost"].as_f64(), b["flatBoost"].as_f64());
+        assert_eq!(both.iter().map(boosts).collect::<Vec<_>>(), [("/buff_types/damage".into(), Some(0.05), Some(0.0)), ("/buff_types/cast_speed".into(), Some(0.0), Some(0.03))]);
+        assert_eq!(buffs(json!({ "combatDamage": MAX_LAB_UPGRADE_LEVEL + 60.0 }))[0]["ratioBoost"], MAX_LAB_UPGRADE_LEVEL * 0.01);
+    }
+
     // resolveSealBuffs returns the finished buff for a known seal
     #[test]
     fn a_known_seal_gives_its_finished_buff() {

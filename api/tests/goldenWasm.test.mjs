@@ -38,13 +38,21 @@ const runners = {
 
 const pending = json('tools/golden/pending.json');
 const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input
+const lines = (file) => readFileSync(join(ROOT, 'fixtures/golden', file), 'utf8').trimEnd().split('\n');
+/** What pending.json calls a line: its file, then its function, a tool's path, or the module of its constants. An entry there is the beginning of the lines that are not ported. */
+const nameOf = (file, { fn, args }) => `${file} ${{ constants: `constants ${args.module}`, 'optimizer.plan': args.path }[fn] ?? fn}`;
+const isPending = (name) => pending.some((p) => name.startsWith(p));
 
-test('the pending list names golden files only', () => assert.deepEqual(pending.filter((f) => !files.includes(f)), []));
+test('every entry of the pending list still names a golden', () => {
+  const names = files.flatMap((file) => (file.endsWith('.jsonl') ? lines(file).map((line) => nameOf(file, JSON.parse(line))) : [file]));
+  assert.deepEqual(pending.filter((p) => !names.some((name) => name.startsWith(p))), []);
+});
 
-for (const file of files.filter((f) => !pending.includes(f))) {
+for (const file of files.filter((f) => f.endsWith('.jsonl') && !isPending(f))) {
   test(`golden ${file}`, async () => {
-    for (const [i, line] of readFileSync(join(ROOT, 'fixtures/golden', file), 'utf8').trimEnd().split('\n').entries()) {
+    for (const [i, line] of lines(file).entries()) {
       const { fn, args, ...want } = JSON.parse(line);
+      if (isPending(nameOf(file, { fn, args }))) continue;
       let got;
       try {
         got = { value: encode(await (runners[fn] ?? ((given) => call(fn, expand(given))))(reviveTwinResult(args))) };

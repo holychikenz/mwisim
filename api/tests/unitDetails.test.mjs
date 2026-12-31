@@ -16,7 +16,8 @@ const skip = !existsSync(fileURLToPath(new URL('rust/pkg/csim_twin_bg.wasm', ROO
 
 const { playerDetails, monsterDetails, checkPlayerDto } = await import('../lib/unitDetails.js');
 const { loadGameData } = await import('../lib/simulator.js');
-const { buildCrateBuffs, buildExtraBuffs, buildLabUpgradeBuffs, knownCrates } = await import('../lib/target.js');
+const { buildCrateBuffs, buildExtraBuffs, buildLabUpgradeBuffs } = await import('../lib/optimizerRules.js');
+const { call } = await import('../../shared/wasm.js');
 const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 const { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL, resolveGuildBuffs } = await import('../../ui/src/utils/guildBuffs.js');
 const { BUILDS, CASES, LAB_CASES, TRIAL_CASES, partyBuilds } = await import('../eval/cases.mjs');
@@ -54,7 +55,7 @@ const zoneBuffs = Object.values(loadGameData('actionDetailMap')).find((a) => a.c
 const VARIANTS = [
   ['bare', (d) => d, [], []],
   ['zone buffs', (d) => d, zoneBuffs, []],
-  ['all crates + lab upgrades', (d) => d, buildCrateBuffs(knownCrates()), buildLabUpgradeBuffs({ combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 })],
+  ['all crates + lab upgrades', (d) => d, buildCrateBuffs(call('target.knownCrates')), buildLabUpgradeBuffs({ combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 })],
   ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, buildExtraBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
 ];
 

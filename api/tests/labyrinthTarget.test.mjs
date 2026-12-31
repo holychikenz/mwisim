@@ -9,7 +9,7 @@
 // places where the two kinds genuinely differ, and on the one place where
 // getting it wrong would be invisible:
 //
-//   * target      — what a valid target is, and what is done to the DTOs
+//   * target      — rust/src/optimizer/target.rs
 //   * scoring     — rust/src/optimizer/score.rs
 //   * saturation  — clear rate is bounded at BOTH ends, and a run pinned against
 //                   either can only report ties. This is the invisible one: a
@@ -24,18 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  MAX_LAB_UPGRADE_LEVEL,
-  MAX_ROOM_LEVEL,
-  buildCrateBuffs,
-  buildLabUpgradeBuffs,
-  knownCrates,
-  normaliseTarget,
-  stripConsumables,
-  targetExtraBuffs,
-  targetPlayerDTOs,
-} from '../lib/target.js';
-
+import { normaliseTarget } from '../lib/optimizerRules.js';
 import { deriveBounds, deriveLabyrinthEnemyBounds } from '../lib/triggerSearch/bounds.js';
 import {
   LABYRINTH_CONSUMABLE_REASON,
@@ -45,136 +34,6 @@ import {
 import { scanEquipment } from '../lib/equipmentScan/scan.js';
 
 const CYCLOPS = '/monsters/cyclops';
-
-// -- target ------------------------------------------------------------------
-
-test('normaliseTarget accepts a zone and a labyrinth, but never both', () => {
-  const zone = normaliseTarget({ zone: { zoneHrid: '/actions/combat/fly', difficultyTier: 2 } });
-  assert.equal(zone.error, null);
-  assert.equal(zone.kind, 'zone');
-  assert.equal(zone.labyrinth, null);
-  assert.equal(zone.zone.difficultyTier, 2);
-
-  const lab = normaliseTarget({ labyrinth: { labyrinthHrid: CYCLOPS, roomLevel: 140 } });
-  assert.equal(lab.error, null);
-  assert.equal(lab.kind, 'labyrinth');
-  assert.equal(lab.zone, null);
-  assert.equal(lab.labyrinth.roomLevel, 140);
-
-  // Both, and neither, are errors rather than a silent preference. The two
-  // produce different objectives and different bounds; guessing which was meant
-  // is exactly the quiet decision that makes a number untrustworthy.
-  assert.match(
-    normaliseTarget({ zone: { zoneHrid: '/actions/combat/fly' }, labyrinth: { labyrinthHrid: CYCLOPS } }).error,
-    /not both/
-  );
-  assert.match(normaliseTarget({}).error, /required/);
-});
-
-test('normaliseTarget rejects a monster that is not a labyrinth monster', () => {
-  // Not pedantry: Monster's roomLevel scaling is only meaningful for the ten
-  // labyrinth monsters, and a zone monster pushed through it is a creature that
-  // exists nowhere in the game.
-  assert.match(normaliseTarget({ labyrinth: { labyrinthHrid: '/monsters/fly' } }).error, /not a labyrinth monster/);
-  assert.match(normaliseTarget({ labyrinth: { labyrinthHrid: '/monsters/nope' } }).error, /Unknown/);
-});
-
-test('normaliseTarget clamps the room level and drops unknown crates', () => {
-  const target = normaliseTarget({
-    labyrinth: {
-      labyrinthHrid: CYCLOPS,
-      roomLevel: 99999,
-      crates: ['/items/expert_tea_crate', '/items/not_a_crate', 17],
-      upgrades: { combatDamage: 900, attackSpeed: -3 },
-    },
-  });
-  assert.equal(target.labyrinth.roomLevel, MAX_ROOM_LEVEL);
-  assert.deepEqual(target.labyrinth.crates, ['/items/expert_tea_crate']);
-  assert.equal(target.labyrinth.upgrades.combatDamage, MAX_LAB_UPGRADE_LEVEL);
-  assert.equal(target.labyrinth.upgrades.attackSpeed, 0);
-
-  // A room level of zero is a missing value, not a request for level zero.
-  assert.equal(normaliseTarget({ labyrinth: { labyrinthHrid: CYCLOPS, roomLevel: 0 } }).labyrinth.roomLevel, 1);
-});
-
-test('buildCrateBuffs drops unknown crates instead of concatenating undefined', () => {
-  // The engine's Labyrinth constructor concatenates blindly, so an unrecognised
-  // crate hrid puts `undefined` in the buff list and the first buff walk throws.
-  // A request handler must not be crashable by a typo in a POST body.
-  const known = knownCrates();
-  assert.ok(known.length > 0);
-  const buffs = buildCrateBuffs([known[0], '/items/not_a_crate']);
-  assert.ok(buffs.length > 0);
-  assert.ok(buffs.every((buff) => buff && typeof buff === 'object'));
-  assert.deepEqual(buildCrateBuffs(['/items/not_a_crate']), []);
-  assert.deepEqual(buildCrateBuffs(), []);
-});
-
-test('audit3-12: the browser worker builds lab upgrades with the one capped function', async () => {
-  const { readFileSync } = await import('fs');
-  const worker = readFileSync(new URL('../../ui/src/workers/simWorker.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(worker, /function buildLabUpgradeBuffs/, 'worker has its own uncapped copy again');
-  assert.match(worker, /twin\.call\("buffs\.buildLabUpgradeBuffs"/);
-  const [damage] = buildLabUpgradeBuffs({ combatDamage: MAX_LAB_UPGRADE_LEVEL + 60 });
-  assert.equal(damage.ratioBoost, MAX_LAB_UPGRADE_LEVEL * 0.01);
-});
-
-test('lab-shop upgrades become ratio or flat boosts, and only when purchased', () => {
-  assert.deepEqual(buildLabUpgradeBuffs({}), []);
-  assert.deepEqual(buildLabUpgradeBuffs({ combatDamage: 0 }), []);
-
-  const buffs = buildLabUpgradeBuffs({ combatDamage: 5, castSpeed: 3 });
-  const damage = buffs.find((b) => b.typeHrid === '/buff_types/damage');
-  const cast = buffs.find((b) => b.typeHrid === '/buff_types/cast_speed');
-  // The worker uses this same function: damage and attack speed are RATIO boosts, cast speed
-  // and critical rate are FLAT. Swapping the two would be a silent mis-buff.
-  assert.equal(damage.ratioBoost, 0.05);
-  assert.equal(damage.flatBoost, 0);
-  assert.equal(cast.flatBoost, 0.03);
-  assert.equal(cast.ratioBoost, 0);
-});
-
-test('a labyrinth target strips consumables and adds its upgrades; a zone does neither', () => {
-  const players = [
-    {
-      hrid: 'player1',
-      food: [{ hrid: '/items/donut', triggers: [] }, null, null],
-      drinks: [{ hrid: '/items/swiftness_coffee', triggers: [] }, null, null],
-    },
-  ];
-
-  const lab = normaliseTarget({
-    labyrinth: { labyrinthHrid: CYCLOPS, roomLevel: 100, upgrades: { attackSpeed: 2 } },
-  });
-  const stripped = targetPlayerDTOs(players, lab);
-  assert.deepEqual(stripped[0].food, [null, null, null]);
-  assert.deepEqual(stripped[0].drinks, [null, null, null]);
-  assert.equal(targetExtraBuffs(lab).length, 1);
-
-  // The caller's DTOs are NOT mutated: the same baseline set is reused for the
-  // trigger enumeration, which must still see the consumables in order to
-  // explain why it is not offering them.
-  assert.equal(players[0].food[0].hrid, '/items/donut');
-
-  const zone = normaliseTarget({ zone: { zoneHrid: '/actions/combat/fly' } });
-  assert.equal(targetPlayerDTOs(players, zone), players);
-  assert.deepEqual(targetExtraBuffs(zone), []);
-});
-
-test('stripConsumables leaves equipment and abilities alone', () => {
-  const [dto] = stripConsumables([
-    {
-      hrid: 'player1',
-      equipment: { '/equipment_types/head': { hrid: '/items/acrobatic_hood', enhancementLevel: 3 } },
-      abilities: [{ hrid: '/abilities/fireball', level: 10, triggers: [] }],
-      food: [{ hrid: '/items/donut' }],
-      drinks: [{ hrid: '/items/swiftness_coffee' }],
-    },
-  ]);
-  assert.equal(dto.equipment['/equipment_types/head'].enhancementLevel, 3);
-  assert.equal(dto.abilities[0].hrid, '/abilities/fireball');
-  assert.deepEqual(dto.food, [null, null, null]);
-});
 
 // -- saturation --------------------------------------------------------------
 

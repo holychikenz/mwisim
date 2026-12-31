@@ -60,7 +60,7 @@ export const twinTrialRequest = ({ players, partyBuffs = [], trialHrid, startTie
   ({ kind: 'trial', players, partyBuffs, guildTrial: { trialHrid, startTier, participantCount: participantCount ?? players.length, trialOptions }, ...(iterations !== undefined ? { iterations } : {}), ...detail(attackDetail), ...(reply ? { reply } : {}) });
 
 // The values JSON cannot carry, spelled as canonical() spells them.
-const SENTINELS = new Map([['@undefined', undefined], ['@NaN', NaN], ['@Infinity', Infinity], ['@-Infinity', -Infinity]]);
+const SENTINELS = new Map([['@undefined', undefined], ['@NaN', NaN], ['@Infinity', Infinity], ['@-Infinity', -Infinity], ['@-0', -0]]);
 
 /** Turn the twin's sentinel strings back into real values, in place. */
 export function reviveTwinResult(v) {

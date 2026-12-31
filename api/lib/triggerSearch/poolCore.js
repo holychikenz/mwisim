@@ -187,7 +187,7 @@ export async function startPool(size, spawn) {
  * synthetic evaluator.
  *
  * `zoneConfig` and `labyrinthConfig` are mutually exclusive and one is always
- * present — the routes resolve that through target.js before reaching here. Both
+ * present — the routes resolve that through target.rs before reaching here. Both
  * are passed on every job rather than being resolved into some union type,
  * because the worker builds the engine's own two objects from them and the
  * asymmetry is real: a Zone has a difficulty tier, a Labyrinth has a room level

@@ -134,7 +134,7 @@ export function EquipmentOptimizerPanel({
   // back clamped and validated, so the panel describes the run that will
   // actually happen rather than the one the header hoped to ask for.
   const labyrinth = preview?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon): a dungeon ranks on completed runs,
+  // Set by the API (target.rs mark_dungeon): a dungeon ranks on completed runs,
   // since inside one the engine's encounters are waves.
   const dungeon = !labyrinth && !!preview?.target?.dungeon;
   const rateShort = dungeon ? 'completions' : 'enc';
@@ -162,7 +162,7 @@ export function EquipmentOptimizerPanel({
 
         {/* A labyrinth has no food bill to count — the game confiscates every
             consumable at the door — so the whole pricing apparatus is inert there
-            and showing it would imply otherwise. See api/lib/target.js. */}
+            and showing it would imply otherwise. See rust/src/optimizer/target.rs. */}
         {labyrinth ? (
           <Alert color="grape" variant="light" p="xs" title="Ranking on completion chance">
             <Text size="xs">

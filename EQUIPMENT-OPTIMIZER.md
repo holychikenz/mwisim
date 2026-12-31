@@ -181,7 +181,7 @@ Unchanged, by import: `triggerSearch/pool.js` (worker pool and job translation),
 `poolWorker.js`, `rust/src/optimizer/job.rs` (one seeded job, scored where it
 ran), `rust/src/optimizer/score.rs` (metrics, objectives, ranking, deltas),
 `rust/src/costs.rs`, and `buildExtraBuffs` from
-`api/lib/target.js`. None of that machinery ever knew what a trigger was; the
+`rust/src/optimizer/target.rs`. None of that machinery ever knew what a trigger was; the
 job shape is `{ id, playersData, zoneConfig, extraBuffs, consumableCosts,
 simulationTimeLimit, seed }` and enhancement levels ride inside the DTO.
 

@@ -87,7 +87,7 @@ export function fromRoute(target, tool, optTarget) {
  *
  * Exactly one key, because the API rejects a body carrying both — guessing which
  * the user meant is precisely the quiet decision that makes a number
- * untrustworthy (api/lib/target.js).
+ * untrustworthy (rust/src/optimizer/target.rs).
  *
  * `crates` is sent as the array of chosen hrids, nulls filtered, exactly as the
  * ordinary labyrinth simulation sends it; `upgrades` goes inside the labyrinth

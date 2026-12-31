@@ -23,9 +23,9 @@
 // room level, every attempt; see deriveLabyrinthEnemyBounds.
 // =============================================================================
 
+import { buildCrateBuffs } from '../optimizerRules.js';
 const { monsterDetails, playerDetails } = await import('../unitDetails.js');
 const { actionDetailMap } = await import('../data.js');
-const { buildCrateBuffs } = await import('../target.js');
 
 /** Fallback when a zone cannot be resolved. Matches the peer's 10000. */
 const FALLBACK_HP = 10000;
@@ -308,7 +308,7 @@ export function derivePlayerBounds(playerDTOs, { zoneBuffs = [], extraBuffs = []
  * @param {object[]} args.playerDTOs
  * @param {{kind: string, zone: object|null, labyrinth: object|null}} args.target
  * @param {object[]} [args.extraBuffs]  community / seal / guild, plus the
- *   lab-shop upgrades when the target is a labyrinth (see target.js)
+ *   lab-shop upgrades when the target is a labyrinth (see target.rs)
  * @returns {{players: object[], party: object, enemies: object}}
  */
 export function deriveBounds({ playerDTOs, target, extraBuffs = [] }) {

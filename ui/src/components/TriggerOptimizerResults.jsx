@@ -234,7 +234,7 @@ export function TriggerOptimizerResults({ results, items, abilities, onClear }) 
   const cvPct = noise?.calibrated ? noise.coefficientOfVariation * 100 : null;
   const costed = !!results.consumableCostsKnown;
   const labyrinth = results?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon) for a zone that is a dungeon.
+  // Set by the API (target.rs mark_dungeon) for a zone that is a dungeon.
   const dungeon = !labyrinth && !!results?.target?.dungeon;
   const columns = labyrinth
     ? LABYRINTH_METRIC_COLUMNS

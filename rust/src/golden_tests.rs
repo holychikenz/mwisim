@@ -101,18 +101,32 @@ fn run_guild_trial(session: &mut Session, args: &Value) -> Option<Value> {
     Some(json!({ "value": { "aggregate": ask("trial.aggregateTrialResults", &json!({ "summaries": summaries, "opts": opts })), "summaries": summaries } }))
 }
 
+/// What tools/golden/pending.json calls a line: its file, then its function, a tool's path, or the module of its constants. An entry there
+/// is the beginning of the lines that are not ported.
+fn line_name(file: &str, line: &Value) -> String {
+    let (name, args) = (line["fn"].as_str().unwrap_or(""), &line["args"]);
+    match name {
+        "constants" => format!("{file} constants {}", args["module"].as_str().unwrap()),
+        "optimizer.plan" => format!("{file} {}", args["path"].as_str().unwrap()),
+        _ => format!("{file} {name}"),
+    }
+}
+
 #[test]
 fn every_ported_golden() {
     let pending: Vec<String> = serde_json::from_str(&read("tools/golden/pending.json")).unwrap();
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/golden");
     let mut files: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
-    files.retain(|f| f != "builds.json" && !pending.contains(f)); // builds.json is input
+    files.retain(|f| f.ends_with(".jsonl")); // builds.json is input, tool-*.json are whole runs
     assert!(!files.is_empty());
     let mut session = Session { catalog: Catalog::from_dir(crate::DATA_DIR).unwrap() };
     let mut wrong = Vec::new();
     for file in files {
         for (i, line) in read(&format!("fixtures/golden/{file}")).lines().enumerate() {
             let want: Value = serde_json::from_str(line).unwrap();
+            if pending.iter().any(|p| line_name(&file, &want).starts_with(p)) {
+                continue;
+            }
             let name = want["fn"].as_str().unwrap();
             let reply = if name == "dungeon.runSimulation" {
                 run_simulation(&mut session, &want["args"])

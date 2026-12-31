@@ -1,7 +1,7 @@
 // The optimiser: what each tool answers (plan.jsonl), its helpers on their own (optimizer.jsonl), and
 // whole runs written down job by job (tool-*.json), which Rust replays without the engine.
 
-import { calls, constants, COSTS, CREDIT, HOUR, jobRunner, ODD, rule, zoneOf } from './cases.mjs';
+import { calls, constants, jsModule, COSTS, CREDIT, HOUR, jobRunner, ODD, rule, zoneOf } from './cases.mjs';
 
 const TOOLS = { triggers: 'triggers', equipment: 'equipment', loadout: 'loadout', abilities: 'abilities', progress: 'progress', swaps: 'swaps', 'lab-run': 'labRun', 'lab-build': 'labBuild' };
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -337,9 +337,11 @@ function labClears(seconds) {
 
 // -- the helpers on their own --------------------------------------------------------------
 
-async function optimizer({ js, put, player }) {
+async function optimizer({ js, data, put, player }) {
   const p = people(player);
-  const lib = (file) => js(`api/lib/${file}.js`);
+  const lib = (file) => jsModule(js, `api/lib/${file}.js`);
+  const { call, ensureCatalog } = (await jsModule(js, 'shared/wasm.js')) ?? {};
+  ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'actionDetailMap', 'combatMonsterDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
   const grids = await lib('triggerSearch/grids');
   const g = calls(put, 'grids', grids);
   await constants(put, 'grids', grids);
@@ -385,8 +387,8 @@ async function optimizer({ js, put, player }) {
   await bound('deriveBounds', ['options'], [[{ playerDTOs: [p.fighter], target: { kind: 'labyrinth', labyrinth: lab(150) } }], [{ playerDTOs: [p.fighter], target: { kind: 'labyrinth' } }], [{ playerDTOs: [p.fighter], target: null }], [{ playerDTOs: [p.fighter], target: { kind: 'zone', zone: zoneOf('rat', '3') }, extraBuffs: zoneBuffs }]]);
 
   const target = await lib('target');
-  const tar = calls(put, 'target', target);
-  await constants(put, 'target', target);
+  const tar = calls(put, 'target', target, call);
+  await constants(put, 'target', target, call);
   await tar('buildCrateBuffs', ['crates'], [[], [null], [['/items/expert_food_crate', 'x', '/items/basic_tea_crate']]]);
   await tar('knownCrates', [], [[]]);
   await tar('stripConsumables', ['playerDTOs'], [[null], [[p.starter, null]]]);
@@ -395,8 +397,8 @@ async function optimizer({ js, put, player }) {
   await tar('targetExtraBuffs', ['target'], [[null], [{ kind: 'labyrinth' }], [{ kind: 'labyrinth', labyrinth: lab(1) }]]);
 
   const candidates = await lib('equipmentScan/candidates');
-  const can = calls(put, 'candidates', candidates);
-  await constants(put, 'candidates', candidates);
+  const can = calls(put, 'candidates', candidates, call);
+  await constants(put, 'candidates', candidates, call);
   await can('multiplierRatio', ['from', 'to'], [[0, 6], [10, 20], [19, 20], [20, 21], [5, 5], [7, 3], [undefined, 3]]);
   await can('enumerateEquipment', ['playerDTOs', 'options'], [[null], [[p.odd, null, {}]], [[{ equipment: p.starter.equipment }], { step: 'x' }], [[p.odd], { step: 2.7 }]]);
   await can('applyEnhancement', ['playerDTOs', 'candidate'], [[[p.odd], { playerIndex: 0, slotKey: MAIN, targetLevel: 99 }], [[p.odd], { playerIndex: 0, slotKey: MAIN, targetLevel: -1 }], [[p.odd], { playerIndex: 1, slotKey: MAIN, targetLevel: 5 }]]);
@@ -404,15 +406,15 @@ async function optimizer({ js, put, player }) {
   await can('hasLiveEnhancementBonus', ['gameItem'], [[null], [{ equipmentDetail: { type: 'x', combatStats: { a: 1 }, combatEnhancementBonuses: { a: 1 } } }]]);
 
   const scan = await lib('equipmentScan/scan');
-  const sc = calls(put, 'scan', scan);
-  await constants(put, 'scan', scan);
+  const sc = calls(put, 'scan', scan, call);
+  await constants(put, 'scan', scan, call);
   await sc('scanEquipment', ['options'], [[{ candidates: [{ scannable: false }] }]]);
   await sc('rankCandidates', ['options'], [[{ candidates: [] }]]);
   await sc('estimateWorkload', ['candidateCount', 'options'], [[5], ...ODD.map((v) => [v, { hours: v, replicates: v }]), [3, { hours: 2, replicates: 2.9 }]]);
   const search = calls(put, 'search', await lib('triggerSearch/search'));
   await search('estimateWorkload', ['params', 'stageOverrides'], [[[]], [[], { calibration: { repeats: 1 } }], [[{ kind: 'percentage', initialValue: 50 }, { kind: 'absolute', maxValue: 900, initialValue: 10 }], { initial: { keepPerParam: 0 }, coarse: null }]]);
 
-  const tool = calls(put, 'tool', await lib('optimizerTool'));
+  const tool = calls(put, 'tool', await lib('optimizerTool'), call);
   await tool('sanitiseConsumableCosts', ['input'], [[null], ['x'], [[1, '2']], [{}], [{ a: 1, b: '2', c: -1, d: null }], [{ c: -1 }]]);
   await tool('sanitiseFidelity', ['input'], ODD.map((v) => [{ hours: v, replicates: v, alpha: v }]).concat([[undefined], [null], [{ hours: 0.1, replicates: 40.5, alpha: 0.0001 }]]));
   const eats = { food: [{ hrid: '/items/donut' }], drinks: null };
@@ -425,12 +427,12 @@ async function optimizer({ js, put, player }) {
   const pool = await lib('triggerSearch/poolCore');
   await calls(put, 'pool', pool)('clampPoolSize', ['workers', 'fallback'], ODD.map((v) => [v, 3]));
 
-  const progress = calls(put, 'progress', await lib('progressSearch'));
-  await constants(put, 'progress', await lib('progressSearch'));
+  const progress = calls(put, 'progress', await lib('progressSearch'), call);
+  await constants(put, 'progress', await lib('progressSearch'), call);
   await progress('xpBetween', ['from', 'to'], [[1, 2], [100, 200], [50, 50]]);
   await progress('mainStatOf', ['dto'], [[null], [p.caster], [p.starter], [{ equipment: { [MAIN]: { hrid: '/items/wooden_bow' } } }], [{ equipment: { [MAIN]: { hrid: 'x' } } }]]);
   await progress('withCosts', ['row'], [[{ kind: 'stat', xp: 5e6, step: 5, probeDeltaPct: 0.1 }], [{ kind: 'stat', xp: 0, step: 1, probeDeltaPct: 0.1 }], [{ kind: 'ability', books: null, step: 5, probeDeltaPct: 0.1 }], [{ kind: 'ability', books: 40, step: 5, probeDeltaPct: null }], [{ kind: 'ability', books: 40, step: 5, probeDeltaPct: -0.2 }]]);
-  const { bookFor } = await lib('progressSearch');
+  const bookFor = (await lib('progressSearch'))?.bookFor ?? ((abilityHrid) => ({ hrid: call('progress.bookFor', { abilityHrid }) }));
   for (const hrid of ['/abilities/poke', '/abilities/promote', undefined]) await put('progress.bookFor', { abilityHrid: hrid }, () => bookFor(hrid)?.hrid);
 
   const abilities = calls(put, 'abilities', await lib('abilitySearch'));
