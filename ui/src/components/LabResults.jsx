@@ -83,6 +83,14 @@ export function LabRunResults({ results: r, monsters, items, onClear }) {
       {r.missing.length > 0 && (
         <Alert color="yellow" variant="light" p="xs"><Text size="xs">Left out, no loadout known: {r.missing.map(name).join(', ')}. The floors below are drawn without them.</Text></Alert>
       )}
+      {r.torchesShort && (
+        <Alert color="yellow" variant="light" p="xs"><Text size="xs">
+          Torches run out in {pct(r.torchesShort.share)} of runs, leaving rooms that meet the target uncleared.{' '}
+          {r.torchesShort.rushFloor == null
+            ? 'No rush floor makes them last: bring more or better torches.'
+            : `Rush for exit up to floor ${r.torchesShort.rushFloor} (now ${r.supplies.rushFloor}) to make them last.`}
+        </Text></Alert>
+      )}
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
         <StatCard label="Deepest floor" value={`Floor ${r.deepest}`} hint={`${pct(deepest.arrive)} of runs get to it`} />
         {r.xp ? (
