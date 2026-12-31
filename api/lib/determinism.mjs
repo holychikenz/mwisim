@@ -26,7 +26,7 @@ import { mulberry32 } from './triggerSearch/rng.js';
 //
 // It reaches only THIS realm. A harness that delegates to worker_threads gets
 // an unseeded run and a fixture that never reproduces — which is why
-// api/eval takes the main-thread path deliberately.
+// twin-parity.mjs takes the main-thread path deliberately.
 export async function withSeed(seed, fn) {
   const real = Math.random;
   Math.random = mulberry32(seed);
@@ -82,19 +82,4 @@ export function canonical(value, seen = new Set()) {
 
 export function digest(obj) {
   return createHash('sha256').update(JSON.stringify(obj)).digest('hex');
-}
-
-// A handful of headline numbers, so a failing fixture reads as something a
-// human can reason about before diffing the full tree.
-export function headline(result) {
-  return {
-    encounters: result?.encounters ?? null,
-    simulatedTime: result?.simulatedTime ?? null,
-    dungeonsCompleted: result?.dungeonsCompleted ?? null,
-    // `deaths` also counts monster kills; the headline is player deaths.
-    deathCount: result?.deaths
-      ? Object.entries(result.deaths).reduce((a, [hrid, n]) => a + (hrid.startsWith('player') ? n : 0), 0)
-      : null,
-    experienceKeys: result?.experienceGained ? Object.keys(result.experienceGained).length : null,
-  };
 }

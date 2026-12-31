@@ -11,7 +11,7 @@ difference between them is the whole point:
 
 ```sh
 cd api
-npm run eval:check                          # 29 cases × 16 seeds, both tiers, ~12 s
+npm run eval:check                          # 29 cases × 16 seeds, both tiers, ~2 s
 npm run eval:record                         # (re-)record the corpus from this engine
 npm run eval:check -- --only=dungeon-den-600 --tier=strict
 ```
@@ -78,16 +78,14 @@ only one, `wipeEvents[*].timestamp`, went with `wipeEvents` itself (audit2-5).
 `canonical()` still redacts it, keyed on the containing field, as when the
 corpus was recorded.
 
-## Why the harness duplicates `runSimulation`'s body
+## Why the harness builds its own requests
 
-`api/eval/engine.mjs` reimplements the few-line calling convention (on the
-Rust twin that `CSIM_ENGINE` selects) rather than importing
-`api/lib/simulator.js`, so the corpus is fed no community or guild buffs.
-The price is a duplicate that can silently diverge. It is paid for by one test:
-**`api/tests/evalHarness.test.mjs`, "eval/engine.mjs reproduces runSimulation()
-bit for bit"** — a solo case and a five-player dungeon, asserted to produce the
-identical hash through both paths. If that test is deleted or weakened,
-this directory becomes a second engine harness that nobody is checking.
+`rust/crates/csim-tools/src/cases.rs` `request` asks the engine directly rather
+than through `Engine::run_simulation`, so the corpus is fed no community or
+guild buffs. The price is a second calling convention that can silently
+diverge. It is paid for by one test in `eval.rs`,
+**`a_case_runs_as_the_product_runs_it`**: a solo case and a five-player
+dungeon, asserted to produce the identical hash through both paths.
 
 ## Back-runs (retired)
 
@@ -133,20 +131,26 @@ suite that asserts nothing.
 - **A new non-deterministic field.** A second wall-clock stamp, a uuid, a
   path — added anywhere in `SimResult` — makes every hash noise, and the
   failure looks like a drift rather than like a bug in the harness. Add it to
-  `REDACTIONS` in `api/lib/determinism.mjs` and say why.
-- **A worker realm.** The seeded `Math.random` does not reach one, so nothing
-  here covers the optimiser's pool workers (`ui/src/workers/optimizerSim.js`).
+  `DROPPED_KEYS` in `rust/crates/csim-tools/src/digest.rs` and say why.
+- **The page's workers.** Nothing here covers the optimiser's pool
+  (`ui/src/workers/optimizerSim.js`).
 - **A change that only the bench's `hours` would reveal.** Everything here runs
   at exactly one simulated hour (`EVAL_HOURS`).
-- **`api/eval/engine.mjs` drifting from `api/lib/simulator.js`** — guarded by
-  one test, and by nothing else.
+- **`cases.rs` `request` drifting from `engine.rs` `run_simulation`** — guarded
+  by one test, and by nothing else.
 - **Re-recording to make a failure go away.** See `fixtures/eval/README.md`.
 
 ## Files
 
-- `cases.mjs` — what runs and at which seeds. Zone cases are `CASES` from
-  `../bench/builds.mjs`, imported unchanged; the labyrinth and guild-trial
-  cases are declared here because they have no `zone`.
-- `engine.mjs` — `loadEngine()`, the calling convention on the twin.
-- `run.mjs` — `record` / `check`, the tolerance arithmetic and the table.
+In `rust/crates/csim-tools/src/`:
+
+- `cases.rs` — what runs, at which seeds, and the request for it. A test holds
+  the catalogue to what `fixtures/eval` recorded. The gear is
+  `fixtures/golden/builds.json`.
+- `eval.rs` — `record` / `check`, the tolerance arithmetic and the table.
+
+Here:
+
+- `cases.mjs`, `engine.mjs` — the JavaScript copy that `twin:check` and some
+  tests still use; they go with `api/twin-parity.mjs`.
 - `records/` — past back-run verdicts, matching `bench/records/`.

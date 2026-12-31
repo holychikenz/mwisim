@@ -1,5 +1,7 @@
 // =============================================================================
-// eval/engine.mjs — the eval harness's calling convention
+// eval/engine.mjs — the calling convention of twin:check (api/twin-parity.mjs)
+// and some tests; goes with twin-parity.mjs. eval:check has its own in Rust:
+// rust/crates/csim-tools/src/cases.rs `request`.
 //
 // loadEngine(root) returns { root, gameData, runZone, runLab, runTrial } on the
 // Rust twin that CSIM_ENGINE selects (api/lib/twin/index.mjs). `root` must be
@@ -7,7 +9,7 @@
 //
 // WHY THIS DUPLICATES runSimulation's BODY INSTEAD OF IMPORTING IT
 // ----------------------------------------------------------------
-// The eval corpus feeds the twin with no community, seal or guild buffs, which
+// The corpus feeds the twin with no community, seal or guild buffs, which
 // runSimulation would fold in from `extra`. The cost is a duplicated few-line
 // calling convention that can silently drift from the real one. It is paid for
 // by ONE TEST: api/tests/evalHarness.test.mjs asserts that runZone() here and
@@ -15,8 +17,7 @@
 // solo and a party case. If that test is ever deleted or weakened, this file
 // becomes a second engine harness nobody is checking.
 //
-// SEEDING is the caller's business (api/eval/run.mjs wraps each call in
-// withSeed). This module only runs the simulation.
+// SEEDING is the caller's business (withSeed). This module only runs the simulation.
 // =============================================================================
 
 import { readFileSync, realpathSync } from 'fs';

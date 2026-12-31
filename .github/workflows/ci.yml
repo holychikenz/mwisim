@@ -1,8 +1,8 @@
 # =============================================================================
 # ci — the gates that used to exist only on somebody's laptop
 #
-# BUDGET: < 3 min wall. Measured locally, the simulation is ~30 s of it
-# (npm test ~10 s, sim:check ~2 s, eval:check ~12 s, twin-quick native ~4 s);
+# BUDGET: < 3 min wall. Measured locally, the simulation is < 20 s of it
+# (npm test ~10 s, sim:check < 1 s, eval:check ~2 s, twin-quick native ~4 s);
 # the rest is checkout, `npm ci` and the cargo build (cached by rust-cache).
 # That is why this is ONE job rather than a matrix: three jobs would each pay
 # the install cost to save nothing.
@@ -81,11 +81,8 @@ jobs:
         working-directory: .
         run: ./build.sh rust wasm
 
-      # Unit tests, including the five guards on the eval harness itself
-      # (api/tests/evalHarness.test.mjs). The first of those asserts that
-      # api/eval/engine.mjs still calls the engine exactly as
-      # api/lib/simulator.js does — without it the corpus could be recorded
-      # through a harness that had quietly stopped simulating the product.
+      # The tests in JavaScript. The guards on the eval harness itself are with it in
+      # rust/crates/csim-tools, and ran in the step above.
       - name: npm test
         run: npm test
 

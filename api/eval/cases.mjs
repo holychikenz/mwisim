@@ -1,19 +1,12 @@
 // =============================================================================
 // eval/cases.mjs — WHAT the evaluation corpus runs, and at WHICH seeds
 //
-// ONE CATALOGUE, NOT TWO
-// ----------------------
-// The zone cases are `CASES` from ../bench/builds.mjs, imported UNCHANGED. Not
-// copied, not reshaped, not re-tuned. The bench catalogue is the standard
-// candle and its in-file rule is absolute: do not edit an existing build or
-// case. A second catalogue carrying "the same" builds is a catalogue that will
-// silently fork, and then the eval and the benchmark are measuring two
-// different games while reporting one number each.
+// eval:check has its own in Rust: rust/crates/csim-tools/src/cases.rs, which a test
+// holds to what fixtures/eval recorded. This one is for twin:check
+// (api/twin-parity.mjs) and the tests, and goes with twin-parity.mjs.
 //
-// The labyrinth and guild-trial cases cannot be expressed in `CASES` — they
-// have no `zone`, and `validateCases()` requires one — so they are declared
-// here. They still import BUILDS, so the GEAR can never fork even though the
-// case list does.
+// The zone cases are `CASES` from ../bench/builds.mjs, unchanged. The labyrinth
+// and guild-trial cases have no `zone`, so they are declared here.
 //
 // FIXED DURATION, NOT kase.hours[0]
 // ---------------------------------
@@ -42,7 +35,7 @@ export { BUILDS, CASES, MIXED_PARTY, partyBuilds };
 export const EVAL_HOURS = 1;
 
 /** Seeds per case. 16 is what the recorded standard errors were computed at. */
-export const DEFAULT_SEEDS = 16;
+const DEFAULT_SEEDS = 16;
 
 const SEED_STRIDE = 7919;
 
@@ -227,65 +220,4 @@ export function allEvalCases() {
 export function buildNamesFor(kase) {
   if (kase.kind === 'labyrinth') return Array.from({ length: kase.n || 1 }, () => kase.build);
   return partyBuilds(kase);
-}
-
-/**
- * Assert every eval case is legal, reporting ALL violations at once rather than
- * the first — mirroring validateCases() in bench/builds.mjs, and for the same
- * reason: a run that dies on violation one hides violations two through five,
- * and the fix-rerun loop costs more than the listing does.
- *
- * Zone legality (party size, tier) is delegated to validateCases so there is
- * exactly one copy of that rule. What is checked here is what that function
- * cannot see: unknown builds, unknown labyrinth monsters, unknown trials, and
- * duplicate ids across the three sub-catalogues.
- *
- * @param {object} gameData { actionDetailMap, combatMonsterDetailMap, guildTrialDetailMap }
- */
-export function validateEvalCases(gameData, cases = allEvalCases()) {
-  const { actionDetailMap = {}, combatMonsterDetailMap = {}, guildTrialDetailMap = {} } = gameData || {};
-  const bad = [];
-  const seen = new Set();
-
-  for (const kase of cases) {
-    if (seen.has(kase.id)) bad.push(`${kase.id}: duplicate case id`);
-    seen.add(kase.id);
-
-    for (const name of buildNamesFor(kase)) {
-      if (!BUILDS[name]) bad.push(`${kase.id}: no such build "${name}"`);
-    }
-
-    if (kase.kind === 'zone') {
-      const action = actionDetailMap[`/actions/combat/${kase.zone}`];
-      if (!action) {
-        bad.push(`${kase.id}: no such combat zone "${kase.zone}"`);
-        continue;
-      }
-      const maxParty = Number(action.maxPartySize) || 0;
-      if (maxParty > 0 && kase.n > maxParty) {
-        bad.push(`${kase.id}: party of ${kase.n} but ${kase.zone} allows ${maxParty}`);
-      }
-      const maxTier = Number(action.maxDifficulty) || 0;
-      if (kase.tier < 0 || kase.tier > maxTier) {
-        bad.push(`${kase.id}: tier ${kase.tier} but ${kase.zone} has tiers 0..${maxTier}`);
-      }
-    } else if (kase.kind === 'labyrinth') {
-      const monster = combatMonsterDetailMap[kase.monster];
-      if (!monster) bad.push(`${kase.id}: no such monster "${kase.monster}"`);
-      else if (!monster.isLabyrinthMonster) bad.push(`${kase.id}: "${kase.monster}" is not a labyrinth monster`);
-      if (!(kase.roomLevel >= 1 && kase.roomLevel <= 500)) {
-        bad.push(`${kase.id}: roomLevel ${kase.roomLevel} outside 1..500`);
-      }
-      // A labyrinth room is a duel. Five players in one is not a load the game
-      // can produce, and a number taken from it describes nothing.
-      if ((kase.n || 1) !== 1) bad.push(`${kase.id}: a labyrinth room takes 1 player, not ${kase.n}`);
-    } else if (kase.kind === 'trial') {
-      if (!guildTrialDetailMap[kase.trial]) bad.push(`${kase.id}: no such guild trial "${kase.trial}"`);
-      if (kase.n < 1 || kase.n > 5) bad.push(`${kase.id}: a guild trial takes 1..5 players, not ${kase.n}`);
-    } else {
-      bad.push(`${kase.id}: unknown kind "${kase.kind}"`);
-    }
-  }
-
-  if (bad.length) throw new Error(`eval: invalid case(s)\n  ${bad.join('\n  ')}`);
 }

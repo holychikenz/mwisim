@@ -1,6 +1,6 @@
 # `fixtures/eval` — the evaluation corpus
 
-Recorded and checked by `api/eval/run.mjs`. The reasoning — the two tiers, the
+Recorded and checked by `rust/crates/csim-tools/src/eval.rs`. The reasoning — the two tiers, the
 tolerance arithmetic, the wall-clock redaction, the back-run — is in
 `api/eval/README.md`; this file is the convention for the fixtures themselves.
 
@@ -20,7 +20,7 @@ one-file diffs that merge, rather than one enormous file that conflicts.
 | field | what it is |
 |---|---|
 | `case` | the frozen case declaration — a recorded fixture never re-derives its input |
-| `evalHours` | simulated hours per run. Always 1, declared in `cases.mjs`, deliberately **not** the bench's `hours` |
+| `evalHours` | simulated hours per run. Always 1, declared in `cases.rs`, deliberately **not** the bench's `hours` |
 | `seeds` | how many seeds. The seeds themselves are derived from the case id, so they are reproducible and are not stored |
 | `node`, `platform` | where this was recorded. `eval:check` warns loudly on a mismatch |
 | `stats` | `mean`, `sd`, the two band terms, and `boundBy` — which term actually bound |
@@ -49,7 +49,7 @@ faster, weaker check, never a different one.
 
 Changing `fnv1a32` or the stride renumbers every seed and invalidates all 464
 hashes. That is allowed, but it is a deliberate act, and a guard test in
-`api/tests/evalHarness.test.mjs` pins the literals so it cannot happen by
+`rust/crates/csim-tools/src/cases.rs` pins the literals so it cannot happen by
 accident.
 
 ## Re-recording
