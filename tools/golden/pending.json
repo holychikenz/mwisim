@@ -4,12 +4,9 @@
   "optimizer.jsonl labSearch.",
   "optimizer.jsonl labStats.",
   "optimizer.jsonl pool.",
-  "optimizer.jsonl search.",
   "optimizer.jsonl unitDetails.",
   "plan.jsonl lab-build",
   "plan.jsonl lab-run",
-  "plan.jsonl optimize-triggers",
   "tool-lab-build.json",
-  "tool-lab-run.json",
-  "tool-triggers.json"
+  "tool-lab-run.json"
 ]

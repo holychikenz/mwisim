@@ -1,19 +1,21 @@
 //! The optimiser's tools, by the path the page asks for: a preview, which says what a run would do and cost, and the plan of a run.
 //! Adding one: a module with `prepare` for a tool that varies one player (loadout.rs), or else `preview` and `plan` (equipment.rs),
-//! and its line in [`tool_of`].
+//! and its line in [`tool_of`]. Only the trigger search needs the engine's own data, for its bounds.
 
 pub mod abilities;
 pub mod equipment;
 pub mod loadout;
 pub mod progress;
 pub mod swaps;
+pub mod triggers;
 
 use super::descent::{self, Plan};
 use super::exec::{Evaluator, Io, Planned, Running};
 use super::scan::{seed_base, Run, Workload};
 use super::tool::{self, refusal, Fidelity, Setup};
-use crate::api::{obj, put, Failure};
+use crate::api::{engine, obj, put, Failure};
 use crate::catalog::Catalog;
+use crate::data::GameData;
 use crate::js;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -21,6 +23,7 @@ use std::rc::Rc;
 
 enum Tool {
     Equipment,
+    Triggers,
     Subject(&'static Subject),
 }
 
@@ -31,6 +34,7 @@ fn tool_of(path: &str) -> Option<Tool> {
         "optimize-loadout" => Tool::Subject(&loadout::TOOL),
         "optimize-progress" => Tool::Subject(&progress::TOOL),
         "optimize-swaps" => Tool::Subject(&swaps::TOOL),
+        "optimize-triggers" => Tool::Triggers,
         _ => return None,
     })
 }
@@ -62,10 +66,11 @@ impl Reply {
     }
 }
 
-pub fn preview(catalog: &Catalog, path: &str, body: &Value, pool_size: &Value) -> Reply {
+pub fn preview(data: Option<&GameData>, catalog: &Catalog, path: &str, body: &Value, pool_size: &Value) -> Reply {
     let shown = match tool_of(path) {
         None => return Reply::unknown(path),
         Some(Tool::Equipment) => equipment::preview(catalog, body),
+        Some(Tool::Triggers) => engine(data).and_then(|data| triggers::preview(data, catalog, body)),
         Some(Tool::Subject(tool)) => tool.prepared(catalog, body).map(|(setup, prepared)| tool.echo(&setup, &prepared, body)),
     };
     match shown {
@@ -80,10 +85,11 @@ pub fn preview(catalog: &Catalog, path: &str, body: &Value, pool_size: &Value) -
     }
 }
 
-pub fn plan(catalog: &Catalog, path: &str, body: &Value) -> Result<Planned, Reply> {
+pub fn plan(data: Option<&GameData>, catalog: &Catalog, path: &str, body: &Value) -> Result<Planned, Reply> {
     let planned = match tool_of(path) {
         None => return Err(Reply::unknown(path)),
         Some(Tool::Equipment) => equipment::plan(catalog, body),
+        Some(Tool::Triggers) => engine(data).and_then(|data| triggers::plan(data, catalog, body)),
         Some(Tool::Subject(tool)) => tool.plan(catalog, body),
     };
     planned.map_err(|failure| Reply::error(failure, 400))
@@ -101,7 +107,7 @@ fn evaluator(setup: &Setup, cancelled: &str) -> Evaluator {
 }
 
 /// `{ ...a, ...b }`.
-fn merged(a: Value, b: Map<String, Value>) -> Value {
+pub(super) fn merged(a: Value, b: Map<String, Value>) -> Value {
     let mut all = if let Value::Object(a) = a { a } else { Map::new() };
     all.extend(b);
     all.into()
@@ -186,9 +192,9 @@ fn with_player(players: &[Value], k: usize, player: Value) -> Rc<Vec<Value>> {
 mod tests {
     use super::*;
     use crate::optimizer::exec::{Event, JobResult, Search};
-    use crate::test_support::{catalog, two_slot_build};
+    use crate::test_support::{catalog, data, two_slot_build};
 
-    const PATHS: [&str; 5] = ["optimize-abilities", "optimize-equipment", "optimize-loadout", "optimize-progress", "optimize-swaps"];
+    const PATHS: [&str; 6] = ["optimize-abilities", "optimize-equipment", "optimize-loadout", "optimize-progress", "optimize-swaps", "optimize-triggers"];
 
     fn body(more: Value) -> Value {
         let mut body = json!({ "players": two_slot_build(), "subjectIndex": 0, "zone": { "zoneHrid": "/actions/combat/fly" }, "candidates": [{ "name": "b", "player": {} }] });
@@ -199,17 +205,17 @@ mod tests {
     // Loadout route: no candidates, or a subjectIndex outside the party, is a 400
     #[test]
     fn a_run_that_cannot_start_is_refused_with_the_reason() {
-        let refused = |more| plan(catalog(), "optimize-loadout", &body(more)).err().map(|r| (r.status, r.json["success"].clone(), r.json["error"].as_str().unwrap().to_string()));
+        let refused = |more| plan(Some(data()), catalog(), "optimize-loadout", &body(more)).err().map(|r| (r.status, r.json["success"].clone(), r.json["error"].as_str().unwrap().to_string()));
         assert_eq!(refused(json!({ "candidates": [] })), Some((400, false.into(), "This character has no other saved loadout to compare".into())));
         assert_eq!(refused(json!({ "subjectIndex": 3 })), Some((400, false.into(), "subjectIndex must name one of the players".into())));
         assert_eq!(refused(json!({})), None);
     }
 
-    // audit-7c: both routes answer 400 to an unknown objective and accept a known one (optimize-triggers: api/tests/optimizerInput)
+    // audit-7c: both routes answer 400 to an unknown objective and accept a known one
     #[test]
     fn an_objective_is_checked_by_every_tool() {
         for path in PATHS {
-            let with = |objective: &str| preview(catalog(), path, &body(json!({ "objective": objective })), &json!(1));
+            let with = |objective: &str| preview(Some(data()), catalog(), path, &body(json!({ "objective": objective })), &json!(1));
             let bad = with("profitPerHour");
             assert!(bad.status == 400 && bad.json["error"].as_str().unwrap().contains("objective"), "{path}");
             let good = with("experiencePerHour");
@@ -227,7 +233,7 @@ mod tests {
                 for skill in ["attack", "melee", "defense", "intelligence"] {
                     body["players"][0][format!("{skill}Level")] = 100.into();
                 }
-                let planned = plan(catalog(), path, &body).unwrap();
+                let planned = plan(Some(data()), catalog(), path, &body).unwrap();
                 let mut running = Search::new(planned.evaluator, planned.run);
                 let mut done = Vec::new();
                 for _ in 0..2 {
@@ -250,31 +256,31 @@ mod tests {
         let junk = [Value::Null, json!(1), json!("x"), json!([]), json!({}), json!([[null]]), json!({ "a": { "b": null } }), json!(-0.5), json!(true), json!("@undefined")];
         for path in PATHS {
             for value in &junk {
-                preview(catalog(), path, value, &json!(1));
-                assert!(plan(catalog(), path, value).is_err());
-                for key in ["players", "subjectIndex", "zone", "labyrinth", "candidates", "extra", "guildBuffs", "scan", "selection", "levels", "stats", "consumableCosts", "dropCreditCosts", "seedBase", "objective", "ownedAbilities", "triggerMemory", "coordinates", "exclude", "search", "passes", "owned", "allowed"] {
+                preview(Some(data()), catalog(), path, value, &json!(1));
+                assert!(plan(Some(data()), catalog(), path, value).is_err());
+                for key in ["players", "subjectIndex", "zone", "labyrinth", "candidates", "extra", "guildBuffs", "scan", "selection", "levels", "stats", "consumableCosts", "dropCreditCosts", "seedBase", "objective", "ownedAbilities", "triggerMemory", "coordinates", "exclude", "search", "passes", "owned", "allowed", "stages", "epsilons", "stableMode", "resumeCheckpoint"] {
                     for search in ["swaps", "best"] {
                         let mut body = body(json!({ "search": search, "owned": [{ "itemHrid": "/items/azure_sword" }], "ownedAbilities": { "/abilities/poke": 1 } }));
                         body[key] = value.clone();
-                        preview(catalog(), path, &body, value);
-                        let _ = plan(catalog(), path, &body);
+                        preview(Some(data()), catalog(), path, &body, value);
+                        let _ = plan(Some(data()), catalog(), path, &body);
                     }
                 }
                 for (key, inside) in [("ownedAbilities", json!({ "/abilities/poke": value })), ("triggerMemory", json!({ "/abilities/poke": [value] })), ("owned", json!([{ "itemHrid": value, "enhancementLevel": value }]))] {
                     let body = body(json!({ key: inside }));
-                    preview(catalog(), path, &body, value);
-                    let _ = plan(catalog(), path, &body);
+                    preview(Some(data()), catalog(), path, &body, value);
+                    let _ = plan(Some(data()), catalog(), path, &body);
                 }
                 for key in ["equipment", "abilities", "food", "drinks", "intelligenceLevel", "meleeLevel", "hrid"] {
                     let mut body = body(json!({}));
                     body["players"][0][key] = value.clone();
                     body["candidates"][0]["player"][key] = value.clone();
-                    preview(catalog(), path, &body, value);
-                    let _ = plan(catalog(), path, &body);
+                    preview(Some(data()), catalog(), path, &body, value);
+                    let _ = plan(Some(data()), catalog(), path, &body);
                 }
             }
         }
-        assert_eq!(preview(catalog(), "nope", &json!({}), &json!(1)).status, 404);
-        assert_eq!(plan(catalog(), "nope", &json!({})).err().map(|r| r.status), Some(404));
+        assert_eq!(preview(Some(data()), catalog(), "nope", &json!({}), &json!(1)).status, 404);
+        assert_eq!(plan(Some(data()), catalog(), "nope", &json!({})).err().map(|r| r.status), Some(404));
     }
 }

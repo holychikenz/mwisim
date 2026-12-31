@@ -13,6 +13,7 @@ pub mod job;
 pub mod params;
 pub mod progress;
 pub mod scan;
+pub mod search;
 pub mod score;
 pub mod stats;
 pub mod swap;

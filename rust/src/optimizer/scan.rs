@@ -101,7 +101,29 @@ fn samples(runs: &[Value], objective: &str) -> Vec<f64> {
     runs.iter().map(|m| if truthy(Some(m)) { to_number(m.get(objective)) } else { f64::NAN }).collect()
 }
 
-async fn run_paired(io: &Io, run: Run) -> Result<Paired, Failure> {
+/// Why there is no comparison.
+pub enum Stopped {
+    Failed(Failure),
+    /// The baseline failed on every seed. `measured`: some candidate did not. `error`: the first simulation's to fail.
+    NoBaseline { measured: bool, error: Option<String> },
+}
+
+impl From<Failure> for Stopped {
+    fn from(failure: Failure) -> Stopped {
+        Stopped::Failed(failure)
+    }
+}
+
+impl From<Stopped> for Failure {
+    fn from(stopped: Stopped) -> Failure {
+        match stopped {
+            Stopped::Failed(failure) => failure,
+            Stopped::NoBaseline { .. } => Failure::Error("Every baseline simulation failed; nothing to compare against".into()),
+        }
+    }
+}
+
+async fn run_paired(io: &Io, run: Run) -> Result<Paired, Stopped> {
     let Run { players, candidates, objective, fidelity, seed_base } = run;
     let workload = Workload::of(candidates.len() as f64, fidelity.hours, fidelity.replicates);
     let replicates = workload.replicates as usize;
@@ -109,7 +131,7 @@ async fn run_paired(io: &Io, run: Run) -> Result<Paired, Failure> {
     // The baseline's runs, then each candidate's.
     let mut runs = vec![vec![Value::Null; replicates]; candidates.len() + 1];
     let place: HashMap<&str, usize> = ids.iter().enumerate().map(|(i, id)| (id.as_str(), i + 1)).chain([("baseline", 0)]).collect();
-    let mut completed = 0.0;
+    let (mut completed, mut error) = (0.0, None);
     let report = |label: &str, completed: f64| io.progress(obj!({ "stage": "scan", "label": label, "completed": num(completed), "total": num(workload.total), "progress": num(completed / workload.total) }));
     report("preparing", completed);
     for replicate in 0..replicates {
@@ -121,7 +143,7 @@ async fn run_paired(io: &Io, run: Run) -> Result<Paired, Failure> {
         for JobResult { id, outcome } in io.evaluate(jobs).await? {
             let known = id.split('#').next().and_then(|id| place.get(id));
             let slot = known.ok_or_else(|| Failure::Error(format!("No candidate for the result {id}")))?;
-            runs[*slot][replicate] = outcome.unwrap_or_default();
+            runs[*slot][replicate] = outcome.unwrap_or_else(|why| { error.get_or_insert(why); Value::Null });
         }
         report(&label, completed);
     }
@@ -129,7 +151,7 @@ async fn run_paired(io: &Io, run: Run) -> Result<Paired, Failure> {
     let baseline = samples(&runs[0], &objective);
     let usable: Vec<f64> = baseline.iter().copied().filter(|n| n.is_finite()).collect();
     if usable.is_empty() {
-        return Err(Failure::Error("Every baseline simulation failed; nothing to compare against".into()));
+        return Err(Stopped::NoBaseline { measured: runs.iter().flatten().any(|m| truthy(Some(m))), error });
     }
     let family = candidates.len() as f64;
     let compared = candidates.into_iter().zip(ids.iter().cloned()).zip(&runs[1..]).map(|(((row, _), id), runs)| {
@@ -275,8 +297,13 @@ pub async fn scan(io: &Io, mut run: Run) -> Result<Value, Failure> {
 
 /// Whole alternatives against the baseline, best first. One that no pair measured is `unmeasured`: no gain, no rank, and last.
 pub async fn rank(io: &Io, run: Run) -> Result<Value, Failure> {
+    Ok(rank_or_why(io, run).await?)
+}
+
+/// [`rank`], for a caller that has more to say about a baseline that failed.
+pub async fn rank_or_why(io: &Io, run: Run) -> Result<Value, Stopped> {
     if run.candidates.is_empty() {
-        return Err(Failure::Error("Nothing to rank".into()));
+        return Err(Failure::Error("Nothing to rank".into()).into());
     }
     let (objective, fidelity, seed_base) = (run.objective.clone(), run.fidelity, run.seed_base);
     let mut p = run_paired(io, run).await?;

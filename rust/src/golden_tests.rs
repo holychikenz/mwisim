@@ -106,8 +106,8 @@ fn run_guild_trial(session: &mut Session, args: &Value) -> Option<Value> {
 /// A tool's two answers to one body.
 fn plan_and_preview(args: &Value) -> Value {
     let path = args["path"].as_str().unwrap();
-    let preview = tools::preview(catalog(), path, &args["body"], &args["poolSize"]);
-    let plan = match tools::plan(catalog(), path, &args["body"]) {
+    let preview = tools::preview(Some(data()), catalog(), path, &args["body"], &args["poolSize"]);
+    let plan = match tools::plan(Some(data()), catalog(), path, &args["body"]) {
         Ok(planned) => json!({ "start": planned.start }),
         Err(refused) => json!({ "status": refused.status, "json": refused.json }),
     };
@@ -164,7 +164,7 @@ fn every_ported_golden() {
 /// One recorded run of a tool, again: its first difference. Each batch must be the next one recorded, asked for after as many frames,
 /// and it is answered with what was recorded, first in, first out.
 fn replay(path: &str, dtos: &[Value], run: &Value) -> Option<String> {
-    let planned = tools::plan(catalog(), path, &run["body"]).unwrap_or_else(|refused| panic!("refused: {}", refused.json));
+    let planned = tools::plan(Some(data()), catalog(), path, &run["body"]).unwrap_or_else(|refused| panic!("refused: {}", refused.json));
     if let Some(d) = differs("", "", &planned.start, &run["start"]) {
         return Some(format!("start{d}"));
     }

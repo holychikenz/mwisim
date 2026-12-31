@@ -1,8 +1,8 @@
 // =============================================================================
 // poolCore — the portable half of the optimiser pool: the job queue over any
-// workers, the cancellation error, the worker cap, and the `evaluate` bridge
-// search.js and ui/src/workers/searchLoop.js are written against. pool.js spawns worker_threads;
-// the browser (ui/src/workers/browserPool.js) spawns Web Workers running the
+// workers (ui/src/workers/searchLoop.js calls its `run`), the cancellation error,
+// the worker cap, and the `evaluate` bridge labSearch.js is written against.
+// pool.js spawns worker_threads; the browser (ui/src/workers/browserPool.js) spawns Web Workers running the
 // same jobs (rust/src/optimizer/job.rs).
 // =============================================================================
 
@@ -179,11 +179,11 @@ export async function startPool(size, spawn) {
 }
 
 /**
- * Build the `evaluate` function search.js expects, backed by a pool.
+ * Build the `evaluate` function labSearch.js expects, backed by a pool.
  *
- * search.js hands us `{ id, playerDTOs, simulationTimeLimit, seed }`; the worker
+ * labSearch.js hands us `{ id, playerDTOs, simulationTimeLimit, seed }`; the worker
  * wants `playersData` plus the run-wide target and buffs. Bridging here keeps
- * search.js free of any worker vocabulary, so it can be unit-tested against a
+ * labSearch.js free of any worker vocabulary, so it can be unit-tested against a
  * synthetic evaluator.
  *
  * `zoneConfig` and `labyrinthConfig` are mutually exclusive and one is always

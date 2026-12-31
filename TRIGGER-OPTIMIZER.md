@@ -244,7 +244,7 @@ Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
 
 ## 9. What we built, and where it departs from theirs
 
-Shipped as `api/lib/triggerSearch/` + `POST /api/optimize-triggers` + the `Triggers`
+Shipped as `rust/src/optimizer/{search,params,grids,bounds,tools/triggers}.rs` + the `Triggers`
 mode in `ui/`. Scope is **thresholds only**: the user marks which numeric trigger
 values to sweep; condition structure is left alone.
 

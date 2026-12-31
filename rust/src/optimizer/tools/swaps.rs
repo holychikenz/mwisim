@@ -43,7 +43,7 @@ mod tests {
     }
 
     fn shown(body: &Value) -> Value {
-        let reply = preview(catalog(), "optimize-swaps", body, &json!(1));
+        let reply = preview(None, catalog(), "optimize-swaps", body, &json!(1));
         assert_eq!(reply.status, 200, "{}", reply.json);
         reply.json
     }
@@ -69,7 +69,7 @@ mod tests {
         // Every coordinate less what it never offers: the slotted coffee, and the worn body and bow.
         assert_eq!(seen["workload"]["candidates"], (3 * 30 + 3 * 26) as f64);
         assert!(seen["refusal"].as_str().unwrap().ends_with("Untick some items."));
-        let refused = plan(catalog(), "optimize-swaps", &best).err().unwrap();
+        let refused = plan(None, catalog(), "optimize-swaps", &best).err().unwrap();
         assert_eq!((refused.status, &refused.json["error"]), (400, &seen["refusal"]));
         assert_eq!(shown(&with(json!({ "search": "best", "allowed": [] })))["refusal"], Value::Null);
         let swaps = shown(&with(json!({ "search": "swaps" })));
@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn a_descent_climbs_and_is_confirmed_against_the_start() {
         let owned = json!({ "search": "best", "passes": 3, "owned": [{ "itemHrid": "/items/maelstrom_plate_body" }, { "itemHrid": "/items/defense_coffee" }, { "itemHrid": "/items/attack_coffee" }] });
-        let planned = plan(catalog(), "optimize-swaps", &body("/items/large_pouch", owned)).unwrap();
+        let planned = plan(None, catalog(), "optimize-swaps", &body("/items/large_pouch", owned)).unwrap();
         let total = planned.start["workload"]["total"].as_f64().unwrap();
         let worth = |x: &Value| match x["hrid"].as_str() { Some("/items/maelstrom_plate_body") => 10.0, Some("/items/defense_coffee") => 5.0, Some("/items/attack_coffee") => 3.0, _ => 0.0 };
         let score = |p: &Value| 100.0 + worth(&p["equipment"]["/equipment_types/body"]) + p["drinks"].as_array().unwrap().iter().map(worth).sum::<f64>();

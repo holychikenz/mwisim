@@ -20,7 +20,7 @@ const loaded = initWasm().then(() => Promise.all([
     import("../../../api/lib/triggerSearch/poolCore.js"),
     import("./browserPool.js"),
     import("./searchLoop.js"),
-    ...["labBuild", "labRun", "triggers"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
+    ...["labBuild", "labRun"].map((name) => import(`../../../api/lib/tools/${name}.js`)),
 ])).then(([optimizerTool, poolCore, browserPool, searchLoop, ...tools]) => ({
     ...optimizerTool,
     ...poolCore,

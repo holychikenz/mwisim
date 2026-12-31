@@ -40,10 +40,6 @@ export function planTool(tool, body) {
   }
 }
 
-/** The evaluator's run-wide arguments for a prepared run. */
-export const evaluatorArgs = (p, cancelMessage) => ({ zoneConfig: p.target.zone, labyrinthConfig: p.target.labyrinth,
-  extraBuffs: p.extraBuffs, consumableCosts: p.consumableCosts, dropCreditCosts: p.dropCreditCosts, ...(cancelMessage ? { cancelMessage } : {}) });
-
 /**
  * Run a plan from planTool on a pool from `createPool(poolSize)`, sending every frame through `send`. Never throws:
  * a cancellation (an AbortError) is a `cancelled` frame, any other failure an `error` frame. The pool is destroyed after.

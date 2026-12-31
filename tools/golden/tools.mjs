@@ -354,7 +354,7 @@ async function optimizer({ js, data, put, player }) {
   const lib = (file) => jsModule(js, `api/lib/${file}.js`);
   const { call, ensureCatalog, loadData } = (await jsModule(js, 'shared/wasm.js')) ?? {};
   loadData?.((await js('ui/src/workers/gameData.js')).default);
-  ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'actionDetailMap', 'combatMonsterDetailMap', 'combatTriggerComparatorDetailMap', 'combatTriggerConditionDetailMap', 'combatTriggerDependencyDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
+  ensureCatalog?.(Object.fromEntries(['abilityDetailMap', 'abilitySlotsLevelRequirementList', 'actionDetailMap', 'combatMonsterDetailMap', 'combatTriggerComparatorDetailMap', 'combatTriggerConditionDetailMap', 'combatTriggerDependencyDetailMap', 'enhancementLevelTotalBonusMultiplierTable', 'itemDetailMap', 'labyrinthCrateDetailMap', 'levelExperienceTable'].map((name) => [name, data(name)])));
   const grids = await lib('triggerSearch/grids');
   const g = calls(put, 'grids', grids, call);
   await constants(put, 'grids', grids, call);
@@ -424,7 +424,7 @@ async function optimizer({ js, data, put, player }) {
   await sc('scanEquipment', ['options'], [[{ candidates: [{ scannable: false }] }]]);
   await sc('rankCandidates', ['options'], [[{ candidates: [] }]]);
   await sc('estimateWorkload', ['candidateCount', 'options'], [[5], ...ODD.map((v) => [v, { hours: v, replicates: v }]), [3, { hours: 2, replicates: 2.9 }]]);
-  const search = calls(put, 'search', await lib('triggerSearch/search'));
+  const search = calls(put, 'search', await lib('triggerSearch/search'), call);
   await search('estimateWorkload', ['params', 'stageOverrides'], [[[]], [[], { calibration: { repeats: 1 } }], [[{ kind: 'percentage', initialValue: 50 }, { kind: 'absolute', maxValue: 900, initialValue: 10 }], { initial: { keepPerParam: 0 }, coarse: null }]]);
 
   const tool = calls(put, 'tool', await lib('optimizerTool'), call);

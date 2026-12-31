@@ -7,7 +7,7 @@ use crate::data::GameData;
 use crate::optimizer::descent::{self, Changes};
 use crate::optimizer::exec::{Evaluator, Event, Io, Job, JobResult, Planned, Running, Search};
 use crate::optimizer::tool::{Fidelity, DEFAULT_FIDELITY};
-use crate::optimizer::{ability, bounds, candidates, grids, job, params, progress, scan, score, stats, swap, target, tool, tools};
+use crate::optimizer::{ability, bounds, candidates, grids, job, params, progress, scan, search, score, stats, swap, target, tool, tools};
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
 use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi, trial_stats};
 use serde_json::{json, Map, Value};
@@ -304,17 +304,6 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let costs = tool::Costs::of(of(&args, "body"), truthy(option(&args, "labyrinth")), option(&args, "simPlayers").and_then(Value::as_array).map_or(&[], Vec::as_slice));
             Ok(obj!({ "consumableCosts": costs.consumables, "dropCreditCosts": costs.drop_credit, "consumableCostsKnown": costs.known }))
         }
-        // A request body, checked and read, for the tools that are still JavaScript; a bad one is refused.
-        "tool.setup" => {
-            let body = of(&args, "body");
-            let setup = tool::Setup::of(&session.catalog, body, false)?;
-            let metrics = tool::metrics_of(&setup.target);
-            Ok(obj!({
-                "target": setup.target, "reportedMetrics": metrics, "simPlayers": setup.players, "extraBuffs": setup.extra_buffs, "objective": setup.objective,
-                "consumableCosts": setup.costs.consumables, "dropCreditCosts": setup.costs.drop_credit, "consumableCostsKnown": setup.costs.known,
-                "scan": Fidelity::of(body).to_json(),
-            }))
-        }
         "scan.estimateWorkload" => {
             let of = |key, default| option(&args, key).map_or(default, |v| to_number(Some(v)));
             let given = truthy(args.get("options"));
@@ -392,8 +381,12 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             Ok(tables.book_for(defined(&args, "abilityHrid").and_then(Value::as_str)).map_or("@undefined".into(), |(hrid, _)| hrid.clone().into()))
         }
         "progress.withCosts" => Ok(progress::with_costs(object(&args, "row")?.clone()).into()),
+        "search.estimateWorkload" => {
+            let stages = search::Stages::read(of(&args, "stageOverrides"), |value, _, _, default| value.map_or(default, |v| to_number(Some(v))));
+            Ok(search::Workload::of(rows(&args, "params"), &stages).to_json())
+        }
         "optimizer.preview" => {
-            let reply = tools::preview(&session.catalog, text(&args, "path")?, of(&args, "body"), of(&args, "poolSize"));
+            let reply = tools::preview(data, &session.catalog, text(&args, "path")?, of(&args, "body"), of(&args, "poolSize"));
             Ok(obj!({ "status": reply.status, "json": reply.json }))
         }
         // `{ path, body }`: a tool's run. Or `{ rank: { ids, objective, hours, replicates, alpha, seedBase, cancelled } }`: the ranking of
@@ -403,7 +396,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
             let planned = match (args.get("rank"), args.get("descend")) {
                 (Some(rank), _) => rank_only(rank)?,
                 (_, Some(descent)) => descend_only(&session.catalog, descent)?,
-                _ => match tools::plan(&session.catalog, text(&args, "path")?, of(&args, "body")) {
+                _ => match tools::plan(data, &session.catalog, text(&args, "path")?, of(&args, "body")) {
                     Ok(planned) => planned,
                     Err(reply) => return Ok(obj!({ "status": reply.status, "json": reply.json })),
                 },
@@ -444,7 +437,7 @@ fn dispatch(data: Option<&GameData>, session: &mut Session, name: &str, mut args
 }
 
 /// The engine's data, for the calls that need `load_data`.
-fn engine(data: Option<&GameData>) -> Result<&GameData, Failure> {
+pub(crate) fn engine(data: Option<&GameData>) -> Result<&GameData, Failure> {
     data.ok_or_else(|| Failure::Error("csim wasm twin: load_data() was not called".into()))
 }
 

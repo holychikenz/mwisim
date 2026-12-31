@@ -37,7 +37,7 @@ mod tests {
             "scan": { "hours": 1, "replicates": 2 }, "seedBase": 1, "search": "best", "passes": 3,
         });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        let planned = plan(catalog(), "optimize-abilities", &body).unwrap();
+        let planned = plan(None, catalog(), "optimize-abilities", &body).unwrap();
         let start = planned.start.clone();
         let score = |players: &[Value]| 100.0 + worth(players[0]["abilities"].as_array().unwrap());
         let (frames, result) = drive(planned, |jobs| jobs.iter().map(|job| JobResult { id: job.id.clone(), outcome: Ok(json!({ "encountersPerHour": score(&job.players) })) }).collect());

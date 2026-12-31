@@ -46,7 +46,7 @@ mod tests {
             "abilities": [null, { "hrid": "/abilities/rain_of_arrows", "level": 10 }, null, null, null],
         });
         let body = json!({ "players": [archer], "subjectIndex": 0, "levels": 10, "zone": { "zoneHrid": "/actions/combat/fly" }, "scan": { "hours": 1, "replicates": 2 }, "seedBase": 1 });
-        let planned = plan(catalog(), "optimize-progress", &body).unwrap();
+        let planned = plan(None, catalog(), "optimize-progress", &body).unwrap();
         let (_, result) = drive(planned, |jobs| {
             let eph = |p: &serde_json::Value| 100.0 + 2.0 * p["rangedLevel"].as_f64().unwrap() + p["abilities"][1]["level"].as_f64().unwrap();
             jobs.iter().map(|job| JobResult { id: job.id.clone(), outcome: Ok(json!({ "encountersPerHour": eph(&job.players[0]) })) }).collect()
