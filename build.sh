@@ -76,7 +76,7 @@ t_ui() {
   say "vite -> ui/dist/"; (cd ui && npm run build)
 }
 t_lint() { say "eslint (ui)";          (cd ui && npm run lint); }
-t_test() { say "api tests";            (cd api && npm test); }
+t_test() { say "api and ui tests";     (cd api && npm test) && (cd ui && npm test); }
 
 t_check() {
   # The twin is the only engine now, so never test a stale build: rebuild native, and wasm when

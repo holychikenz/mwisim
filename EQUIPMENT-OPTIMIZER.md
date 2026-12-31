@@ -278,17 +278,14 @@ T  =  (C / 3600) · E_old / (E_new − E_old)
 
 — the number of combat hours before the enhancement has repaid the time it cost.
 
-The arithmetic lives in `shared/enhancementRoi.js`, and
-for the same two reasons: it is not the engine's business, and `ui/` has no test
-runner, so a figure that tells someone to grind for nine hours should not be the
-one part of the feature nothing covers. The costing is client-side
+The arithmetic lives in `rust/src/roi.rs`. The costing is client-side
 (`ui/src/utils/enhancementCosts.js`, the wasm in a sim worker), exactly where the
 iron item times already come from — the csim API is a stateless combat simulator,
 and the character is the UI's business.
 
 One convention differs deliberately from its neighbour. `known_cost` in
 `rust/src/costs.rs` **admits zero**, because a user can truthfully say a food
-reaches them free. `isUsableEnhancementCost` **rejects** it: here the number comes
+reaches them free. `usable_cost` **rejects** it: here the number comes
 from a recursive production-time walker that returns `0.0` for anything it cannot
 resolve, so a zero is nearly always "unknown" wearing the costume of "free", and
 honouring it would report an instant, infinite return on exactly the items we
@@ -437,7 +434,7 @@ defaulting to **Cheapest** would mean the pay-back column read zero for most
 protections until a dozen drop-only items had been hand-costed — a poor first
 impression of a number that is supposed to be trustworthy.
 
-The choice lives in one place, `chooseProtection` in `shared/enhancementRoi.js`,
+The choice lives in one place, `choose_protection` in `rust/src/roi.rs`,
 where the api tests can reach it. Three rules, all load-bearing:
 
 1. **`mirror` is honoured even when the mirror itself has no price.** The

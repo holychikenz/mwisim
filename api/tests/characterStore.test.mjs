@@ -3,8 +3,7 @@
 //
 // These exercise ui/src/utils/characterStore.js, which is framework-free on
 // purpose (no React, no Mantine, localStorage touched only inside function
-// bodies) precisely so that this existing node:test harness can import it. The
-// UI has no test runner of its own and is not getting one for this.
+// bodies) precisely so that this existing node:test harness can import it.
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';

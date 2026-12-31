@@ -6,6 +6,7 @@ use crate::rng::Mulberry32;
 
 const BATTLES_PER_BOSS: f64 = 10.0;
 
+#[derive(Clone)]
 pub struct Zone<'a> {
     pub hrid: S,
     pub difficulty_tier: f64,

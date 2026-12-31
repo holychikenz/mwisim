@@ -2,7 +2,7 @@
 
 use crate::api::{self, Session};
 use crate::catalog::Catalog;
-use crate::test_support::read;
+use crate::test_support::{data, read};
 use serde_json::{json, Value};
 
 /// std's exp, log and sin differ from V8's in the last bits; only what comes from them gets a tolerance.
@@ -48,6 +48,31 @@ fn expand(mut args: Value) -> Value {
     args
 }
 
+/// The engine writes a histogram's keys as it met them; JSON.parse puts integer keys first.
+fn as_js_reads(v: &Value) -> Value {
+    match v {
+        Value::Object(_) => api::entries(Some(v)).into_iter().map(|(k, v)| (k.clone(), as_js_reads(v))).collect(),
+        Value::Array(all) => all.iter().map(as_js_reads).collect(),
+        _ => v.clone(),
+    }
+}
+
+/// api/lib/simulator.js runSimulation on a seeded stream: its limits, then the engine.
+fn run_simulation(session: &mut Session, args: &Value) -> Value {
+    let options = &args["options"];
+    let mut ask = |name: &str, args: &Value| -> Value { serde_json::from_str(&api::call(None, session, &json!({ "fn": name, "args": args }).to_string())).unwrap() };
+    let limits = ask("dungeon.runLimits", options);
+    if limits["ok"] == false {
+        return limits;
+    }
+    let mut buffs = ask("buffs.buildCommunityBuffs", options)["value"].take();
+    buffs.as_array_mut().unwrap().extend(options["guildBuffs"].as_array().into_iter().flatten().cloned());
+    let mut request = json!({ "kind": "zone", "players": options["players"], "partyBuffs": buffs, "zone": options["zone"], "rngState": args["seed"] });
+    request.as_object_mut().unwrap().extend(limits["value"].as_object().unwrap().clone());
+    let reply: Value = serde_json::from_str(&crate::run(data(), &request.to_string(), None)).unwrap();
+    json!({ "value": as_js_reads(&reply["simResult"]) })
+}
+
 #[test]
 fn every_ported_golden() {
     let pending: Vec<String> = serde_json::from_str(&read("tools/golden/pending.json")).unwrap();
@@ -61,7 +86,11 @@ fn every_ported_golden() {
         for (i, line) in read(&format!("fixtures/golden/{file}")).lines().enumerate() {
             let want: Value = serde_json::from_str(line).unwrap();
             let name = want["fn"].as_str().unwrap();
-            let reply: Value = serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap();
+            let reply = if name == "dungeon.runSimulation" {
+                run_simulation(&mut session, &want["args"])
+            } else {
+                serde_json::from_str(&api::call(None, &mut session, &json!({ "fn": name, "args": expand(want["args"].clone()) }).to_string())).unwrap()
+            };
             let bad = match want.get("error") {
                 None => reply.get("value").map_or(Some(format!(": {reply}")), |got| differs(name, "", got, &want["value"])),
                 Some(_) => ["error", "errorKind", "status", "extra"].iter().find_map(|k| (reply.get(k) != want.get(k)).then(|| format!(": {reply}"))),

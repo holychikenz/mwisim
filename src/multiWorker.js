@@ -1,6 +1,6 @@
 import { aggregateTrialResults } from "../shared/guildTrialStats.js";
 import { initWasm } from "../shared/wasm.js";
-import { planShards, mergeSimResults, runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from "../shared/dungeonRuns.js";
+import { planShards, mergeSimResults, runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from "../ui/src/workers/dungeonRunner.js";
 
 onmessage = async function (event) {
     try {
@@ -100,7 +100,7 @@ onmessage = async function (event) {
             // and the shards merge back into one SimResult laid end to end on
             // one clock (mergeSimResults). Shards come back raw; the idle
             // between runs is added once, here, to the final merge
-            // (addRunIdleTime). See shared/dungeonRuns.js.
+            // (addRunIdleTime). See rust/src/dungeon_runs.rs.
             // Payload: { players[], zone, extra, guildBuffs[], simulationTimeLimit,
             //   maxRuns, maxRunDurationNs }
             // Without nested workers (some browsers) the caller is told so and
@@ -151,7 +151,7 @@ onmessage = async function (event) {
         case "start_simulation_zone_runs": {
             // A planet zone run `zoneRuns` times for simulationTimeLimit each,
             // on a pool of nested worker.js (one per core), merged into one
-            // SimResult laid end to end (runZoneRepeats in shared/dungeonRuns.js).
+            // SimResult laid end to end (runZoneRepeats).
             // Payload: { players[], zone, extra, guildBuffs[], simulationTimeLimit, zoneRuns }
             // Without nested workers the caller is told so and runs them itself.
             if (typeof Worker !== "function") {

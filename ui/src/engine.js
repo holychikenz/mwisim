@@ -20,6 +20,28 @@ const { MONSTER_ABILITIES } = call('constants', { module: 'abilities' });
 /** Monster-only abilities have no book. */
 export const isPlayerAbility = (hrid) => !MONSTER_ABILITIES.includes(hrid);
 
+// A dungeon as runs, a zone as repeats (rust/src/dungeon_runs.rs): the header fields' limits, and what a typed value becomes.
+export const { MAX_DUNGEON_RUNS, MAX_DURATION_HOURS, MAX_RUN_HOURS, MAX_ZONE_WORKERS, MIN_DURATION_HOURS, MIN_RUN_HOURS, ONE_HOUR_NS } = call('constants', { module: 'dungeonRuns' });
+export const clampDuration = (value) => call('dungeon.clampDuration', { value });
+export const clampRunCount = (value) => call('dungeon.clampRunCount', { value });
+export const clampRunHours = (value) => call('dungeon.clampRunHours', { value });
+export const clampZoneWorkers = (value) => call('dungeon.clampZoneWorkers', { value });
+
+// When an enhancement level pays for itself (rust/src/roi.rs).
+export const { MIRROR_OF_PROTECTION, PROTECTION_PRICING } = call('constants', { module: 'enhancementRoi' });
+/** The protection to cost against, of `[{ hrid, effective }]`, under `{ protectionPricing }`; null when there is none. */
+export const chooseProtection = (candidates, options) => call('roi.chooseProtection', { candidates, options });
+/** The level `{ protectionPricing, protectAt }` forces protecting from, or null: the solver minimises. */
+export const forcedProtectLevel = (options) => call('roi.forcedProtectLevel', { options });
+/** The row of an enhance answer to believe under `{ protectAt }`: `{ protectAt, totalCost, protects, requestedProtectAt, clamped }` or null. */
+export const pickProtectionRow = (rows, options) => call('roi.pickProtectionRow', { rows, options });
+/** Combat hours before `{ costSeconds, baselineRate, gainPerHour }` repays itself; null for never. */
+export const breakEvenHours = (options) => call('roi.breakEvenHours', { options });
+/** Enhancing hours per unit of an objective that is no rate, of `{ costSeconds, gainPerLevel }`; null for never. */
+export const enhancingHoursPerUnit = (options) => call('roi.enhancingHoursPerUnit', { options });
+/** Seconds for one more level, from the costs of two whole programmes; null when either is unknown. */
+export const marginalCostFromTargets = (costToTarget, costToCurrent) => call('roi.marginalCostFromTargets', { costToTarget, costToCurrent });
+
 // What food and drink cost, and what that does to a rate (rust/src/costs.rs).
 export const { MIN_CLOCK_DIVISOR } = call('constants', { module: 'consumableCost' });
 /** Every item drop credit may count: food, drink, and what cooking and brewing take. */

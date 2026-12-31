@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { withSeed } from '../lib/determinism.mjs';
+import { runSimulation } from '../lib/simulator.js';
 import { reviveTwinResult } from '../../shared/twinEngine.js';
 import { call, ensureCatalog, initWasm } from '../../shared/wasm.js';
 import { encode } from '../../tools/golden/encode.mjs';
@@ -15,6 +17,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const json = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 const DATA = 'src/combatsimulator/data';
 
+process.env.CSIM_ENGINE = 'wasm';
 await initWasm();
 ensureCatalog(Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), json(`${DATA}/${f}`)])));
 
@@ -22,18 +25,21 @@ ensureCatalog(Object.fromEntries(readdirSync(join(ROOT, DATA)).filter((f) => f.e
 const expand = ({ table, ...args }) => (table ? { ...args, tables: Object.fromEntries(Object.entries(table).map(([room, { limit, base, slope }]) =>
   [room, Array.from({ length: 501 }, (_, level) => (level <= limit ? base + slope * level : Infinity))])) } : args);
 
+/** What is still a JavaScript entry point over Rust, on a seeded stream. */
+const runners = { 'dungeon.runSimulation': ({ seed, options }) => withSeed(seed, () => runSimulation(options)) };
+
 const pending = json('tools/golden/pending.json');
 const files = readdirSync(join(ROOT, 'fixtures/golden')).filter((f) => f !== 'builds.json'); // builds.json is input
 
 test('the pending list names golden files only', () => assert.deepEqual(pending.filter((f) => !files.includes(f)), []));
 
 for (const file of files.filter((f) => !pending.includes(f))) {
-  test(`golden ${file}`, () => {
+  test(`golden ${file}`, async () => {
     for (const [i, line] of readFileSync(join(ROOT, 'fixtures/golden', file), 'utf8').trimEnd().split('\n').entries()) {
       const { fn, args, ...want } = JSON.parse(line);
       let got;
       try {
-        got = { value: encode(call(fn, expand(reviveTwinResult(args)))) };
+        got = { value: encode(await (runners[fn] ?? ((given) => call(fn, expand(given))))(reviveTwinResult(args))) };
       } catch (e) {
         got = { error: e.message, errorKind: e.name, ...(e.status !== undefined && { status: e.status, extra: encode(e.extra) }) };
       }

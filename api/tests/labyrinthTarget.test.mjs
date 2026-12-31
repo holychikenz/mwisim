@@ -47,7 +47,6 @@ import {
   scoreSimResult,
 } from '../lib/triggerSearch/score.js';
 
-import { breakEvenHours, enhancingHoursPerUnit } from '../../shared/enhancementRoi.js';
 import { deriveBounds, deriveLabyrinthEnemyBounds } from '../lib/triggerSearch/bounds.js';
 import {
   LABYRINTH_CONSUMABLE_REASON,
@@ -378,60 +377,6 @@ test('a scan in the measurable band is neither saturated nor inconclusive', asyn
   // points of clear rate.
   assert.equal(result.rows[0].perLevel, 1);
   assert.equal(result.rows[1].perLevel, 0);
-});
-
-// -- the cost of a percentage point -------------------------------------------
-
-test('enhancingHoursPerUnit prices one unit of a bounded objective', () => {
-  // 7200 s of enhancing for +0.5 percentage points per level: two hours buys
-  // half a point, so a whole point costs four.
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 7200, gainPerLevel: 0.5 }), 4);
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 3600, gainPerLevel: 2 }), 0.5);
-});
-
-test('enhancingHoursPerUnit and breakEvenHours agree when the gain is relative', () => {
-  // A pay-back time IS this function with the RELATIVE gain as its denominator:
-  // (C/3600) x base/gain === (C/3600) / (gain/base). Pinning the identity keeps
-  // the two from drifting into different conventions, since a caller swaps one
-  // for the other on nothing but the target kind.
-  const costSeconds = 12_345;
-  const baselineRate = 610.44;
-  const gainPerHour = 1.117;
-  const relativeGain = gainPerHour / baselineRate;
-
-  const payback = breakEvenHours({ costSeconds, baselineRate, gainPerHour });
-  const perUnit = enhancingHoursPerUnit({ costSeconds, gainPerLevel: relativeGain });
-  assert.ok(Math.abs(payback - perUnit) < 1e-9);
-});
-
-test('a level that buys nothing has no price per unit, and says so with null', () => {
-  // null rather than Infinity, matching breakEvenHours: the caller renders
-  // "never", and an infinity would propagate into arithmetic that quietly
-  // becomes NaN somewhere downstream.
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 3600, gainPerLevel: 0 }), null);
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 3600, gainPerLevel: -0.4 }), null);
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 3600, gainPerLevel: NaN }), null);
-});
-
-test('an unusable cost yields no figure rather than a free one', () => {
-  // isUsableEnhancementCost REJECTS zero, unlike its consumable sibling: a zero
-  // from the production-time walker is nearly always "unknown" wearing the
-  // costume of "free", and honouring it would report an instant, unbeatable
-  // return on precisely the items we understand least.
-  assert.equal(enhancingHoursPerUnit({ costSeconds: 0, gainPerLevel: 1 }), null);
-  assert.equal(enhancingHoursPerUnit({ costSeconds: null, gainPerLevel: 1 }), null);
-  assert.equal(enhancingHoursPerUnit({ costSeconds: -50, gainPerLevel: 1 }), null);
-});
-
-test('cheaper-per-point beats bigger-per-level, which is the entire point', () => {
-  // The finding §9 records for zones, restated in the labyrinth's currency: a
-  // slot can buy twice as much per level and still be the worse investment,
-  // because the next level on it sits far enough up the enhancement curve to
-  // cost fifty times as much. Ranking on the gain alone sends the player to the
-  // worst available purchase.
-  const hood = enhancingHoursPerUnit({ costSeconds: 3540, gainPerLevel: 0.084 });
-  const boots = enhancingHoursPerUnit({ costSeconds: 62, gainPerLevel: 0.043 });
-  assert.ok(hood > boots);
 });
 
 // -- bounds ------------------------------------------------------------------

@@ -7,7 +7,7 @@
 // not also export constants or helpers.
 // =============================================================================
 
-import { PROTECTION_PRICING } from '../../../shared/enhancementRoi.js';
+import { PROTECTION_PRICING } from '../engine.js';
 
 /** localStorage key, following the UI's `csim_*` convention. */
 export const EQUIPMENT_OPT_KEY = 'csim_equipment_optimizer';
@@ -36,7 +36,7 @@ export const DEFAULT_EQUIPMENT_OPT_CONFIG = {
 
   /**
    * How a protect is priced when costing an enhancement: `cheapest`, `mirror` or
-   * `free` (see PROTECTION_PRICING in shared/enhancementRoi.js).
+   * `free` (see PROTECTION_PRICING in rust/src/roi.rs).
    *
    * `mirror` by default, and the default is a judgement about DATA rather than
    * about play. An item's own protection is drop-only — a Chaotic Chain, an

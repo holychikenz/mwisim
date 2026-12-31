@@ -37,7 +37,6 @@ csim/
   shared/                ← code common to api/ and ui/ but NOT to the engine.
                            Deliberately outside src/combatsimulator/ so it never
                            appears in the vendored bundle.
-                           Today: dungeonRuns.js (dungeon runs split across workers).
   api/                   ← Express server (independent product)
   ui/                    ← React UI (independent product)
   MWIX-RELATIONSHIP.md   ← this file

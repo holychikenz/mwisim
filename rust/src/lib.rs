@@ -11,6 +11,7 @@ pub mod consumable;
 pub mod costs;
 pub mod data;
 pub mod drops;
+pub mod dungeon_runs;
 pub mod equipment;
 pub mod events;
 pub mod generated;
@@ -22,6 +23,7 @@ pub mod monster;
 pub mod player;
 pub mod request;
 pub mod rng;
+pub mod roi;
 pub mod sim_result;
 pub mod simulator;
 pub mod trigger;
@@ -236,14 +238,24 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         Some(r) => Some((r.max_runs.as_f64().unwrap_or(f64::NAN), r.max_run_duration_ns)),
     };
 
+    let batches = match &req.total_runs {
+        None => None,
+        Some(total) => {
+            let hours = dungeon_runs::DEFAULT_MAX_RUN_HOURS * dungeon_runs::ONE_HOUR_NS;
+            let plan = dungeon_runs::plan_batches(Some(total), run_limits.map_or(hours, |r| r.1)).map_err(|e| at_start(e.message()))?;
+            Some((plan, run_limits.map_or(hours, |r| r.1)))
+        }
+    };
+
     // A batch runs the trial `iterations` times on one stream, rebuilding everything per
-    // iteration as shared/guildTrialRuns.js does; a single request is one pass.
+    // iteration as shared/guildTrialRuns.js does; `total_runs` is a pass per batch of runs; any other request is one pass.
     let batch = req.iterations.is_some();
-    let mut zone = zone;
     let mut state = req.rng_state;
     let mut results = Vec::new();
     let mut trace_out = None;
-    for it in 0..req.iterations.unwrap_or(1) {
+    let mut runs_done = 0.0;
+    for it in 0..batches.as_ref().map_or(req.iterations.unwrap_or(1), |(plan, _)| plan.len() as u32) {
+        let run_limits = batches.as_ref().map_or(run_limits, |(plan, duration)| Some((plan[it as usize], *duration)));
         let trial = match trial_req {
             Some(t) => Some(GuildTrial::new(data, t).map_err(|(m, r)| (m, r, Some(state)))?),
             None => None,
@@ -259,10 +271,10 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             players.push(player::create_player(data, dto, (i + 1) as u32, zone_buffs.clone(), extra).map_err(twin_only)?);
         }
         let lab_state = lab.map(|l| simulator::Lab::new(&l.labyrinth_hrid, l.room_level));
-        let mut sim = Sim::new(data, players, zone.take(), trial, lab_state, Mulberry32::new(state));
+        let mut sim = Sim::new(data, players, zone.clone(), trial, lab_state, Mulberry32::new(state));
         sim.trace = req.trace.as_ref().map(|t| TraceCfg { from: t.from, to: t.to, deep: t.deep });
         sim.sim_result.attack_summary = attack_summary;
-        let has_progress = progress.is_some();
+        let has_progress = progress.is_some() && batches.is_none();
         let mut beat = |f: f64| {
             if let Some(p) = progress.as_mut() {
                 p(if batch { it as f64 } else { f });
@@ -282,6 +294,17 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
                 p((it + 1) as f64);
             }
         }
+        if let Some((plan, _)) = &batches {
+            runs_done += plan[it as usize];
+            if let Some(p) = progress.as_mut() {
+                p(runs_done / plan.iter().sum::<f64>());
+            }
+        }
+    }
+    if batches.is_some() {
+        let parsed = results.iter().map(|r| serde_json::from_str(r)).collect::<Result<Vec<_>, _>>().map_err(|e| twin_only(format!("twin: {e}")))?;
+        let whole = dungeon_runs::merge_sim_results(parsed).and_then(dungeon_runs::add_run_idle_time);
+        results = vec![whole.map_err(|e| (e.message().0, false, Some(state)))?.to_string()];
     }
 
     let mut out = String::with_capacity(4096);

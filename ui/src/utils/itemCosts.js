@@ -14,7 +14,7 @@
 // =============================================================================
 
 import { resolveItemCost } from './consumableCosts';
-import { MIRROR_OF_PROTECTION, PROTECTION_PRICING } from '../../../shared/enhancementRoi.js';
+import { MIRROR_OF_PROTECTION, PROTECTION_PRICING } from '../engine.js';
 
 /** Where an item enters the calculation. Ordered by how much explaining it needs. */
 export const COST_ROLES = Object.freeze({

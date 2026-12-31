@@ -5,7 +5,7 @@ import { partyBridgeLink, SHARE_URL } from '../utils/mwixBridge';
 import { saveSession, SESSION_KEY } from '../utils/session';
 import { CHARACTERS_KEY } from '../utils/characterStore';
 import { GUILD_TRIAL_KEY } from '../utils/roster';
-import { clampDuration } from '../../../shared/dungeonRuns.js';
+import { clampDuration } from '../engine.js';
 
 // `setSelectedPlayers` is gone from the props: its only reader was the restore
 // effect, and the party selection is now restored in App's own initialiser.

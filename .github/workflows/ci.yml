@@ -91,6 +91,10 @@ jobs:
       - name: npm test
         run: npm test
 
+      - name: ui tests
+        working-directory: ui
+        run: npm test
+
       # Bit-identical replay of the three deep-tree fixtures. Deliberately
       # BEFORE eval:check: it is the cheaper and older gate, and if the
       # determinism kit is broken this fails first and says so more plainly.

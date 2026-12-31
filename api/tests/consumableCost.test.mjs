@@ -6,12 +6,11 @@
 // The UI's pricing layer on top of rust/src/costs.rs, which tests the cost
 // conventions and the effective-rate divisor itself.
 //
-// WHY UI CODE IS TESTED FROM api/tests. ui/ has no test runner, and the override
+// WHY UI CODE IS TESTED FROM api/tests. It predates ui/tests, and the override
 // resolution is the part most worth pinning: it is where a deliberate zero has to
 // survive being mistaken for a missing value. api/'s runner can reach it because
 // register-loader.js resolves the JSON import that ui/src/utils/prices.js makes,
-// and the module itself is plain ESM with no DOM dependency. If a real UI test
-// setup ever lands, this file moves there unchanged.
+// and the module itself is plain ESM with no DOM dependency.
 // =============================================================================
 
 import test from 'node:test';

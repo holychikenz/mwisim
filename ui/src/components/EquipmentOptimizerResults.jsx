@@ -28,7 +28,7 @@ import {
   breakEvenHours,
   enhancingHoursPerUnit,
   forcedProtectLevel,
-} from '../../../shared/enhancementRoi.js';
+} from '../engine.js';
 import { EntityIcon } from './EntityIcon';
 
 // =============================================================================

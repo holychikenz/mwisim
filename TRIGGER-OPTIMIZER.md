@@ -610,7 +610,7 @@ The two turn out to be the same function. Substituting `gain/base` into break-ev
 gives `(cost/3600) / relativeGain`, so a pay-back time *is* enhancing-hours-per-unit
 with the **relative** gain as its denominator — which is why it comes out in hours of
 combat. A bounded objective passes the **absolute** gain instead and gets hours per
-percentage point. `shared/enhancementRoi.js` carries both, with the identity pinned in
+percentage point. `rust/src/roi.rs` carries both, with the identity pinned in
 a test so the two cannot drift into different conventions, since a caller swaps one for
 the other on nothing but the target kind.
 

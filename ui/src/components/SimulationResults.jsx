@@ -191,7 +191,7 @@ function SummaryStats({ results, monsters, pricing, zones }) {
       { group: 'outcome', label: 'Max Wave', value: results.maxWaveReached }
     );
     // Only a run-count simulation carries dungeonsTimedOut (see
-    // shared/dungeonRuns.js), and only there is every run finished or failed.
+    // rust/src/dungeon_runs.rs), and only there is every run finished or failed.
     if (typeof results.dungeonsTimedOut === 'number') {
       const runs = (results.dungeonsCompleted || 0) + (results.dungeonsFailed || 0);
       kpis.push(

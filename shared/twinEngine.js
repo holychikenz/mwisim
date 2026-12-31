@@ -39,8 +39,9 @@ export const TWIN_DATA_NAMES = [
  * histogram: a faster run and a far smaller result, for a caller that only totals (sumDamageToEnemies).
  */
 const detail = (attackDetail) => (attackDetail ? { attackDetail } : {});
-export const twinZoneRequest = ({ players, partyBuffs = [], zone, simulationTimeLimit, runLimits, attackDetail }) =>
-  ({ kind: 'zone', players, partyBuffs, zone, simulationTimeLimit, ...(runLimits ? { runLimits } : {}), ...detail(attackDetail) });
+export const twinZoneRequest = ({ players, partyBuffs = [], zone, simulationTimeLimit, runLimits, totalRuns, attackDetail }) =>
+  ({ kind: 'zone', players, partyBuffs, zone, simulationTimeLimit, ...(runLimits ? { runLimits } : {}), ...(totalRuns !== undefined ? { totalRuns } : {}), ...detail(attackDetail) });
+// With `totalRuns` a dungeon is simulated in batches of runs on one stream and answered as one SimResult, idle between runs included.
 /**
  * `labyrinth` is { labyrinthHrid, roomLevel, crates }; the crates become the players' zone buffs, as `new Labyrinth` makes them
  * (absent or null crates are none). `runLimits` is carried so the twin refuses it.

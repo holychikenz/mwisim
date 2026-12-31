@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useAllZones } from './useAllZones';
-import { ONE_HOUR_NS } from '../../../shared/dungeonRuns.js';
+import { ONE_HOUR_NS } from '../engine.js';
 import { FINALISTS, QUICK_HOURS, TOP_N, VERIFY_HOURS, countRuns, rankFinalists, rankZones } from '../utils/zoneProgress';
 
 // =============================================================================

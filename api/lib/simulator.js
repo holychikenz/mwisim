@@ -9,7 +9,6 @@ const __dirname = dirname(__filename);
 const SRC_PATH = join(__dirname, '../../src/combatsimulator');
 
 const { aggregateTrialResults } = await import('../../shared/guildTrialStats.js');
-const { runDungeonRunsSerial, addRunIdleTime, DEFAULT_MAX_RUN_HOURS, ONE_HOUR_NS } = await import('../../shared/dungeonRuns.js');
 const { call } = await import('../../shared/wasm.js');
 const { runTrialIterations } = await import('../../shared/guildTrialRuns.js');
 const { getTwinBackend, runTwin, twinZoneRequest } = await import('../../shared/twinEngine.js');
@@ -28,50 +27,24 @@ const { selectTwinFromEnv } = await import('./twin/index.mjs');
 export const buildExtraBuffs = (extra) => call('buffs.buildCommunityBuffs', { extra });
 
 /**
- * Run a combat simulation (main thread, no progress)
+ * Run a combat simulation (main thread)
  *
  * With `maxRuns` (a dungeon only), the dungeon is simulated as that many runs,
  * each failed if still going after `maxRunDurationNs` (default 3 h), in
- * batches on the main thread and merged — see shared/dungeonRuns.js — and the
- * idle between runs is added once, to the merged total. Progress, if asked
- * for (runs mode only), is reported as { type: 'progress', progress }.
+ * batches merged by the twin (rust/src/dungeon_runs.rs), and the idle between
+ * runs is added once, to the merged total. Progress, if asked for (runs mode
+ * only), is reported after each batch as { type: 'progress', progress }.
  */
-export async function runSimulation({ players: playersData, zone: zoneConfig, simulationTimeLimit, extra = {}, guildBuffs = [], maxRuns, maxRunDurationNs }, onProgress = null) {
-  const args = { players: playersData, zone: zoneConfig, simulationTimeLimit, extra, guildBuffs };
-
-  if (maxRuns != null) {
-    if (!Number.isInteger(maxRuns) || maxRuns < 1) {
-      throw new RangeError(`maxRuns must be a positive integer, got ${maxRuns}`);
-    }
-    const runDurationNs = maxRunDurationNs ?? DEFAULT_MAX_RUN_HOURS * ONE_HOUR_NS;
-    if (!(runDurationNs > 0)) {
-      throw new RangeError(`maxRunDurationNs must be greater than 0, got ${maxRunDurationNs}`);
-    }
-    const merged = await runDungeonRunsSerial({
-      totalRuns: maxRuns,
-      maxRunDurationNs: runDurationNs,
-      runBatch: (n) => simulateOnMainThread(args, { maxRuns: n, maxRunDurationNs: runDurationNs }),
-      onProgress: onProgress && ((progress) => onProgress({ type: 'progress', progress })),
-    });
-    return addRunIdleTime(merged);
-  }
-
-  // An hours-mode run with no positive limit simulates nothing (or forever).
-  if (!(simulationTimeLimit > 0)) {
-    throw new RangeError(`simulationTimeLimit must be greater than 0, got ${simulationTimeLimit}`);
-  }
-  return simulateOnMainThread(args);
-}
-
-/** One twin run — runSimulation's body. */
-async function simulateOnMainThread({ players: playersData, zone: zoneConfig, simulationTimeLimit, extra = {}, guildBuffs = [] }, runLimits) {
+export async function runSimulation({ players, zone, simulationTimeLimit, extra = {}, guildBuffs = [], maxRuns, maxRunDurationNs }, onProgress = null) {
+  const limits = call('dungeon.runLimits', { maxRuns, maxRunDurationNs, simulationTimeLimit });
   // Guild SHRINE buffs are permanent character buffs and apply to every fight,
   // not just guild trials — mirrors the same concat in src/worker.js. Guild
   // BUILDING buffs are excluded here: those are trial-only.
-  const extraBuffs = buildExtraBuffs(extra).concat(guildBuffs);
+  const partyBuffs = buildExtraBuffs(extra).concat(guildBuffs);
 
   await selectTwinFromEnv();
-  return runTwin(getTwinBackend(), twinZoneRequest({ players: playersData, partyBuffs: extraBuffs, zone: zoneConfig, simulationTimeLimit, runLimits }));
+  return runTwin(getTwinBackend(), twinZoneRequest({ players, partyBuffs, zone, ...limits }),
+    limits.totalRuns && onProgress ? (progress) => onProgress({ type: 'progress', progress }) : undefined);
 }
 
 /**

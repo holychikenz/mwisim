@@ -444,6 +444,18 @@ fn to_js_string(v: &serde_json::Value, in_array: bool) -> String {
     }
 }
 
+/// `${v}` for an argument as api.rs takes it, None and "@undefined" being undefined.
+pub fn to_text(v: Option<&serde_json::Value>) -> String {
+    use serde_json::Value;
+    match v {
+        None => "undefined".into(),
+        Some(Value::Number(n)) => num_str(n.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::String(s)) if s == "@-0" => "0".into(),
+        Some(Value::String(s)) if matches!(s.as_str(), "@undefined" | "@NaN" | "@Infinity" | "@-Infinity") => s[1..].into(),
+        Some(v) => to_js_string(v, false),
+    }
+}
+
 /// ECMAScript WhiteSpace and LineTerminator (what `String.prototype.trim` strips; not Rust's `trim`, which takes U+0085 and leaves U+FEFF).
 fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')

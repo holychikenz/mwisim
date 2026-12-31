@@ -6,8 +6,7 @@
 // iron-cow mode which denominates everything in production SECONDS, both halves of
 // the trade end up in the same currency. No exchange rate between coins and combat
 // time has to be invented, which is the thing that makes the whole comparison
-// honest. The arithmetic lives in shared/enhancementRoi.js, where the api test
-// runner can reach it.
+// honest. The arithmetic is rust/src/roi.rs.
 //
 // WHY CLIENT-SIDE. Exactly where the iron item times already come from, and for
 // the same reasons: the simulator is the Rust mwi-econ crate (rust/crates/mwi-econ
@@ -31,7 +30,7 @@ import {
   forcedProtectLevel,
   marginalCostFromTargets,
   pickProtectionRow,
-} from '../../../shared/enhancementRoi.js';
+} from '../engine.js';
 
 /** The cap, matching the engine's multiplier table. */
 export const MAX_ENHANCEMENT_LEVEL = 20;

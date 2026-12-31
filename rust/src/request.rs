@@ -156,6 +156,8 @@ pub struct TrialReq {
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RunLimits {
+    /// Not given with `Request::total_runs`.
+    #[serde(default)]
     pub max_runs: Value,
     #[serde(default = "nan", deserialize_with = "num_or_nan")]
     pub max_run_duration_ns: f64,
@@ -192,6 +194,9 @@ pub struct Request {
     pub simulation_time_limit: Option<f64>,
     #[serde(default)]
     pub run_limits: Option<RunLimits>,
+    /// A dungeon only: this many runs in batches on one stream (dungeon_runs.rs), answered as one SimResult with the idle between runs added.
+    #[serde(default)]
+    pub total_runs: Option<Value>,
     pub rng_state: u32,
     /// Trial requests only: run this many iterations on one stream and answer `simResults`.
     #[serde(default)]

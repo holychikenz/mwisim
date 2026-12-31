@@ -13,7 +13,7 @@ import { clampTier, findZone } from '../utils/zones.js';
 import { TOOLS, fromRoute, isTool, supports, toRoute } from '../utils/optimizerTarget.js';
 import { MAX_TIER_INDEX, tierIndexToLevel } from '../utils/trialTiers.js';
 import { nameOf } from '../utils/names.js';
-import { clampDuration } from '../../../shared/dungeonRuns.js';
+import { clampDuration } from '../engine.js';
 import { SKILLS, SLOTS, catalog, resolveName } from './catalog.js';
 import { validateArgs } from './schema.js';
 import { clip, describeResults, describeState, describeView, editPlayer, makeUndo, resolveTarget } from './state.js';

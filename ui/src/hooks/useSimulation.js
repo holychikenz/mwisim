@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useRunResults } from './useRunResults.js';
-import { runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from '../../../shared/dungeonRuns.js';
+import { runDungeonRunsSerial, workerBatchRunner, addRunIdleTime, runZoneRepeats } from '../workers/dungeonRunner.js';
 
 // =============================================================================
 // useSimulation — runs the combat simulator in a browser Web Worker.

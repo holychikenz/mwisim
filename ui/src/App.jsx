@@ -155,7 +155,7 @@ import {
   clampTier,
   findZone
 } from './utils/zones';
-import { clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from '../../shared/dungeonRuns.js';
+import { clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from './engine.js';
 import {
   comboKey,
   parseComboKey,
@@ -412,7 +412,7 @@ function App() {
     () => (typeof savedSession?.duration === 'number' ? clampDuration(savedSession.duration) : 100)
   );
   // A dungeon is simulated as a number of runs rather than hours, each failed
-  // if it is still going after maxRunHours (see shared/dungeonRuns.js).
+  // if it is still going after maxRunHours (see rust/src/dungeon_runs.rs).
   // Clamped on load as well: a session saved under older bounds (a 0.5 h
   // limit) comes back inside the current ones; anything else, the default.
   const [dungeonRuns, setDungeonRuns] = useState(() => clampRunCount(savedSession?.dungeonRuns));

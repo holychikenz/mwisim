@@ -5,7 +5,7 @@
 use crate::catalog::Catalog;
 use crate::data::GameData;
 use crate::labyrinth::{self as lab, FloorReport, RoomOdds, RunOptions, SkillStats, Target};
-use crate::{buffs_config, costs, drops, guild_trial, js};
+use crate::{buffs_config, costs, drops, dungeon_runs, guild_trial, js, roi};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -19,6 +19,17 @@ pub enum Failure {
     /// An answer to a bad request: an Error with an HTTP status and more fields for the reply.
     Refusal { message: String, status: u16, extra: Map<String, Value> },
     Abort(String),
+}
+
+impl Failure {
+    /// Its message as lib.rs `run` reports it, and whether it is a RangeError.
+    pub fn message(self) -> (String, bool) {
+        match self {
+            Failure::Range(m) => (m, true),
+            Failure::Type(m) => (format!("TypeError: {m}"), false),
+            Failure::Error(m) | Failure::Abort(m) | Failure::Refusal { message: m, .. } => (m, false),
+        }
+    }
 }
 
 /// What one realm keeps between calls.
@@ -125,6 +136,37 @@ fn dispatch(session: &mut Session, name: &str, mut args: Map<String, Value>) -> 
             let rows = list(&args, "drops")?.iter().map(|d| d.as_object().cloned().ok_or_else(|| wrong("drops", "objects"))).collect::<Result<_, _>>()?;
             Ok(drops::drops_per_hour(rows, to_number(args.get("simulatedTimeNs"))).into_iter().map(Value::Object).collect())
         }
+        "roi.chooseProtection" => Ok(roi::choose_protection(rows(&args, "candidates"), option(&args, "protectionPricing").and_then(Value::as_str).unwrap_or(roi::CHEAPEST)).into()),
+        "roi.forcedProtectLevel" => Ok(num_or_null(roi::forced_protect_level(option(&args, "protectionPricing"), option(&args, "protectAt")))),
+        "roi.pickProtectionRow" => {
+            let row = |r: roi::ProtectionRow| {
+                json!({
+                    "protectAt": num(r.protect_at), "totalCost": num(r.total_cost), "protects": num_or_null(r.protects),
+                    "requestedProtectAt": num_or_null(r.requested_protect_at), "clamped": r.clamped,
+                })
+            };
+            Ok(roi::pick_protection_row(rows(&args, "rows"), option(&args, "protectAt")).map(row).into())
+        }
+        "roi.isUsableEnhancementCost" => Ok(roi::usable_cost(args.get("value")).is_some().into()),
+        "roi.breakEvenHours" => {
+            let (base, gain) = (to_number(option(&args, "baselineRate")), to_number(option(&args, "gainPerHour")));
+            Ok(num_or_null(roi::break_even_hours(option(&args, "costSeconds"), base, gain)))
+        }
+        "roi.enhancingHoursPerUnit" => Ok(num_or_null(roi::enhancing_hours_per_unit(option(&args, "costSeconds"), to_number(option(&args, "gainPerLevel"))))),
+        "roi.marginalCostFromTargets" => Ok(num_or_null(roi::marginal_cost_from_targets(args.get("costToTarget"), args.get("costToCurrent")))),
+        "dungeon.planShards" => Ok(json!(dungeon_runs::plan_shards(args.get("totalRuns"), args.get("concurrency"))?)),
+        "dungeon.planBatches" => Ok(json!(dungeon_runs::plan_batches(args.get("totalRuns"), to_number(args.get("maxRunDurationNs")))?)),
+        "dungeon.checkRunCount" => dungeon_runs::run_count(args.get("count"), text(&args, "what")?).map(num),
+        "dungeon.runLimits" => dungeon_runs::run_limits(args.get("maxRuns"), args.get("maxRunDurationNs"), args.get("simulationTimeLimit")),
+        "dungeon.clampRunHours" => Ok(num(dungeon_runs::clamp_run_hours(args.get("value")))),
+        "dungeon.clampDuration" => Ok(num(dungeon_runs::clamp_duration(args.get("value")))),
+        "dungeon.clampZoneWorkers" => Ok(num(dungeon_runs::clamp_zone_workers(args.get("value")))),
+        "dungeon.clampRunCount" => Ok(num(dungeon_runs::clamp_run_count(args.get("value")))),
+        "dungeon.mergeSimResults" => match args.remove("results") {
+            Some(Value::Array(results)) => dungeon_runs::merge_sim_results(results),
+            _ => dungeon_runs::merge_sim_results(Vec::new()),
+        },
+        "dungeon.addRunIdleTime" => dungeon_runs::add_run_idle_time(args.remove("result").unwrap_or_default()),
         // The JavaScript behaviour later ports lean on, callable so that fixtures/golden can check it on both targets.
         "js.numStr" => each("xs", &|x| js::num_str(x).into()),
         "js.toFixed" => {
@@ -172,6 +214,26 @@ fn constants(module: &str) -> Result<Value, Failure> {
         "labUpgrades" => Ok(json!({ "LAB_UPGRADE_DEFS": buffs_config::LAB_UPGRADE_DEFS, "MAX_LAB_UPGRADE_LEVEL": buffs_config::MAX_LAB_UPGRADE_LEVEL })),
         "personalBuffs" => Ok(json!({ "SEAL_DEFS": buffs_config::seal_defs(), "SEAL_OPTIONS": buffs_config::seal_options() })),
         "consumableCost" => Ok(json!({ "MIN_CLOCK_DIVISOR": costs::MIN_CLOCK_DIVISOR })),
+        "enhancementRoi" => Ok(json!({
+            "MIRROR_OF_PROTECTION": roi::MIRROR_OF_PROTECTION,
+            "PROTECTION_PRICING": { "CHEAPEST": roi::CHEAPEST, "MIRROR": roi::MIRROR, "FREE": roi::FREE },
+        })),
+        "dungeonRuns" => Ok(json!({
+            "BATCH_BUDGET_HOURS": dungeon_runs::BATCH_BUDGET_HOURS,
+            "DEFAULT_CONCURRENCY": dungeon_runs::DEFAULT_CONCURRENCY,
+            "DEFAULT_DUNGEON_RUNS": dungeon_runs::DEFAULT_DUNGEON_RUNS,
+            "DEFAULT_MAX_RUN_HOURS": dungeon_runs::DEFAULT_MAX_RUN_HOURS,
+            "MAX_DUNGEON_RUNS": dungeon_runs::MAX_DUNGEON_RUNS,
+            "MAX_DURATION_HOURS": dungeon_runs::MAX_DURATION_HOURS,
+            "MAX_RUN_HOURS": dungeon_runs::MAX_RUN_HOURS,
+            "MAX_SHARDS": dungeon_runs::MAX_SHARDS,
+            "MAX_ZONE_WORKERS": dungeon_runs::MAX_ZONE_WORKERS,
+            "MERGE_RULES": dungeon_runs::MERGE_RULES.iter().map(|(key, rule)| (key.to_string(), json!(rule))).collect::<Map<_, _>>(),
+            "MIN_DURATION_HOURS": dungeon_runs::MIN_DURATION_HOURS,
+            "MIN_RUNS_PER_SHARD": dungeon_runs::MIN_RUNS_PER_SHARD,
+            "MIN_RUN_HOURS": dungeon_runs::MIN_RUN_HOURS,
+            "ONE_HOUR_NS": dungeon_runs::ONE_HOUR_NS,
+        })),
         "trialLadder" => Ok(json!({
             "TRIAL_DURATION_NS": guild_trial::TRIAL_DURATION_NS,
             "TRIAL_MAX_TIER": guild_trial::MAX_TIER,
@@ -303,6 +365,11 @@ pub fn num(x: f64) -> Value {
     if x.is_finite() { x.into() } else { format!("@{}", js::num_str(x)).into() }
 }
 
+/// A number for the reply, or null.
+fn num_or_null(x: Option<f64>) -> Value {
+    x.map_or(Value::Null, num)
+}
+
 /// A number out of the arguments; null is 0, as in JS arithmetic.
 pub fn number(v: &Value) -> Option<f64> {
     match v {
@@ -353,6 +420,16 @@ pub fn entries(v: Option<&Value>) -> Vec<(&String, &Value)> {
 /// An argument, null when it is not there.
 fn of<'a>(args: &'a Map<String, Value>, key: &str) -> &'a Value {
     args.get(key).unwrap_or(&Value::Null)
+}
+
+/// A property of the `options` argument, if it is there and not undefined.
+fn option<'a>(args: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
+    args.get("options").and_then(|o| o.get(key)).filter(|v| *v != "@undefined")
+}
+
+/// An array argument, empty when it is anything else.
+fn rows<'a>(args: &'a Map<String, Value>, key: &str) -> &'a [Value] {
+    args.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
 
 /// An argument that is there and not undefined.
