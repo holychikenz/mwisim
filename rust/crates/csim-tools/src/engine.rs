@@ -181,12 +181,18 @@ impl Engine {
         self.call("catalog.load", json!({ "maps": maps })).map(|_| ())
     }
 
+    /// `pow(x, 1.4)` of each of [`pow_samples`]: an engine's own ("selftest"), or V8's ("expect", of [`Engine::v8`]).
+    fn pows(&mut self, kind: &str) -> Result<Vec<f64>, String> {
+        let asked = json!({ "seed": 0, "draws": 0, "pow": pow_samples().collect::<Vec<_>>(), "numbers": [] });
+        let reply = self.ask(&format!("{{\"{kind}\":{asked}}}"))?;
+        Ok(reply["pow"].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect())
+    }
+
     /// The whole reply to one simulation, or to a batch of them, from `state` of the random stream, which it moves on.
     pub fn reply(&mut self, mut request: Value, state: &mut u32) -> Result<Value, String> {
         if matches!(self, Engine::Served(served) if served.pow_unknown) {
-            let asked = json!({ "seed": 0, "draws": 0, "pow": pow_samples().collect::<Vec<_>>(), "numbers": [] });
-            let pows = self.ask(&format!("{{\"selftest\":{asked}}}"))?;
-            guard_pow(pows["pow"].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(f64::NAN))).map_err(|e| format!("csim-native: {e}"))?;
+            let pows = self.pows("selftest")?;
+            guard_pow(pows.into_iter()).map_err(|e| format!("csim-native: {e}"))?;
             if let Engine::Served(served) = self {
                 served.pow_unknown = false;
             }
@@ -228,7 +234,7 @@ impl Engine {
     }
 }
 
-/// The digest of V8's `Math.pow(x, 1.4)` over [`pow_samples`], on Node 26:
+/// The digest of V8's `Math.pow(x, 1.4)` over [`pow_samples`], on Node 26 on macOS:
 /// `createHash('sha256').update(xs.map((x) => String(Math.pow(x, 1.4))).join()).digest('hex')`.
 const V8_POW: &str = "208383b5112a539795387fab461101c51086ed72df6ba5354684d77094475a53";
 
@@ -237,9 +243,14 @@ fn pow_samples() -> impl Iterator<Item = f64> {
 }
 
 /// pow is the one function of the platform's maths library that a fight uses, so an engine's is checked before any run: `pows` is its
-/// `pow(x, 1.4)` of each sample.
+/// `pow(x, 1.4)` of each sample. V8 uses the platform's too, whose last bit is not the same everywhere: where it is not the recorded one,
+/// the V8 at hand decides.
 fn guard_pow(pows: impl Iterator<Item = f64>) -> Result<(), String> {
-    if sha256(pows.map(js::num_str).collect::<Vec<_>>().join(",").as_bytes()) == V8_POW {
+    let pows: Vec<f64> = pows.collect();
+    if sha256(pows.iter().map(|x| js::num_str(*x)).collect::<Vec<_>>().join(",").as_bytes()) == V8_POW {
+        return Ok(());
+    }
+    if Engine::v8().pows("expect").map_err(|e| format!("its pow cannot be compared with V8's: {e}"))? == pows {
         return Ok(());
     }
     Err("pow(x, 1.4) differs from V8's Math.pow; the native engine is not bit-identical on this platform. Use CSIM_ENGINE=wasm.".into())

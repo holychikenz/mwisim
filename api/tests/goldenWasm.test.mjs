@@ -1,5 +1,5 @@
-// fixtures/golden, recorded from the JavaScript that rust/ replaces, against the wasm build: bit for bit, key order included.
-// rust/src/golden_tests.rs does the same natively.
+// fixtures/golden, recorded from the JavaScript that rust/ replaces, against the wasm build: bit for bit, key order included,
+// but for what comes from exp and log (`settled`). rust/src/golden_tests.rs does the same natively.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -71,6 +71,28 @@ test('every golden is there, and none is left out', () => {
   ]);
 });
 
+/**
+ * V8's exp, log and sin differ in the last bits from one platform to another, and the recording is from macOS. So a number that comes from
+ * them counts as the recorded one when it is as near as golden_tests.rs `tolerance` allows. Every other number stays as it is.
+ */
+const FROM_LOGS = /^(pValue$|tCritical|marginOfError|confidence|perLevelMargin|marginPct)/;
+const BARE = { 'stats.incompleteBeta': 'pValue', 'stats.studentTTwoSidedP': 'pValue', 'stats.studentTCritical': 'tCritical' };
+function settled(fn, got, want, field = BARE[fn] ?? '') {
+  if (typeof got === 'number' && typeof want === 'number') {
+    const allowed = fn.startsWith('math.') ? 1e-14 * Math.max(1, Math.abs(want)) : FROM_LOGS.test(field) ? 1e-12 * Math.abs(want) : 0;
+    return Math.abs(got - want) <= allowed ? want : got;
+  }
+  if (!got || !want || typeof got !== 'object' || typeof want !== 'object') return got;
+  if (Array.isArray(got)) return got.map((v, i) => settled(fn, v, want[i], field));
+  return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, settled(fn, v, want[k], k)]));
+}
+
+test('only what comes from exp and log may differ, and only in its last bits', () => {
+  const at = (fn, got, want) => settled(fn, got, want) === want;
+  assert.deepEqual([at('math.exp', 1 + 5e-15, 1), at('math.exp', 1 + 5e-14, 1), at('stats.studentTTwoSidedP', 0.2937978677850501, 0.2937978677850527), at('stats.mean', 1 + 5e-15, 1)], [true, false, true, false]);
+  assert.deepEqual(settled('x', { pValue: 1 + 1e-13, mean: 1 + 1e-13 }, { pValue: 1, mean: 1 }), { pValue: 1, mean: 1 + 1e-13 });
+});
+
 for (const file of files.filter((f) => f.endsWith('.jsonl'))) {
   test(`golden ${file}`, async () => {
     for (const [i, line] of lines(file).entries()) {
@@ -81,6 +103,7 @@ for (const file of files.filter((f) => f.endsWith('.jsonl'))) {
       } catch (e) {
         got = { error: e.message, errorKind: e.name, ...(e.status !== undefined && { status: e.status, extra: encode(e.extra) }) };
       }
+      if ('value' in got && 'value' in want) got.value = settled(fn, got.value, want.value);
       assert.equal(JSON.stringify(got), JSON.stringify(want), `${file}:${i + 1} ${fn}`);
     }
   });

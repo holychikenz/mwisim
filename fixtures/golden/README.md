@@ -15,6 +15,9 @@ delete the cases that no longer hold, say so in the commit, and test the new ans
 
 Two tests replay them: `rust/src/golden_tests.rs` natively, and `api/tests/goldenWasm.test.mjs` on the wasm build.
 
+Everything must match exactly, but for p-values and the like: they come from `exp` and `log`, whose last bits are not the
+same on every platform (the recording is from macOS), so they may differ by one part in 10¹².
+
 ## Two things to know
 
 - **`optimizer.jsonl` line 185 was corrected once** (commit `a098289`). The recording had used one trigger object in two
