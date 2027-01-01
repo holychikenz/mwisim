@@ -75,8 +75,7 @@ computed from that sd. So a divergence the candle's single sample would have
 shrugged off now reddens a gate. See `api/eval/README.md`.
 
 The eval suite has the same cases (`rust/crates/csim-tools/src/cases.rs`) and
-takes each build as `fixtures/golden/builds.json` recorded it from
-`builds.mjs`. The rule at the top of this section is therefore twice as
+takes each build from the same `fixtures/golden/builds.json`. The rule at the top of this section is therefore twice as
 binding: editing an existing case now invalidates a recorded corpus as well as
 every prior reading.
 

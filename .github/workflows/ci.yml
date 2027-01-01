@@ -63,7 +63,7 @@ jobs:
       - name: install
         run: npm ci
 
-      # api tests import ui modules (assistantTools → useGameData → react).
+      # The ui tests below need its packages (useGameData → react).
       - name: install ui
         working-directory: ui
         run: npm ci

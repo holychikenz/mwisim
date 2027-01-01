@@ -89,8 +89,8 @@ jobs:
           cache: npm
           cache-dependency-path: '*/ui/package-lock.json'
 
-      # The wasm twin (rust/pkg is gitignored): the in-browser enhancement costing and the
-      # experimental wasm engine need it, and the UI build silently omits it when absent.
+      # The page's engine and all of its game logic are the wasm twin, and rust/pkg is gitignored:
+      # without this build there is no page.
       - uses: dtolnay/rust-toolchain@1.92.0
         with: { targets: wasm32-unknown-unknown }
 

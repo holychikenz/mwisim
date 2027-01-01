@@ -66,19 +66,14 @@ App.handleRunAllZones ──▶ useAllZones ──▶ workers/allZonesWorker.js 
   full 78-combination sweep at 3 h each finishes in about 3 seconds; at 24 h,
   under a minute.
 
-### Why not upstream's `multiWorker.js`
+### Why it has a worker of its own
 
-It already has a `start_simulation_all_zones` handler, and it is not reused:
+`multiWorker.js` splits one simulation over the cores; `allZonesWorker.js` runs many
+different ones, so it needs two things more:
 
-1. **Guild buffs.** It forwards players, zone, extra and the time limit — but not
-   `guildBuffs`. Every other path in this UI ships the character's shrine levels,
-   and a sweep that silently dropped them would rank zones for a character nobody
-   has.
-2. **Streaming.** It collects everything and posts one array at the end.
-   `allZonesWorker` posts each row as it lands, so the table fills as it goes and
+1. **Streaming.** It posts each row as it lands, so the table fills as it goes and
    a cancelled sweep keeps what it measured.
-3. **Fault tolerance.** One thrown simulation rejects its whole `Promise.all`
-   there. Here a failed combination becomes a row with an `error` and the sweep
+2. **Fault tolerance.** A failed combination becomes a row with an `error` and the sweep
    carries on — a build that cannot survive T5 Infernal Abyss should cost you
    that row, not the other seventy-seven. A shard that goes *silent* for 90s
    (the browser declining to start yet another nested worker under memory
@@ -86,9 +81,6 @@ It already has a `start_simulation_all_zones` handler, and it is not reused:
    the same way; without that bound, one wedged runner would hold the sweep open
    forever and the user would wait out every other combination before being told
    it stalled.
-
-Upstream's file is left untouched, per the engine-boundary rule in
-[`ui/README.md`](./ui/README.md).
 
 ### What crosses the worker boundary
 

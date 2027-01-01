@@ -1,6 +1,6 @@
-//! csim-twin: a Rust port of src/combatsimulator/ that returns the same
-//! `digest(canonical(SimResult))` as the JS engine for the same random stream.
-//! One JSON request in, one JSON response out; see shared/twinEngine.js.
+//! csim-twin: csim's combat engine and every rule around it (the optimisers, the labyrinth, trials, drops, costs).
+//! A simulation is one JSON request in, one JSON response out (`run`); the rest is called by name (`api`) or, from Rust, directly.
+//! It began as a port of the JavaScript engine, bit for bit on the same random stream: fixtures/twin holds the frozen results.
 
 pub mod ability;
 pub mod api;

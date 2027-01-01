@@ -8,7 +8,7 @@
 #      `ui` first rebuilds the wasm twin (rust/pkg/) when wasm-pack is on PATH,
 #      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is,
 #      or fails if there is none: the page cannot start without its engine.
-# plus api/, which has no build step but does own the tests and parity gates.
+# plus api/, which has no build step: tests, and the npm scripts of the gates (rust/crates/csim-tools).
 #
 # NOTE ON api/: the api npm scripts run with api/ as the working directory,
 # where package.json and their relative paths live. The loader registers

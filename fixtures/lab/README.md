@@ -77,7 +77,7 @@ upgrades, and put the game's buffed numbers in `expected.player`:
 ```
 
 The DTO is the same shape the UI sends to the worker (see
-`ui/src/utils/characterToPlayer.js`). The player computation is verified to
+`ui/src/utils/playerDTO.js`). The player computation is verified to
 match a full simulation's `playerStats` snapshot exactly.
 
 ## Fixture schema

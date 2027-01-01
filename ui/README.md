@@ -8,7 +8,7 @@ only frontend.
 ```
 ui/src/hooks/useSimulation.js ──▶ new Worker(../workers/simWorker.js)
 ui/src/hooks/useGameData.js  ──▶ imports ../../src/combatsimulator/data/*.json
-ui/src/utils/characterToPlayer.js ──▶ port of tampermonkey/src/kernel/csim-dto.js
+ui/src/utils/characterToStore.js ──▶ port of tampermonkey/src/kernel/csim-dto.js
 ```
 
 - **No server required.** The engine runs in a browser Web Worker using
@@ -40,12 +40,13 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # production bundle in dist/
 npm run lint
+npm test         # needs ./build.sh wasm
 ```
 
 ## Engine boundary rules
 
 - The UI only depends on the worker message protocol and the bundled data
-  JSON. Engine changes belong in `csim/src/`, in their own commits.
+  JSON. Engine changes belong in `rust/src/`, in their own commits.
 - The import/export "set" format (`utils/importSet.js`) stays compatible with
   upstream's simulator, so sets pasted to and from its users keep working.
 

@@ -9,8 +9,8 @@ served, so local variable names are lost but function boundaries are intact.
 The peer's own footer confirms the shared ancestry — *"战斗核心基于 MWICombatSimulator（MIT）"*
 — so it is the same MIT-licensed upstream as ours, and the algorithm is ours to borrow.
 Note also that the peer runs **all** simulation client-side in web workers; its server
-does accounts and persistence only (see `.upstream/peer-report.md`). We have a real
-Express backend with `worker_threads`, so the natural home for this differs.
+does accounts and persistence only (see `.upstream/peer-report.md`). Ours now
+does the same: the search is Rust in the page's own workers, with no server.
 
 Their optimiser searches **two things at once**: which abilities to slot, and what
 *trigger thresholds* those abilities should use. The trigger half is the part worth
@@ -213,7 +213,7 @@ keep the largest count that still buys **≥8%** throughput (`Xt`), cache
 `hardwareConcurrency|userAgent`, and re-validate the cache with a probe run against an
 0.8 tolerance (`Ft`) before trusting it. Falls back to manual worker count.
 
-Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
+Ours is a pool of web workers in the page (`ui/src/workers/browserPool.js`), without the calibration.
 
 ---
 
@@ -231,7 +231,7 @@ Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
 
 **Leave:**
 - the coupled ability-set search (out of scope here; our `abilityHrids` handling differs)
-- `localStorage` worker calibration (we have `worker_threads` server-side)
+- `localStorage` worker calibration
 - cloud history / auth / task persistence
 
 **Watch:**
@@ -363,7 +363,7 @@ computed locally), which already reports values in seconds (`unit: 'seconds'`). 
 Vendor and market sources report **coins**, which are not commensurable with combat
 time, so those are treated as "no cost data" and the UI says so.
 
-The objective is chosen server-side: `effectiveEncountersPerHour` when costs are
+The objective is chosen in Rust (`score::default_objective`): `effectiveEncountersPerHour` when costs are
 present, `encountersPerHour` otherwise. With no cost table the divisor is 1 and the
 two are identical, so the metric is always safe to rank on — it simply stops
 discriminating.
@@ -574,7 +574,7 @@ constraint.
 ### Nothing is eaten in there
 
 The game confiscates food, drinks and teas at the door; supply crates are the only
-nutrition inside. The **server** strips them (`rust/src/optimizer/target.rs`), not the caller —
+nutrition inside. The **search** strips them (`rust/src/optimizer/target.rs`), not the caller —
 an unstripped API run would let the build eat its way through rooms the game would
 not, and every row would be measured against a baseline the player cannot field. This
 is the same correction the UI already applies to ordinary lab sims, and which

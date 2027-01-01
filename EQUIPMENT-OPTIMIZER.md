@@ -1,6 +1,6 @@
 # Equipment Optimisation — what one enhancement level is worth
 
-Design notes for `rust/src/optimizer/{scan,candidates,tools/equipment}.rs` + `POST /api/optimize-equipment` + the
+Design notes for `rust/src/optimizer/{scan,candidates,tools/equipment}.rs` and the
 **Gear** mode in `ui/`. Sibling to `TRIGGER-OPTIMIZER.md`, and it reuses that
 feature's worker pool, seeded RNG, scoring and consumable-cost economics wholesale.
 
@@ -81,7 +81,7 @@ assume it was measured and found wanting.
 
 ### Task badges are not scanned
 
-The engine no longer applies `taskDamage` at all (`combatUtilities.js`,
+The engine no longer applies `taskDamage` at all (`rust/src/utilities.rs`,
 `TASK_DAMAGE_APPLIES = false`): in the game it applies only to task monsters,
 which the simulator does not model. A task-badge probe would therefore equal the
 baseline, so a badge whose only enhancement gain is task damage is listed as
