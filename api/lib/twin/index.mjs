@@ -13,8 +13,8 @@
 // any (SCLIRoster's optimizer/src/csim.js does), or each worker decides alone.
 //
 // The wasm build (./build.sh wasm) is required even when native runs the
-// simulations: api/lib/unitDetails.js (trigger bounds, lab stats) is sync and
-// reads player/monster stats from wasm only.
+// simulations: api/lib/unitDetails.js is sync and reads
+// player/monster stats from wasm only.
 // =============================================================================
 
 import { existsSync } from 'node:fs';
@@ -39,7 +39,7 @@ async function preferredNative() {
 let selecting = null;
 
 export function selectTwinFromEnv() {
-  // A backend registered by the caller (setTwinBackend: twin-parity, tests) wins.
+  // A backend registered by the caller (setTwinBackend: tests) wins.
   if (!selecting && getTwinBackend()) return Promise.resolve(getTwinBackend());
   selecting ??= select();
   selecting.catch(() => { selecting = null; });

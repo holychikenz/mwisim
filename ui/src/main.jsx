@@ -1,23 +1,15 @@
 import './utils/serverStorage.js' // first: a test build namespaces localStorage before anything reads it
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { MantineProvider } from '@mantine/core'
-import '@mantine/core/styles.css'
-import './index.css'
-import App from './App.jsx'
-import { ImagesProvider } from './components/EntityIcon.jsx'
-import { theme, cssVariablesResolver } from './theme.js'
+import { initWasm } from '../../shared/wasm.js'
 import { installSnapshotBridge } from './utils/characterSnapshots.js'
 
-installSnapshotBridge()
+installSnapshotBridge() // before the wait: the userscript may post at any time
 
+function showBootError(error) {
+  console.error(error)
+  const box = document.createElement('p')
+  box.setAttribute('role', 'alert')
+  box.textContent = `csim could not start: its engine failed to load (${error?.message || error}). Reload the page. If you built this yourself, run ./build.sh wasm ui.`
+  document.getElementById('root').replaceChildren(box)
+}
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
-      <ImagesProvider>
-        <App />
-      </ImagesProvider>
-    </MantineProvider>
-  </StrictMode>,
-)
+initWasm().then(() => import('./boot.jsx')).catch(showBootError)

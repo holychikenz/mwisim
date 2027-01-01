@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useAllZones } from './useAllZones';
-import { ONE_HOUR_NS } from '../../../shared/dungeonRuns.js';
+import { ONE_HOUR_NS } from '../engine.js';
 import { FINALISTS, QUICK_HOURS, TOP_N, VERIFY_HOURS, countRuns, rankFinalists, rankZones } from '../utils/zoneProgress';
 
 // =============================================================================
@@ -24,7 +24,7 @@ export function useZoneFinder() {
   const [quickRuns, setQuickRuns] = useState(undefined);
   const [finalists, setFinalists] = useState([]); // the quick pass's best, scored at QUICK_HOURS
 
-  // job: { base: run params bar combos/hours, combos, progressRows, subjectHrid, variants, monsters, items }
+  // job: { base: run params bar combos/hours, combos, progressRows, subjectHrid, variants }
   const start = useCallback((next) => {
     const pass = (combos, hours, onDone) =>
       run({ ...next.base, combos, hours, simulationTimeLimit: hours * ONE_HOUR_NS, onDone });

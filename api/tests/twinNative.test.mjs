@@ -13,10 +13,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { withSeed, canonical, digest } from '../lib/determinism.mjs';
-import { runSimulation, runGuildTrialSimulation, loadGameData } from '../lib/simulator.js';
-import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest } from '../../shared/twinEngine.js';
+import { buildPlayer } from './builds.mjs';
+import { withSeed, canonical, digest } from './determinism.mjs';
+import { runGuildTrialSimulation } from '../lib/simulator.js';
+import { setTwinBackend, getTwinBackend, runTwin, twinRunRequest, twinZoneRequest } from '../../shared/twinEngine.js';
 import { nativeBackend, NATIVE_BIN, lineSplitter } from '../lib/twin/native.mjs';
 
 const skip = !existsSync(NATIVE_BIN) && 'native engine not built';
@@ -36,9 +36,11 @@ test('the native line reader is linear: an 8 MB line in 64-byte chunks splits fa
   assert.equal(lines.at(-1), '3 tail');
 });
 
-const basePlayer = () =>
-  toCsimPlayer(BUILDS.melee, { level: 200, index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') });
+const basePlayer = () => buildPlayer('melee', 200);
 const ZONE = { zoneHrid: '/actions/combat/gobo_planet', difficultyTier: 0 };
+
+/** A zone run on the registered twin. */
+const runSimulation = ({ guildBuffs, ...req }) => runTwin(getTwinBackend(), twinZoneRequest({ partyBuffs: guildBuffs, ...req }));
 
 /** The request on the native twin, under seed 1. */
 async function runOn(req) {
@@ -118,7 +120,7 @@ test('a run far longer than the stall limit is kept alive by its heartbeats', { 
   }
 });
 
-test('a malformed selftest line gets an ok:false reply and the child keeps serving', { skip }, async () => {
+test('a malformed selftest line gets an ok:false reply and the child keeps serving, function calls too', { skip }, async () => {
   const data = fileURLToPath(new URL('../../src/combatsimulator/data', import.meta.url));
   const c = spawn(NATIVE_BIN, ['serve', '--data', data], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: c.stdout })[Symbol.asyncIterator]();
@@ -131,6 +133,9 @@ test('a malformed selftest line gets an ok:false reply and the child keeps servi
     }
     const { value } = await lines.next();
     assert.equal(JSON.parse(value.slice(2)).ok, true);
+    c.stdin.write('5 {"call":{"fn":"js.numStr","args":{"xs":[0.5]}}}\n6 {"call":x\n'); // a function call (rust/src/api.rs), and a broken one
+    assert.equal((await lines.next()).value, '5 {"ok":true,"value":["0.5"]}');
+    assert.match((await lines.next()).value, /^6 \{"ok":false/);
   } finally {
     c.stdin.end();
   }
@@ -204,7 +209,7 @@ test('errors before the first draw keep their JS class and leave the stream unto
   }
 });
 
-test('run limits on a labyrinth job throw the JS RangeError, before any draw (src/worker.js seam)', { skip }, async () => {
+test('run limits on a labyrinth job throw the JS RangeError, before any draw (ui/src/workers/simWorker.js seam)', { skip }, async () => {
   const labyrinth = { labyrinthHrid: '/monsters/cyclops', roomLevel: 60 };
   const runLimits = { maxRuns: 2, maxRunDurationNs: 600e9 };
   const tw = await throwThenDraw(() => runTwin(getTwinBackend(), twinRunRequest({ players: [basePlayer()], labyrinth, simulationTimeLimit: 3600e9, runLimits })));

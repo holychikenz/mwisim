@@ -9,8 +9,8 @@ served, so local variable names are lost but function boundaries are intact.
 The peer's own footer confirms the shared ancestry — *"战斗核心基于 MWICombatSimulator（MIT）"*
 — so it is the same MIT-licensed upstream as ours, and the algorithm is ours to borrow.
 Note also that the peer runs **all** simulation client-side in web workers; its server
-does accounts and persistence only (see `.upstream/peer-report.md`). We have a real
-Express backend with `worker_threads`, so the natural home for this differs.
+does accounts and persistence only (see `.upstream/peer-report.md`). Ours now
+does the same: the search is Rust in the page's own workers, with no server.
 
 Their optimiser searches **two things at once**: which abilities to slot, and what
 *trigger thresholds* those abilities should use. The trigger half is the part worth
@@ -173,7 +173,7 @@ baseline is simulated at every stage (`il`) so deltas are always like-for-like.
 (This port's stage 4 differs: each distinct finalist is paired with the baseline on
 6 seeds `s+3..s+8`, the verify hours split across them (72 h → 6 × 12 h), and a row
 counts as a real gain only when its paired Student-t interval clears zero after a
-Šidák family-wise correction — `rankCandidates` in `api/lib/equipmentScan/scan.js`.
+Šidák family-wise correction — `rank` in `rust/src/optimizer/scan.rs`.
 A baseline that fails every verification run leaves nothing to pair, so the search
 refuses rather than ranking against an earlier stage.)
 
@@ -213,7 +213,7 @@ keep the largest count that still buys **≥8%** throughput (`Xt`), cache
 `hardwareConcurrency|userAgent`, and re-validate the cache with a probe run against an
 0.8 tolerance (`Ft`) before trusting it. Falls back to manual worker count.
 
-Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
+Ours is a pool of web workers in the page (`ui/src/workers/browserPool.js`), without the calibration.
 
 ---
 
@@ -231,7 +231,7 @@ Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
 
 **Leave:**
 - the coupled ability-set search (out of scope here; our `abilityHrids` handling differs)
-- `localStorage` worker calibration (we have `worker_threads` server-side)
+- `localStorage` worker calibration
 - cloud history / auth / task persistence
 
 **Watch:**
@@ -244,7 +244,7 @@ Our `api/` has real `worker_threads`, so this becomes a server-side pool size.
 
 ## 9. What we built, and where it departs from theirs
 
-Shipped as `api/lib/triggerSearch/` + `POST /api/optimize-triggers` + the `Triggers`
+Shipped as `rust/src/optimizer/{search,params,grids,bounds,tools/triggers}.rs` + the `Triggers`
 mode in `ui/`. Scope is **thresholds only**: the user marks which numeric trigger
 values to sweep; condition structure is left alone.
 
@@ -275,10 +275,8 @@ ranking of noise.
 
 ### Departures
 
-1. **Seeded RNG without touching the engine.** Our engine calls `Math.random()`
-   directly and has no seed. Rather than adapt upstream-tracked code, each pool
-   worker replaces `Math.random` in its own global scope before every run
-   (`rng.js`) — the idiom `api/tests/guildTrial.test.mjs` already uses. One seed per
+1. **Seeded jobs.** A job carries its seed to the engine
+   (`rust/src/optimizer/job.rs`), so its draws are its own. One seed per
    stage, rotated between stages, so a threshold that only wins against one spawn
    sequence is caught by the next.
 2. **Beam search instead of greedy descent.** Their funnel narrows a *candidate
@@ -294,7 +292,7 @@ ranking of noise.
    steps from the ceiling rather than fixing them.
 4. **Correct bounds for `self`.** They default anything that is not
    `targeted_enemy`/`all_allies` to the *enemy's* total HP. For `self` + `current_hp`
-   the ceiling is the *player's* maximum, which `api/lib/labStats.js` already knew
+   the ceiling is the *player's* maximum, which the lab stats (`rust/src/lab_stats.rs`) already knew
    how to compute.
 5. **Validity filtering.** `Trigger.isActive` dispatches on the dependency's
    `isSingleTarget`; pairing `self` with a multi-target condition throws. Neither
@@ -365,7 +363,7 @@ computed locally), which already reports values in seconds (`unit: 'seconds'`). 
 Vendor and market sources report **coins**, which are not commensurable with combat
 time, so those are treated as "no cost data" and the UI says so.
 
-The objective is chosen server-side: `effectiveEncountersPerHour` when costs are
+The objective is chosen in Rust (`score::default_objective`): `effectiveEncountersPerHour` when costs are
 present, `encountersPerHour` otherwise. With no cost table the divisor is 1 and the
 two are identical, so the metric is always safe to rank on — it simply stops
 discriminating.
@@ -392,7 +390,7 @@ cache, so they survive a refetch, a source switch, a character switch and a relo
 > EQUIPMENT-OPTIMIZER.md §10. The old key is migrated on load.
 
 **Zero is data, not a missing value**, and every layer had to be taught the
-difference. `buildConsumableCosts`, `sanitiseConsumableCosts` and `scoreSimResult`
+difference. `buildConsumableCosts`, `tool.rs known_costs` and `score_sim_result`
 all screened out non-positive costs, which was right for the -1 that
 `buildIronPrices` stores for "unknown" but would silently discard a deliberate 0.
 It matters because an empty cost table flips the objective back to raw throughput
@@ -400,7 +398,7 @@ and the UI back to warning that the food bill is not counted — so a build whos
 every consumable had been declared free would have been told its costs were
 unknown, and then optimised toward eating constantly.
 
-The rule now lives in ONE predicate, `isKnownCost` in `shared/consumableCost.js`,
+The rule now lives in ONE predicate, `known_cost` in `rust/src/costs.rs`,
 which every layer calls. Writing it once immediately paid for itself: the obvious
 form, `Number.isFinite(Number(v)) && Number(v) >= 0`, admits `null`, `''`, `[]`
 and `false` as costs of nothing, because `Number()` maps all four to 0. A posted
@@ -426,13 +424,8 @@ a number equal to the raw rate would read as "your food is free" when it means
 "we have no idea".
 
 The arithmetic and the conventions are shared rather than reimplemented:
-`shared/consumableCost.js` holds `isKnownCost`, `sumConsumablesUsed`,
-`consumableSecondsUsed`, `effectiveRatePerHour` and `consumableTimeShare`, and is
-imported by both `api/lib/triggerSearch/score.js` and
-`ui/src/utils/consumableCosts.js`. It is deliberately NOT in
-`src/combatsimulator/`: that directory is upstream-tracked and vendored wholesale
-into the MWIX Tampermonkey bundle, and what eating is *worth* is a question about
-the player's situation, not one the engine should hold an opinion on.
+`rust/src/costs.rs` holds them all, and one function, `party_bill`, answers both
+`rust/src/optimizer/score.rs` and `ui/src/utils/consumableCosts.js`.
 
 ### Drop credit
 
@@ -441,7 +434,7 @@ nobody has to make. With **Drop credit** on (the Costs page; on by default, iron
 source only), every consumable-class item a character is expected to receive is
 credited at its time — the class is anything with a `consumableDetail` plus every
 direct input of a cooking or brewing action, derived from the game data, and the
-expectation is `shared/drops.js`'s (their own drop rate and rare find, the party
+expectation is `rust/src/drops.rs`'s (their own drop rate and rare find, the party
 split on quantity). Each character's own drops offset their own eating, on the
 same per-player clock:
 
@@ -451,7 +444,7 @@ effective = E / max(MIN_CLOCK_DIVISOR, 1 + net_i / 3600)    (per player, then th
 ```
 
 A surplus puts the effective rate ABOVE the raw one, which is intended;
-`MIN_CLOCK_DIVISOR` (0.1, `shared/consumableCost.js`, reason beside it) keeps it
+`MIN_CLOCK_DIVISOR` (0.1, `rust/src/costs.rs`, reason beside it) keeps it
 finite, and every breakdown says "capped: effective ≤ 10× raw" when it binds
 (in a party, when it binds a member).
 The optimisers take the table as `dropCreditCosts` and credit it beside a bill
@@ -581,7 +574,7 @@ constraint.
 ### Nothing is eaten in there
 
 The game confiscates food, drinks and teas at the door; supply crates are the only
-nutrition inside. The **server** strips them (`api/lib/target.js`), not the caller —
+nutrition inside. The **search** strips them (`rust/src/optimizer/target.rs`), not the caller —
 an unstripped API run would let the build eat its way through rooms the game would
 not, and every row would be measured against a baseline the player cannot field. This
 is the same correction the UI already applies to ordinary lab sims, and which
@@ -615,7 +608,7 @@ The two turn out to be the same function. Substituting `gain/base` into break-ev
 gives `(cost/3600) / relativeGain`, so a pay-back time *is* enhancing-hours-per-unit
 with the **relative** gain as its denominator — which is why it comes out in hours of
 combat. A bounded objective passes the **absolute** gain instead and gets hours per
-percentage point. `shared/enhancementRoi.js` carries both, with the identity pinned in
+percentage point. `rust/src/roi.rs` carries both, with the identity pinned in
 a test so the two cannot drift into different conventions, since a caller swaps one for
 the other on nothing but the target kind.
 
@@ -648,6 +641,6 @@ every figure a lower bound.
   reported noise floor before believing a margin.
 - **Lab-shop upgrades** ride inside the `labyrinth` object rather than on
   `extra.mwixLabUpgrades` + `extra.mwixMaze`, because on this path there is no maze
-  toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself moved
-  to `api/lib/target.js`, and `labStats.js` now imports it — two copies of a mirror of
-  `src/worker.js` was one too many to keep honest.
+  toggle to gate them: asking for a labyrinth *is* the gate. The buff table itself is
+  `rust/src/buffs_config.rs` for every caller, `lab_stats.rs` included — two copies of a mirror of
+  `ui/src/workers/simWorker.js` was one too many to keep honest.

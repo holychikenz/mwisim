@@ -1,48 +1,49 @@
 // =============================================================================
 // A small seeded trigger search on the native twin ranks exactly as recorded:
-// the pool workers select their backend from CSIM_ENGINE, so this covers
-// poolWorker's seam end to end. Skipped without a built csim-native.
+// the search in Rust (wasm), its jobs on csim-native. Skipped without a built csim-native.
 // =============================================================================
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 
-import { loadGameData } from '../lib/simulator.js';
-import { canonical, digest } from '../lib/determinism.mjs';
-import { BUILDS, toCsimPlayer } from '../bench/builds.mjs';
-import { NATIVE_BIN } from '../lib/twin/native.mjs';
-import { createSimulationPool, makePoolEvaluator } from '../lib/triggerSearch/pool.js';
-import { deriveBounds } from '../lib/triggerSearch/bounds.js';
-import { enumerateTriggers, collectSearchParams } from '../lib/triggerSearch/params.js';
-import { optimizeTriggers } from '../lib/triggerSearch/search.js';
+import { buildPlayer } from './builds.mjs';
+import { canonical, digest } from './determinism.mjs';
+import { NATIVE_BIN, nativeBackend } from '../lib/twin/native.mjs';
+import '../../ui/src/workers/optimizerData.js'; // hands Rust the game data, as in the host
+import { call } from '../../shared/wasm.js';
+import { runSearch } from '../../ui/src/workers/searchLoop.js';
 
 const skip = !existsSync(NATIVE_BIN) && 'native engine not built';
 
-const player = toCsimPlayer(BUILDS.melee, { level: 200, index: 1, items: loadGameData('itemDetailMap'), abilityData: loadGameData('abilityDetailMap') });
-const target = { zone: { zoneHrid: '/actions/combat/gobo_planet', difficultyTier: 0 }, labyrinth: null };
+const player = buildPlayer('melee', 200);
+const path = 'optimize-triggers';
 const stages = { calibration: { repeats: 2 }, initial: { hours: 0.5, keepPerParam: 2 }, coarse: { hours: 0.5, beamWidth: 2 }, fine: { hours: 0.5, keep: 2 }, verify: { hours: 1 } };
+const body = { players: [player], zone: { zoneHrid: '/actions/combat/gobo_planet', difficultyTier: 0 }, stages, seedBase: 11 };
 
-async function search(engine) {
-  const saved = process.env.CSIM_ENGINE;
-  process.env.CSIM_ENGINE = engine; // read by each worker as it starts
-  const pool = await createSimulationPool({ size: 2 });
-  if (saved === undefined) delete process.env.CSIM_ENGINE;
-  else process.env.CSIM_ENGINE = saved;
-  try {
-    const playerDTOs = [player];
-    const selection = enumerateTriggers(playerDTOs).filter((t) => t.searchable).slice(0, 2);
-    const { params } = collectSearchParams(playerDTOs, selection, deriveBounds({ playerDTOs, target }));
-    assert.ok(params.length > 0, 'the melee build has a searchable trigger');
-    const evaluate = makePoolEvaluator({ pool, zoneConfig: target.zone });
-    return await optimizeTriggers({ playerDTOs, params, evaluate, stages, seedBase: 11 });
-  } finally {
-    await pool.destroy();
-  }
+async function search() {
+  const twin = await nativeBackend();
+  const selection = call('optimizer.preview', { path, body, poolSize: 2 }).json.selection.slice(0, 2);
+  // Two jobs at a time, as the page's workers would.
+  const createPool = async () => ({ run: async (jobs) => {
+    const results = new Array(jobs.length);
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < jobs.length; i = next++) results[i] = { id: jobs[i].id, metrics: (await twin.call('optimizer.job', { job: jobs[i] })).metrics };
+    };
+    await Promise.all([worker(), worker()]);
+    return results;
+  }, async destroy() {} });
+  let last;
+  assert.equal(await runSearch({ path, body: { ...body, selection }, poolSize: 2, createPool, send: (frame) => { last = frame; } }), undefined);
+  assert.equal(last.type, 'result', last.error);
+  // The recording is of the search alone, without what the tool adds.
+  const { target, reportedMetrics, consumableCostsKnown, pricedConsumables, ...result } = last.result;
+  return result;
 }
 
 test('a seeded trigger search ranks exactly as recorded on the twin', { skip, timeout: 300_000 }, async () => {
-  const native = await search('native');
+  const native = await search();
   assert.equal(native.rows.length, 2);
   // 31 search simulations + verification: the baseline and one finalist on 6 paired seeds (was 2 on one seed).
   assert.equal(native.simulationsRun, 54);

@@ -4,7 +4,7 @@ import { Select } from './SearchSelect';
 import { EntityIcon } from './EntityIcon';
 import { GearPicker, GearTile } from './PlayerConfig';
 import { communityLevels, editGear, gameKits, gameLabConfig, labSupplies, skillGear, skillLoadoutId, skillLoadouts } from '../utils/labPlan';
-import { LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, TORCH_PRESERVE } from '../../../shared/labyrinth.js';
+import { LAB_MONSTERS, LAB_SKILLS, MAX_FLOOR, TORCH_PRESERVE } from '../engine.js';
 
 // =============================================================================
 // LabPanel — the settings of the labyrinth tools: whose run, what counts as

@@ -54,7 +54,7 @@ export function formatNetSeconds(consumed, credit, net, floored = false) {
 }
 
 /**
- * Stage hours mirror the backend's defaults (api/lib/triggerSearch/search.js),
+ * Stage hours mirror the backend's defaults (rust/src/optimizer/search.rs),
  * which in turn mirror the peer fork's 6 / 12 / 24 / 72.
  *
  * `calibration.repeats` is the one setting worth understanding before changing:
@@ -118,7 +118,7 @@ export function estimateSeconds(workload, stages, workerCount = 4) {
     (workload.initial || 0) * stages.initial.hours +
     (workload.coarse || 0) * stages.coarse.hours +
     (workload.fine || 0) * stages.fine.hours +
-    // Each replicate runs its share of the verify hours (search.js splits them).
+    // Each replicate runs its share of the verify hours (search.rs splits them).
     (workload.verify || 0) * stages.verify.hours / (workload.verifyReplicates || 1);
 
   // Measured on this machine across three zones: ~4-5 simulated hours per second

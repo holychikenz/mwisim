@@ -19,7 +19,7 @@ import { Select } from './SearchSelect';
 import { COST_ROLES, describeBuildCosts, lastSegment, searchItemCosts } from '../utils/itemCosts';
 import { BEAR_ZONE_ZEROED, describeDropCredit, revertPatch } from '../utils/consumableCosts';
 import { formatAge, formatSeconds } from '../utils/triggerOptimizer';
-import { PROTECTION_PRICING } from '../../../shared/enhancementRoi.js';
+import { PROTECTION_PRICING } from '../engine.js';
 import { NumTd, Section } from './ResultParts';
 import { EntityIcon } from './EntityIcon';
 

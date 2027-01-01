@@ -28,7 +28,7 @@ import {
   breakEvenHours,
   enhancingHoursPerUnit,
   forcedProtectLevel,
-} from '../../../shared/enhancementRoi.js';
+} from '../engine.js';
 import { EntityIcon } from './EntityIcon';
 
 // =============================================================================
@@ -530,7 +530,7 @@ export function EquipmentOptimizerResults({
   const rows = Array.isArray(results?.rows) ? results.rows : null;
 
   const labyrinth = results?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon) for a zone that is a dungeon.
+  // Set by the API (target.rs mark_dungeon) for a zone that is a dungeon.
   const dungeon = !labyrinth && !!results?.target?.dungeon;
 
   const columns = useMemo(
@@ -574,7 +574,7 @@ export function EquipmentOptimizerResults({
   } = results;
 
   const costed = !!results.consumableCostsKnown;
-  // The headline names the first family-wise significant GAIN (as scan.js), not merely the top row.
+  // The headline names the first family-wise significant GAIN (as rust/src/optimizer/scan.rs), not merely the top row.
   const leader = rows.find((row) => verdictOf(row) === 'strong-gain') ?? rows[0];
 
   return (
@@ -607,8 +607,8 @@ export function EquipmentOptimizerResults({
           }
         >
           <Text size="sm">
-            {/* A dungeon rate has a floor but no ceiling (score.js
-                objectiveSaturation), so only the floor needs its own words. */}
+            {/* A dungeon rate has a floor but no ceiling (score.rs
+                objective_saturation), so only the floor needs its own words. */}
             {dungeon
               ? 'The party finishes no dungeon run on any replicate, with or without any of these enhancements, so every row below is necessarily a tie. Lower the difficulty tier to one you sometimes finish, and scan there.'
               : saturated === 'ceiling'

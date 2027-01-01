@@ -1,4 +1,4 @@
-//! Game data (dataProvider.js + data/*.json). Only the fields the engine reads;
+//! Game data (src/combatsimulator/data/*.json). Only the fields the engine reads;
 //! unknown fields are skipped. A missing number deserialises to NaN, which is
 //! how `undefined` behaves in every arithmetic and comparison the engine does.
 
@@ -412,6 +412,17 @@ fn num(v: Option<&Value>) -> Option<f64> {
 }
 
 impl GameData {
+    /// The files `dir` holds for the engine (TWIN_DATA_NAMES).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn from_dir(dir: &str) -> Result<GameData, String> {
+        let read = |name: &&str| {
+            let path = format!("{dir}/{name}.json");
+            std::fs::read_to_string(&path).map(|text| format!("\"{name}\":{text}")).map_err(|e| format!("{path}: {e}"))
+        };
+        let files: Vec<String> = generated::TWIN_DATA_NAMES.iter().map(read).collect::<Result<_, _>>()?;
+        GameData::from_json(&format!("{{{}}}", files.join(",")))
+    }
+
     pub fn from_json(text: &str) -> Result<GameData, String> {
         let raw: RawGameData = serde_json::from_str(text).map_err(|e| format!("game data: {e}"))?;
         // An unknown name here would make unit::equipment_stat_idx write the wrong stat.

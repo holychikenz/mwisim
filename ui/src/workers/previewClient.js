@@ -1,6 +1,6 @@
 // =============================================================================
 // previewClient — one shared preview host (optimizerHost.js) for every optimiser
-// hook: each host holds the game data and api/lib, so six would cost six copies.
+// hook: each host holds the game data and the engine, so six would cost six copies.
 //
 // The host is retired only when it is broken: it crashed, or it answered
 // `loadFailed` (its modules failed to load; it closes itself). A tool whose

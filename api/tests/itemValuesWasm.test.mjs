@@ -1,7 +1,7 @@
 // =============================================================================
 // The wasm item_values export (rust/src/lib.rs) on the scrubbed cowstuff fixture
 // character, against one item of cowstuff's /api/value/market golden
-// (rust/tests/item_values.rs checks every item natively). Skipped without a built rust/pkg/.
+// (rust/src/item_values_tests.rs checks every item natively). Skipped without a built rust/pkg/.
 // =============================================================================
 
 import { test } from 'node:test';

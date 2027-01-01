@@ -1,4 +1,4 @@
-// Custom Node.js loader to handle extensionless imports and JSON imports for the combatsimulator modules
+// Custom Node.js loader for the extensionless imports and JSON imports of ui/src, as Vite resolves them. SCLIRoster names this path
 import { resolve as pathResolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync } from 'fs';

@@ -4,7 +4,7 @@ import { formatTier, levelToTierIndex, TIER_BASE_LEVEL } from '../utils/trialTie
 
 // =============================================================================
 // GuildTrialResults — renders the aggregate produced by multiWorker's
-// `simulation_result_guildTrial` message (see guildTrialStats.aggregateTrialResults).
+// `simulation_result_guildTrial` message (see rust/src/trial_stats.rs aggregate_trial_results).
 // Sections: three grouped stat cards (Climb · Ending · Rewards), a tier-ladder table, and a max-tier
 // distribution built from Mantine Progress bars (no chart dependency).
 //

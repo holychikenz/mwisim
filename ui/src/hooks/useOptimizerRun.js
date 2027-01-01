@@ -4,8 +4,8 @@
 // and its siblings are this hook with their tool path, result kind and name.
 //
 // Mirrors useSimulation's contract ({ loading, progress, results, error, run…,
-// clearResults }) so App can treat it the same way. The tools are the csim API's
-// own (api/lib/tools/*.js), run by a Web Worker host (workers/optimizerHost.js)
+// clearResults }) so App can treat it the same way. The tools are Rust
+// (rust/src/optimizer/tools), run by a Web Worker host (workers/optimizerHost.js)
 // over a pool of engine workers, so no API needs to be running: previews go to
 // one long-lived host, and each run gets a fresh host, terminated when it ends
 // or is cancelled. The frames are the API's SSE frames, unchanged.

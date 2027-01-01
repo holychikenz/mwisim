@@ -1,9 +1,9 @@
 // =============================================================================
 // consumableCosts — resolving what the party's food and drink cost, in seconds
 //
-// The layer between a price map and the arithmetic in shared/consumableCost.js:
+// The layer between a price map and the arithmetic in rust/src/costs.rs:
 // it knows about `usePrices` (sources, expense mode, hand-entered overrides), and
-// the shared module knows about none of that. Two consumers, which is why this is
+// Rust knows about none of that. Two consumers, which is why this is
 // not inside triggerOptimizer.js any more:
 //
 //   the trigger optimiser  — prices the party's SLOTTED consumables up front, to
@@ -20,23 +20,14 @@
 
 import {
   MIN_CLOCK_DIVISOR,
-  partyConsumableSeconds,
-  partyNetConsumableSeconds,
-  consumableClassHrids,
+  consumableClass,
   consumableTimeShare,
-  dropCreditSeconds,
+  dropsPerHour,
   effectiveNetRatePerHour,
   effectiveRatePerHour,
-  sumConsumablesUsed,
-} from '../../../shared/consumableCost.js';
-import { calculateDropsPerHour, calculateExpectedDrops } from '../../../shared/drops.js';
+  partyBills,
+} from '../engine.js';
 import { priceOf } from './prices';
-// The bundled snapshot useGameData reads too: what drop credit counts, and what drops it.
-import ITEMS from '../../../src/combatsimulator/data/itemDetailMap.json';
-import ACTIONS from '../../../src/combatsimulator/data/actionDetailMap.json';
-import MONSTERS from '../../../src/combatsimulator/data/combatMonsterDetailMap.json';
-
-const CONSUMABLE_CLASS = consumableClassHrids(ITEMS, ACTIONS);
 
 /**
  * The price map, but only when it is denominated in something we can use.
@@ -174,17 +165,17 @@ export function buildConsumableCosts(playerDTOs, pricing) {
  *
  * DROP CREDIT. Given `drops` (the simResult, or a row carrying its deaths and
  * per-player drop multipliers) and buildDropCreditCosts' table, each member's own
- * consumable drops offset their own bill (partyNetConsumableSeconds), adding
+ * consumable drops offset their own bill (costs.rs party_net_consumable_seconds), adding
  * creditSecondsPerHour (the members' own credit, their plain mean), netSecondsPerHour
  * (possibly negative) and creditFloored (only when a member hit the clock floor).
- * Without both the result is exactly as before. A caller summarising many runs
- * on one pricing (All Zones) passes `creditCosts`, built once.
+ * Without both the result is exactly as before. For many runs on one pricing
+ * (All Zones) there is summariseConsumableCosts.
  *
  * @param {object} args
  * @param {Record<string, Record<string, number>>} args.consumablesUsed  simResult tally
  * @param {number} args.hours    simulated hours (of combat time)
  * @param {object} args.pricing
- * @param {string[]} [args.players]  the roster; see partyConsumableSeconds
+ * @param {string[]} [args.players]  the roster; see costs.rs roster
  * @param {object} [args.drops]  what drop credit reads; see above
  * @param {Record<string, number>|null} [args.creditCosts]  buildDropCreditCosts(pricing), when already built
  * @returns {{known: boolean, nothingConsumed: boolean, secondsPerHour: number,
@@ -192,41 +183,34 @@ export function buildConsumableCosts(playerDTOs, pricing) {
  *           unpriced: string[], overrides: string[],
  *           creditSecondsPerHour?: number, netSecondsPerHour?: number, creditFloored?: true}}
  */
-export function summariseConsumableCost({ consumablesUsed, hours, pricing, players, drops = null,
-  creditCosts = drops ? buildDropCreditCosts(pricing) : null }) {
-  const { byItem, total } = sumConsumablesUsed(consumablesUsed);
-  const perHour = (value) => (hours > 0 ? value / hours : 0);
-  const nothingConsumed = Object.keys(byItem).length === 0;
+export function summariseConsumableCost({ pricing, creditCosts, ...run }) {
+  return summariseConsumableCosts([run], pricing, creditCosts)[0];
+}
 
-  const costs = {};
-  const overrides = [];
-  for (const hrid of Object.keys(byItem)) {
-    const { effective, override } = resolveItemCost(hrid, pricing);
-    if (effective != null) costs[hrid] = effective;
-    if (override != null) overrides.push(hrid);
-  }
-
-  const { seconds, priced, unpriced } = partyConsumableSeconds(consumablesUsed, costs, { players, hours });
-  const secondsPerHour = perHour(seconds);
-  const roster = players?.length ? players : Object.keys(consumablesUsed || {});
-  const net = drops && creditCosts && partyNetConsumableSeconds(consumablesUsed, costs,
-    dropCreditSeconds(drops, MONSTERS, creditCosts, roster), { players: roster, hours });
-
-  return {
-    known: nothingConsumed || priced.length > 0,
-    nothingConsumed,
+/**
+ * The same for many runs on one pricing, in one call to Rust. Each may carry `rates`, whose figures on the real clock come
+ * back as `effective` (effectiveRateFor's, without a call each).
+ */
+export function summariseConsumableCosts(runs, pricing, creditCosts = runs.some((run) => run.drops) ? buildDropCreditCosts(pricing) : null) {
+  const eaten = runs.map(({ consumablesUsed }) => [...new Set(Object.values(consumablesUsed || {}).flatMap((own) => Object.keys(own || {})))]);
+  const resolved = new Map([...new Set(eaten.flat())].map((hrid) => [hrid, resolveItemCost(hrid, pricing)]));
+  const costs = Object.fromEntries([...resolved].filter(([, cost]) => cost.effective != null).map(([hrid, cost]) => [hrid, cost.effective]));
+  return partyBills(runs, costs, creditCosts).map(({ secondsPerHour, timeShare, unitsPerHour, priced, unpriced, net, effective }, i) => ({
+    known: eaten[i].length === 0 || priced.length > 0,
+    nothingConsumed: eaten[i].length === 0,
     secondsPerHour,
-    timeShare: consumableTimeShare(secondsPerHour),
-    unitsPerHour: perHour(total),
+    timeShare,
+    unitsPerHour,
     priced,
     unpriced,
-    overrides,
+    overrides: eaten[i].filter((hrid) => resolved.get(hrid).override != null),
     ...(net && {
-      creditSecondsPerHour: perHour(net.credit),
-      netSecondsPerHour: perHour(net.seconds),
+      creditSecondsPerHour: net.creditSecondsPerHour,
+      netSecondsPerHour: net.secondsPerHour,
       ...(net.floored && { creditFloored: true }),
     }),
-  };
+    ...(runs[i].rates && { effective }),
+  }));
 }
 
 /** A summariseConsumableCost result's rate on the real clock: net of drop credit when it has one, else its bill. */
@@ -236,7 +220,7 @@ export function effectiveRateFor(ratePerHour, summary) {
     : effectiveNetRatePerHour(ratePerHour, summary.netSecondsPerHour);
 }
 
-/** What an effective rate is when drop credit hits the clock floor (shared/consumableCost.js MIN_CLOCK_DIVISOR). */
+/** What an effective rate is when drop credit hits the clock floor (MIN_CLOCK_DIVISOR). */
 export const CAPPED = `capped: effective ≤ ${1 / MIN_CLOCK_DIVISOR}× raw`;
 
 /**
@@ -264,7 +248,7 @@ export function effectiveHint(cost) {
 export function buildDropCreditCosts(pricing) {
   if (!pricing?.dropCredit || !secondsPrices(pricing)) return null;
   const costs = {};
-  for (const hrid of CONSUMABLE_CLASS) {
+  for (const hrid of consumableClass()) {
     const { effective } = resolveItemCost(hrid, pricing);
     if (effective != null) costs[hrid] = effective;
   }
@@ -283,8 +267,8 @@ export function buildDropCreditCosts(pricing) {
  */
 export function describeDropCredit(simResult, pricing, playerHrid) {
   if (!(Number(simResult?.simulatedTime) > 0)) return [];
-  return calculateDropsPerHour(calculateExpectedDrops(simResult, MONSTERS, ITEMS, playerHrid), simResult.simulatedTime)
-    .filter((drop) => CONSUMABLE_CLASS.has(drop.itemHrid))
+  return dropsPerHour(simResult, playerHrid)
+    .filter((drop) => consumableClass().has(drop.itemHrid))
     .map(({ itemHrid, name, perHour }) => {
       const cost = resolveItemCost(itemHrid, pricing);
       return { ...cost, name, roles: [], usedBy: [], perHour, creditPerHour: perHour * (cost.effective ?? 0) };

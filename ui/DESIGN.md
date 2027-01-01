@@ -77,7 +77,7 @@ The settings cog switches between **Images** (the default) and **Text**.
   cog below a tile opens it with the triggers unfolded. Names elsewhere (result
   tables, pickers, levels, house rooms) get their icon beside them, never instead.
 - Text: no icons at all, and the separate tabs.
-- Icons are standalone SVGs in `public/icons/`, written by `tools/refreshIcons.mjs`;
+- Icons are standalone SVGs in `public/icons/`, written by `csim-gen refresh-icons` (README, "Refreshing game data");
   `src/utils/icons.js` maps an hrid to its file and `EntityIcon` draws it.
 
 ## Results

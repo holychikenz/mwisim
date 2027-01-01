@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node checkChunks.mjs",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --import ../api/register-loader.js --test tests/*.test.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.1",

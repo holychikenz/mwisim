@@ -33,7 +33,7 @@ import { SettingsMenu } from './SettingsMenu';
 import { UserscriptBadge } from './UserscriptBadge';
 import { TARGETS, TOOLS, isTool, supports, toRoute, fromRoute } from '../utils/optimizerTarget';
 import { usePersistentState, isBool } from '../hooks/usePersistentState';
-import { MAX_DUNGEON_RUNS, MIN_RUN_HOURS, MAX_RUN_HOURS, MAX_ZONE_WORKERS, MIN_DURATION_HOURS, MAX_DURATION_HOURS, clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from '../../../shared/dungeonRuns.js';
+import { MAX_DUNGEON_RUNS, MIN_RUN_HOURS, MAX_RUN_HOURS, MAX_ZONE_WORKERS, MIN_DURATION_HOURS, MAX_DURATION_HOURS, clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from '../engine.js';
 
 // =============================================================================
 // HeaderControls — the sticky simulation bar: mode (zone / labyrinth), the
@@ -97,7 +97,7 @@ export function HeaderControls({
   zoneWorkers = 1,
   onZoneWorkersChange,
   // A dungeon in Zone mode is simulated as a number of runs, each with a time
-  // limit, instead of a number of hours (see shared/dungeonRuns.js).
+  // limit, instead of a number of hours (see rust/src/dungeon_runs.rs).
   dungeonRunMode = false,
   dungeonRuns,
   onDungeonRunsChange,

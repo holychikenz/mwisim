@@ -5,6 +5,10 @@ use crate::js::OrderedMap;
 use serde::Deserialize;
 use serde_json::Value;
 
+fn bottom_tier() -> Value {
+    crate::guild_trial::START_TIER.into()
+}
+
 fn nan() -> f64 {
     f64::NAN
 }
@@ -142,6 +146,7 @@ pub struct TrialOptions {
 #[serde(rename_all = "camelCase")]
 pub struct TrialReq {
     pub trial_hrid: String,
+    #[serde(default = "bottom_tier")]
     pub start_tier: Value,
     pub participant_count: f64,
     #[serde(default)]
@@ -151,6 +156,8 @@ pub struct TrialReq {
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RunLimits {
+    /// Not given with `Request::total_runs`.
+    #[serde(default)]
     pub max_runs: Value,
     #[serde(default = "nan", deserialize_with = "num_or_nan")]
     pub max_run_duration_ns: f64,
@@ -187,6 +194,9 @@ pub struct Request {
     pub simulation_time_limit: Option<f64>,
     #[serde(default)]
     pub run_limits: Option<RunLimits>,
+    /// A dungeon only: this many runs in batches on one stream (dungeon_runs.rs), answered as one SimResult with the idle between runs added.
+    #[serde(default)]
+    pub total_runs: Option<Value>,
     pub rng_state: u32,
     /// Trial requests only: run this many iterations on one stream and answer `simResults`.
     #[serde(default)]
@@ -197,6 +207,18 @@ pub struct Request {
     /// ({damage, hits, misses}, all any reader takes from the histogram).
     #[serde(default)]
     pub attack_detail: Option<String>,
+    /// Trial requests only: "summaries" answers with trial_stats.rs `extract_trial_summary` of each run in place of its SimResult.
+    #[serde(default)]
+    pub reply: Option<String>,
+}
+
+/// `v` as a `T`, read from its text: from_value would be a second copy of every deserializer in the wasm. The error is from_value's,
+/// without the place in the text.
+pub fn from_json<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, String> {
+    serde_json::from_str(&v.to_string()).map_err(|e| {
+        let (text, place) = (e.to_string(), format!(" at line {} column {}", e.line(), e.column()));
+        text.strip_suffix(&place).map(String::from).unwrap_or(text)
+    })
 }
 
 /// `player_details` / `monster_details`: derived stats only, no simulation.

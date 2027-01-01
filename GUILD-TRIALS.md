@@ -47,7 +47,7 @@ Data reference: `milkyway_client_info.json` → `guildTrialDetailMap`, `combatMo
   - [x] `getEncounter()` → monsters from `guildTrialDetailMap[trialHrid].monsterHrids`, each `new Monster(hrid, 0, tier)` with HP × `(1 + 0.01 × participantCount)` (applied in `Monster.updateCombatDetails` via `trialHpScaleFactor` so it survives stat recomputes)
   - [x] tier ladder state: current tier, tiers cleared, +10 on clear, cap 300
   - [x] hard stop at 1 hour of simulated trial time (`TRIAL_DURATION_NS`, enforced in `CombatSimulator.simulate`)
-- [x] Expose `guildTrialDetailMap` via `dataProvider.js` (+ new `data/guildTrialDetailMap.json`; 8 `trial_*` monsters merged into `combatMonsterDetailMap.json`)
+- [x] Expose `guildTrialDetailMap` to the engine and the UI (+ new `data/guildTrialDetailMap.json`; 8 `trial_*` monsters merged into `combatMonsterDetailMap.json`)
 - [x] `CombatSimulator` trial mode (via `options.guildTrial`):
   - [x] do **not** schedule `EnrageTickEvent`
   - [x] do **not** schedule `ConsumableTickEvent` / ignore food & drink loadouts (`checkTriggersForUnit` early-returns in trial mode)
@@ -59,19 +59,19 @@ Data reference: `milkyway_client_info.json` → `guildTrialDetailMap`, `combatMo
 - [x] Player buff plumbing: guild (shrine) buffs supplied as buff objects via `extraBuffs` / the worker+API `guildBuffs[]` field (same shape as community buffs)
 - [~] Verify hot paths behave with 40 `CombatUnit`s — engine runs 40-player trials; no O(n²) blow-ups observed. Formal perf pass deferred to Phase 2 tuning.
 - [x] Verify parry-vs-AoE behaviour; enforce the official 5-attempt cap — see notes below
-- [x] `SimResult` extensions: per-tier clear/time, max-tier, per-player death-tier; aggregation in `guildTrialStats.js`
+- [x] `SimResult` extensions: per-tier clear/time, max-tier, per-player death-tier; aggregation in `rust/src/trial_stats.rs`
 
 ### Phase 2 — Worker & API plumbing
 
-- [x] `worker.js`: `start_guild_trial` payload `{ players[], guildTrial:{trialHrid,startTier,participantCount,trialOptions}, guildBuffs[], extra, iterations }` → returns `{ summaries[] }`
-- [x] `multiWorker.js`: `start_simulation_guild_trial` shards iterations across workers; aggregates per-tier results via `aggregateTrialResults`
+- [x] `ui/src/workers/simWorker.js`: `start_guild_trial` payload `{ players[], guildTrial:{trialHrid,startTier,participantCount,trialOptions}, guildBuffs[], extra, iterations }` → returns `{ summaries[] }`
+- [x] `ui/src/workers/multiWorker.js`: `start_simulation_guild_trial` shards iterations across workers; aggregates per-tier results via `aggregateTrialResults`
 - [~] Performance pass: profile 40-player, 1-hour ladders; pick default iteration count (deferred; API/worker support arbitrary `iterations`)
 - [x] `runGuildTrialSimulation` (api/lib/simulator.js) for headless trial sims, called in-process by SCLIRoster (the `POST /api/simulate-guild-trial` route had no caller and was removed — audit-14)
 
 ### Engine implementation notes (Phase 1/2)
 
-- **Parry**: the **official model is implemented in guild-trial mode** (gated on `options.guildTrial`; sites marked `OFFICIAL_PARRY_GATE` in `combatSimulator.js`). Per attack event (one auto-attack swing incl. pierce chain, or one ability cast incl. all AoE targets): targets roll their own parry in hit order, every roll (success or failure) consumes one of **5 attempts**; zero-parry and dead targets consume nothing; after 5 attempts remaining targets take damage normally. A success negates **only that target's instance** and triggers that target's parry counter — the cast is NOT broken; multiple targets may parry within the budget. Trial monsters have `parry: null` so monsters never parry in trials today (model is symmetric if that changes). **Legacy behaviour (single roll, cast-break) is preserved exactly for zone/labyrinth** to protect parity; if the official rule proves universal in-game, remove the gate per the `OFFICIAL_PARRY_GATE` comments.
-- **Rewards**: `computeTrialRewards` / `aggregateTrialResults` compute expected guild points and tokens/participant from the **distinct** tiers cleared (derived from max tier). **Confirmed by Morgan: there are no re-clears at all** — one weekly attempt, ladder once, rewards from tiers cleared. Clearing the cap tier (300) ends the run with endReason "completed" (alongside "wipe" / "timeout"; aggregate gains `completedRate`).
+- **Parry**: the **official model is implemented in guild-trial mode** (`rust/src/simulator.rs`, under "parry"). Per attack event (one auto-attack swing incl. pierce chain, or one ability cast incl. all AoE targets): targets roll their own parry in hit order, every roll (success or failure) consumes one of **5 attempts**; zero-parry and dead targets consume nothing; after 5 attempts remaining targets take damage normally. A success negates **only that target's instance** and triggers that target's parry counter — the cast is NOT broken; multiple targets may parry within the budget. Trial monsters have `parry: null` so monsters never parry in trials today (model is symmetric if that changes). **Legacy behaviour (single roll, cast-break) is preserved exactly for zone/labyrinth** to protect parity; if the official rule proves universal in-game, use it everywhere.
+- **Rewards**: `compute_trial_rewards` / `aggregate_trial_results` (`rust/src/trial_stats.rs`) compute expected guild points and tokens/participant from the **distinct** tiers cleared (derived from max tier). **Confirmed by Morgan: there are no re-clears at all** — one weekly attempt, ladder once, rewards from tiers cleared. Clearing the cap tier (300) ends the run with endReason "completed" (alongside "wipe" / "timeout"; aggregate gains `completedRate`).
 - **XP / loot**: trial mode skips the XP grant and the drop-rate-multiplier bookkeeping so results report no bogus XP/drops. (The sim never generated actual loot drops anyway.)
 
 ### Phase 3 — UI: 40-character roster (`ui/src/`)

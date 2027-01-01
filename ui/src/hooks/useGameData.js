@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
+import { isPlayerAbility } from '../engine.js';
 
 // =============================================================================
 // useGameData — game data is imported straight from the engine's bundled
@@ -21,8 +21,7 @@ import enhancementMultipliers from '../../../src/combatsimulator/data/enhancemen
 import talismanModifierDetailMap from '../../../src/combatsimulator/data/talismanModifierDetailMap.json';
 import guildTrialDetailMap from '../../../src/combatsimulator/data/guildTrialDetailMap.json';
 
-// Derive the combat-zone list from actionDetailMap (mirrors the Express
-// API's former GET /api/zones logic in api/lib/simulator.js).
+// Derive the combat-zone list from actionDetailMap.
 //
 // Every combat action is listed, solo monsters included — the drops and kills
 // views name them, and the taxonomy in utils/zones.js needs to SEE a solo entry

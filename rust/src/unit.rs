@@ -1378,7 +1378,7 @@ mod tests {
     // buffMirror.test.mjs / buffTypes.test.mjs: an unknown buff type is a loud failure, not a dropped buff.
     #[test]
     fn unknown_buff_type_is_an_error() {
-        // Built at run time: tools/genBuffTypes.mjs collects every buff-type literal in rust/src.
+        // Built at run time: crates/csim-gen collects every buff-type literal in rust/src.
         let bogus = ["/buff_types", "not_a_real_type"].join("/");
         assert!(buff_type_ord(&bogus).unwrap_err().contains("Unknown buff type"));
         assert!(buff_type_ord("constructor").is_err());

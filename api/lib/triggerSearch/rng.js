@@ -5,10 +5,9 @@
 // seed parameter: shared/twinEngine.js runTwin reads the seeded state, runs
 // on it, and writes the end state back (mulberry32 below exposes .state()).
 //
-// Instead we replace Math.random inside each worker_thread. A worker has its
-// own global scope, so the substitution cannot leak into the main thread or
-// into a concurrent worker. api/tests/guildTrial.test.mjs already establishes
-// this idiom with its `withRandom` helper.
+// So a caller replaces Math.random around a run (SCLIRoster does, and
+// api/tests/determinism.mjs withSeed). The optimiser's own jobs do not: they pass
+// their seed to Rust (rust/src/optimizer/job.rs).
 //
 // WHY IT MATTERS: without a pinned seed, two candidates differ by the spawn
 // sequence they happened to draw as much as by their triggers. The peer fork
@@ -19,9 +18,6 @@
 //
 // The seed is varied BETWEEN stages, never within one, so a threshold that
 // only wins against one particular spawn sequence gets found out later.
-//
-// The generator lives here, free of node:crypto, so the in-browser optimiser
-// (ui/src/workers/optimizerSim.js) imports it too; api/lib/determinism.mjs re-exports it.
 // =============================================================================
 
 // mulberry32 — small, fast, and good enough that a seed change visibly

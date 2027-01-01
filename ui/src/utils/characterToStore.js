@@ -241,7 +241,7 @@ export function characterToCharacter(char, gameData, displayName) {
   // What the character OWNS that a combat setup could use: the Swaps tool's pool. Hrid, enhancement and count only,
   // never the entry's id, characterID, hash or timestamps. The store keeps combat levels only, so a requirement on any
   // other skill (total level for pouches, skilling charms) is checked here, once; combat ones are checked against the
-  // build by api/lib/swapSearch.js. Absent from a payload without characterItems, so a re-import cannot wipe it.
+  // build by rust/src/optimizer/swap.rs. Absent from a payload without characterItems, so a re-import cannot wipe it.
   if (Array.isArray(char.characterItems)) {
     const combatSkills = new Set(Object.values(LEVEL_MAP));
     const usable = (hrid) => {

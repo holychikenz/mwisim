@@ -5,7 +5,7 @@ import { DropsTable } from './DropsTable';
 import { nameOf } from '../utils/names';
 import { NumTd, Section, StatGroup } from './ResultParts';
 import { usePersistentState, isBool } from '../hooks/usePersistentState';
-import { calculateExpectedDrops, calculateDropsPerHour } from '../../../shared/drops.js';
+import { dropsPerHour } from '../engine.js';
 import { priceOf, saleValue, formatValue } from '../utils/prices';
 import { convertDropsToCredits } from '../utils/guildCredits';
 import { EntityIcon } from './EntityIcon';
@@ -68,7 +68,7 @@ function ExpensesTable({ rows, unit, playerName }) {
   );
 }
 
-export function DropsEconomy({ results, monsters, items, pricing, focusHrid, playerNames }) {
+export function DropsEconomy({ results, items, pricing, focusHrid, playerNames }) {
   const {
     source, setSource, prices, unit, fetching, error, fetchedLabel, fetchPrices,
     revenueMode, setRevenueMode, expenseMode, setExpenseMode,
@@ -98,15 +98,12 @@ export function DropsEconomy({ results, monsters, items, pricing, focusHrid, pla
 
   // Income: expected drops priced by the active source.
   const drops = useMemo(() => {
-    if (!results || !monsters || !items) return [];
-    const expected = calculateExpectedDrops(results, monsters, items, activeHrid);
-    const priced = expected.map((d) => ({
+    const priced = dropsPerHour(results, activeHrid).map((d) => ({
       ...d,
       sellPrice: prices ? saleValue(prices, d.itemHrid, revenueMode, source) : d.sellPrice
     }));
-    priced.sort((a, b) => (b.amount * b.sellPrice) - (a.amount * a.sellPrice));
-    return calculateDropsPerHour(priced, results.simulatedTime);
-  }, [results, monsters, items, prices, revenueMode, source, activeHrid]);
+    return priced.sort((a, b) => (b.amount * b.sellPrice) - (a.amount * a.sellPrice));
+  }, [results, prices, revenueMode, source, activeHrid]);
 
   const income = drops.reduce((s, d) => s + d.amount * d.sellPrice, 0);
 

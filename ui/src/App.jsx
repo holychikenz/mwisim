@@ -144,7 +144,7 @@ import { isTool, toTargetPayload } from './utils/optimizerTarget';
 import {
   DEFAULT_LAB_PLAN, buildLoadout, buildName, gameLabConfig, isLabGear, isLabPicks, isLabPlan, labPayload, monsterKits
 } from './utils/labPlan';
-import { LAB_MONSTERS } from '../../shared/labyrinth.js';
+import { LAB_MONSTERS } from './engine.js';
 import { loadSession, SESSION_KEY } from './utils/session';
 import {
   DEFAULT_ZONE_HRID,
@@ -155,7 +155,7 @@ import {
   clampTier,
   findZone
 } from './utils/zones';
-import { clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from '../../shared/dungeonRuns.js';
+import { clampDuration, clampRunCount, clampRunHours, clampZoneWorkers } from './engine.js';
 import {
   comboKey,
   parseComboKey,
@@ -412,7 +412,7 @@ function App() {
     () => (typeof savedSession?.duration === 'number' ? clampDuration(savedSession.duration) : 100)
   );
   // A dungeon is simulated as a number of runs rather than hours, each failed
-  // if it is still going after maxRunHours (see shared/dungeonRuns.js).
+  // if it is still going after maxRunHours (see rust/src/dungeon_runs.rs).
   // Clamped on load as well: a session saved under older bounds (a 0.5 h
   // limit) comes back inside the current ones; anything else, the default.
   const [dungeonRuns, setDungeonRuns] = useState(() => clampRunCount(savedSession?.dungeonRuns));
@@ -638,7 +638,7 @@ function App() {
         }
         // Labyrinth context: the worker understands extra.mwixLabUpgrades and
         // extra.mwixMaze (the lab-shop combat upgrades apply only when the
-        // maze toggle is on — see csim/src/worker.js).
+        // maze toggle is on — see ui/src/workers/simWorker.js).
         const labUpgrades = ctx?.labUpgrades || null;
         const maze = ctx?.maze || null;
         if (labUpgrades) {
@@ -1387,7 +1387,7 @@ function App() {
   const toolBase = useMemo(() => {
     if (!isTool(simMode)) return null;
     // NOT stripped for a labyrinth target, deliberately. The server does the
-    // stripping (api/lib/target.js), and it needs to SEE the food and drink
+    // stripping (rust/src/optimizer/target.rs), and it needs to SEE the food and drink
     // triggers in order to list them back with "stripped on labyrinth entry"
     // beside them — a user who set those thresholds is owed the explanation.
     const players = withLevelGapDebuff(selectedParty.map(playerId => ({
@@ -1398,9 +1398,8 @@ function App() {
       name: characters.characters?.[party[playerId]?.characterId]?.name || undefined,
       // Shrines and seals ride on the UNIT, exactly as the trial path has done
       // since 2026-09-18. The API concatenates this tail onto its shared buff
-      // list in api/lib/triggerSearch/poolWorker.js and bounds.js, and the
-      // candidate DTOs are deep clones of these (triggerSearch/params.js
-      // applyValues), so every candidate is scored on the real character.
+      // list (rust/src/optimizer/job.rs, bounds.rs), and the candidate DTOs
+      // are deep clones of these (params.rs `apply`), so every candidate is scored on the real character.
       extraBuffs: resolvePlayerExtraBuffs(resolvedParty[playerId], { includeSeals: sealsApply({ simMode, optTarget }), allSeals })
     })));
     return {
@@ -1423,7 +1422,7 @@ function App() {
       // Drop credit: seconds each over the consumable class, only with the Costs
       // page's toggle on and a seconds source (buildDropCreditCosts). The server
       // credits it beside a known bill — a cost table, or nothing slotted to eat
-      // (api/lib/optimizerTool.js sanitiseDropCreditCosts) — never in a labyrinth.
+      // (rust/src/optimizer/tool.rs Costs::of) — never in a labyrinth.
       dropCreditCosts: buildDropCreditCosts({
         prices: pricing.prices,
         fetchedPrices: pricing.fetchedPrices,
@@ -1519,8 +1518,8 @@ function App() {
   const { runOptimizer: runEquipOptimizer, preview: equipOptPreview } = equipOpt;
 
   // Same per-unit buffs as the trigger optimiser: the scan's candidate DTOs
-  // are structuredClones of these (equipmentScan/candidates.js
-  // applyEnhancement), so `extraBuffs` survives into every probe.
+  // are structuredClones of these (rust/src/optimizer/candidates.rs
+  // apply_enhancement), so `extraBuffs` survives into every probe.
   const equipOptPayload = useMemo(
     () => toolBase && { ...toolBase, scan: toScan(equipOptConfig), workers: equipOptConfig.workers || undefined },
     [toolBase, equipOptConfig]
@@ -1811,7 +1810,7 @@ function App() {
       base: { ...base, variants: Object.fromEntries(variants.map(v => [v.key, base.players.map((p, i) => (i === index ? v.player : p))])) },
       combos: simulableZones(gameData.zones).flatMap(z => zoneTiers(z).flatMap(difficultyTier =>
         variants.map(v => ({ zoneHrid: z.hrid, difficultyTier, variant: v.key })))),
-      progressRows: r.rows, subjectHrid: `player${slot}`, variants, monsters: gameData.monsters, items: gameData.items };
+      progressRows: r.rows, subjectHrid: `player${slot}`, variants };
   }, [progressOpt.results, selectedParty, gameData, sweepBase]);
   const handleFindZones = useCallback(() => finderJob && startZoneFinder(finderJob), [finderJob, startZoneFinder]);
   // The party as Progress would send it now, to compare with the build it measured.
@@ -1918,7 +1917,7 @@ function App() {
     config, onConfigChange: setConfig, subjectOptions, subject: subjectSlot == null ? null : String(subjectSlot),
     onSubjectChange: (value) => setSubjectPick(Number(value)), subjectNotice, pricing, consumableCostRows: costRows
   });
-  // What the server will compare: it caps the list and reports the rest as skipped (api/lib/tools/loadout.js).
+  // What the server will compare: it caps the list and reports the rest as skipped (rust/src/optimizer/tools/loadout.rs).
   // Read from a preview of THIS payload; until one arrives, the payload's own list (and Run waits for it).
   const loadoutFresh = useMemo(() => samePayload(loadoutOpt.previewFor, loadoutOptPayload), [loadoutOpt.previewFor, loadoutOptPayload]);
   const loadoutCount = (loadoutFresh ? loadoutOpt.preview?.candidates : loadoutOptPayload?.candidates.length) || 0;
@@ -2162,7 +2161,7 @@ function App() {
     const extra = {
       ...extraOptions,
       // Lab-shop upgrades apply only when the maze context is on; the
-      // worker gates them on extra.mwixMaze.enabled (see csim/src/worker.js).
+      // worker gates them on extra.mwixMaze.enabled (see ui/src/workers/simWorker.js).
       mwixLabUpgrades: labConfig.upgrades,
       mwixMaze: { enabled: isLab || mazeContext }
     };
@@ -2200,7 +2199,7 @@ function App() {
       // guildActionTypeBuffsMap["/action_types/combat"]) — but they are bought
       // per MEMBER, so they are no longer a party-wide list. Each player's own
       // shrines, and their own seals, ride on their DTO as `extraBuffs`, which
-      // src/worker.js concatenates onto this list. This field now carries
+      // ui/src/workers/simWorker.js concatenates onto this list. This field now carries
       // nothing on the zone/labyrinth path, and is kept explicit so that a
       // reader does not have to wonder whether it was forgotten.
       guildBuffs: [],

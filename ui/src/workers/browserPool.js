@@ -1,11 +1,11 @@
 // =============================================================================
-// browserPool — the optimiser pool in a browser: api/lib/triggerSearch/poolCore.js's
-// queue over Web Workers (optimizerSim.js) instead of worker_threads. The
+// browserPool — the optimiser pool in a browser: poolCore.js's queue over Web
+// Workers (optimizerSim.js). The
 // adapter gives a Web Worker the worker_threads surface the queue is written
 // against: on('message' | 'error' | 'exit'), postMessage, terminate.
 // =============================================================================
 
-import { startPool } from "../../../api/lib/triggerSearch/poolCore.js";
+import { startPool } from "./poolCore.js";
 
 /** One optimizerSim worker, behind the worker_threads surface. */
 function spawnSimWorker() {
@@ -48,5 +48,5 @@ function spawnSimWorker() {
  */
 export const createBrowserPool = (size) => startPool(size, spawnSimWorker);
 
-/** Cores minus one, as the API's pool leaves one free (there for the event loop, here for the page). */
+/** Cores minus one: the page keeps one. */
 export const browserPoolSize = () => Math.max(1, (navigator.hardwareConcurrency || 4) - 1);

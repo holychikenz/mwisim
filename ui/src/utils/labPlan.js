@@ -2,9 +2,9 @@
 // labPlan — the page's half of the labyrinth tools (Full Run, Lab Builds): which
 // loadout each room gets (the game's own assignment until one is picked here),
 // what a skilling loadout is worth inside the maze, the request the tools take
-// and the loadouts a build search writes back. Framework-free (api/tests).
+// and the loadouts a build search writes back. Framework-free (ui/tests).
 // =============================================================================
-import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../../../shared/labyrinth.js';
+import { DEFAULT_SUPPLIES, LAB_MONSTERS, LAB_SKILLS } from '../engine.js';
 import { resolvePlayer } from './characterStore';
 import { toPlayerDTO } from './playerDTO';
 
@@ -141,7 +141,7 @@ const standingXp = (snapshot, action) => num(snapshot.characterInfo?.labyrinthEx
 const crateXp = (crates, crateBuffs, kind) => crates.flatMap((c) => crateBuffs?.[c] || [])
   .reduce((sum, b) => sum + (b?.uniqueHrid === `/buff_uniques/labyrinth_crate_${kind}_xp` ? num(b.flatBoost) : 0), 0);
 /**
- * A skill's totals inside the maze, as shared/labyrinth.js skillingRoom takes them, or null without its level: the
+ * A skill's totals inside the maze, as rust/src/labyrinth.rs skilling_room takes them, or null without its level: the
  * loadout's gear, the character's standing buffs, the crates and the lab-shop skilling upgrades. No tea: the game takes
  * it at the door. The model is cowstuff's labyrinth.rs (mods_from_items, build_run_config).
  */
@@ -233,7 +233,7 @@ export function labPayload({ character, snapshot: asOfGame, picks, gearEdits, pl
 /** The name a build is saved under; saving again replaces it. */
 export const buildName = (row, monsterName, swapFloor) => `Lab ${monsterName}${row.depth ? ` F${swapFloor}+` : ''}`;
 
-/** A build (engine shape, api/lib/labSearch.js bestBuild) as a stored loadout. */
+/** A build (engine shape, rust/src/optimizer/lab.rs best_build) as a stored loadout. */
 export function buildLoadout({ equipment, abilities, talismans }) {
   const slots = [0, 1, 2, 3, 4].map((i) => (abilities?.[i]?.hrid ? { hrid: abilities[i].hrid, triggers: abilities[i].triggers || [] } : null));
   return {

@@ -47,7 +47,7 @@ HeaderControls ──"All Zones"──▶ AllZonesModal        (grid: rows = zon
                                       │ Run sweep
                                       ▼
 App.handleRunAllZones ──▶ useAllZones ──▶ workers/allZonesWorker.js   (pool)
-                                                   │  N × new Worker(src/worker.js)
+                                                   │  N × new Worker(workers/simWorker.js)
                                                    ▼
                               summariseZoneRun(simResult) per combination
                                                    │  streamed, one row at a time
@@ -66,19 +66,14 @@ App.handleRunAllZones ──▶ useAllZones ──▶ workers/allZonesWorker.js 
   full 78-combination sweep at 3 h each finishes in about 3 seconds; at 24 h,
   under a minute.
 
-### Why not upstream's `multiWorker.js`
+### Why it has a worker of its own
 
-It already has a `start_simulation_all_zones` handler, and it is not reused:
+`multiWorker.js` splits one simulation over the cores; `allZonesWorker.js` runs many
+different ones, so it needs two things more:
 
-1. **Guild buffs.** It forwards players, zone, extra and the time limit — but not
-   `guildBuffs`. Every other path in this UI ships the character's shrine levels,
-   and a sweep that silently dropped them would rank zones for a character nobody
-   has.
-2. **Streaming.** It collects everything and posts one array at the end.
-   `allZonesWorker` posts each row as it lands, so the table fills as it goes and
+1. **Streaming.** It posts each row as it lands, so the table fills as it goes and
    a cancelled sweep keeps what it measured.
-3. **Fault tolerance.** One thrown simulation rejects its whole `Promise.all`
-   there. Here a failed combination becomes a row with an `error` and the sweep
+2. **Fault tolerance.** A failed combination becomes a row with an `error` and the sweep
    carries on — a build that cannot survive T5 Infernal Abyss should cost you
    that row, not the other seventy-seven. A shard that goes *silent* for 90s
    (the browser declining to start yet another nested worker under memory
@@ -86,9 +81,6 @@ It already has a `start_simulation_all_zones` handler, and it is not reused:
    the same way; without that bound, one wedged runner would hold the sweep open
    forever and the user would wait out every other combination before being told
    it stalled.
-
-Upstream's file is left untouched, per the engine-boundary rule in
-[`ui/README.md`](./ui/README.md).
 
 ### What crosses the worker boundary
 
@@ -162,7 +154,7 @@ price source yields seconds, and seconds are the only unit commensurable with
 combat time. When things *were* consumed and none of them could be priced, the
 effective columns read "—" rather than printing a figure equal to the raw one,
 which would say *your food is free* when it means *we have no idea*. The
-arithmetic is the shared `shared/consumableCost.js`, the same code the
+arithmetic is the shared `rust/src/costs.rs`, the same code the
 single-zone results and the trigger optimiser rank on.
 
 **Ate nothing is not the same as cannot price it.** A zone where the build never
@@ -184,9 +176,9 @@ in without re-running anything.
 |---|---|
 | `ui/src/utils/zones.js` | Zone taxonomy: what is simulable, tier ceilings, hrid coercion |
 | `ui/src/utils/allZones.js` | Combination keys, run summarisation, estimate, persistence (worker-safe) |
-| `ui/src/workers/allZonesWorker.js` | The pool: one `src/worker.js` shard per combination |
+| `ui/src/workers/allZonesWorker.js` | The pool: one `ui/src/workers/simWorker.js` shard per combination |
 | `ui/src/hooks/useAllZones.js` | Worker lifecycle, progress, buffered row streaming, watchdog, cancel, the swept party (`meta.playerHrids`); `run({ onDone })` gets every row when the pool finishes |
-| `ui/src/utils/zoneProgress.js` | The zone finder's variants, Progress-currency score and ranking (not worker-safe: imports `shared/drops.js`) |
+| `ui/src/utils/zoneProgress.js` | The zone finder's variants, Progress-currency score and ranking (not worker-safe: imports `engine.js`, the page's wasm) |
 | `ui/src/hooks/useZoneFinder.js` | The zone finder's two passes, on a `useAllZones` pool of its own |
 | `ui/src/components/ZoneFinderResults.jsx` | "Find top 10 zones" and its table, under the Progress results |
 | `ui/src/components/AllZonesModal.jsx` | The zone × tier grid, hours, pool size, estimate |

@@ -1,23 +1,35 @@
-//! csim-twin: a Rust port of src/combatsimulator/ that returns the same
-//! `digest(canonical(SimResult))` as the JS engine for the same random stream.
-//! One JSON request in, one JSON response out; see shared/twinEngine.js.
+//! csim-twin: csim's combat engine and every rule around it (the optimisers, the labyrinth, trials, drops, costs).
+//! A simulation is one JSON request in, one JSON response out (`run`); the rest is called by name (`api`) or, from Rust, directly.
+//! It began as a port of the JavaScript engine, bit for bit on the same random stream: fixtures/twin holds the frozen results.
 
 pub mod ability;
+pub mod api;
 pub mod buff;
+pub mod buffs_config;
+pub mod catalog;
 pub mod consumable;
+pub mod costs;
 pub mod data;
+pub mod drops;
+pub mod dungeon_runs;
 pub mod equipment;
 pub mod events;
 pub mod generated;
 pub mod guild_trial;
 pub mod heap;
 pub mod js;
+pub mod json_text;
+pub mod lab_stats;
+pub mod labyrinth;
 pub mod monster;
+pub mod optimizer;
 pub mod player;
 pub mod request;
 pub mod rng;
+pub mod roi;
 pub mod sim_result;
 pub mod simulator;
+pub mod trial_stats;
 pub mod trigger;
 pub mod unit;
 pub mod utilities;
@@ -32,6 +44,8 @@ pub const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/combatsi
 pub mod wasm;
 
 // A unit test, not tests/: an integration test rebuilds this cdylib with panic=unwind onto the same filename.
+#[cfg(test)]
+mod golden_tests;
 #[cfg(test)]
 mod item_values_tests;
 #[cfg(test)]
@@ -52,12 +66,16 @@ type Fail = (String, bool, Option<u32>);
 
 /// `range` makes a RangeError; an engine message spelled "TypeError: …" (as JS would
 /// throw it natively) a TypeError; anything else an Error.
-fn err_json(msg: &str, range: bool, rng_state: Option<u32>) -> String {
-    let (kind, msg) = match msg.strip_prefix("TypeError: ") {
+fn error_kind(msg: &str, range: bool) -> (&'static str, &str) {
+    match msg.strip_prefix("TypeError: ") {
         _ if range => ("RangeError", msg),
         Some(m) => ("TypeError", m),
         None => ("Error", msg),
-    };
+    }
+}
+
+fn err_json(msg: &str, range: bool, rng_state: Option<u32>) -> String {
+    let (kind, msg) = error_kind(msg, range);
     format!(
         "{{\"ok\":false,\"error\":{},\"errorKind\":\"{kind}\"{}}}",
         serde_json::to_string(msg).unwrap_or_else(|_| "\"error\"".into()),
@@ -156,9 +174,12 @@ pub fn run(data: &GameData, request: &str, progress: Option<&mut dyn FnMut(f64)>
     }
 }
 
-fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut(f64)>) -> Result<String, Fail> {
-    // Request shape, kind and buff strictness are the twin's own refusals: JS would have run.
-    let twin_only = |m: String| (m, false, None);
+/// Request shape, kind and buff strictness are the twin's own refusals: JS would have run.
+fn twin_only(m: String) -> Fail {
+    (m, false, None)
+}
+
+fn run_inner(data: &GameData, request: &str, progress: Option<&mut dyn FnMut(f64)>) -> Result<String, Fail> {
     #[derive(serde::Deserialize)]
     struct KindOnly {
         kind: String,
@@ -170,6 +191,47 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         }
     }
     let req: Request = serde_json::from_str(request).map_err(|e| twin_only(format!("twin request: {e}")))?;
+    let summaries = req.reply.is_some(); // `passes` refuses any but "summaries"
+    let mut results = Vec::new();
+    let (state, trace) = passes(data, &req, progress, &mut |result| {
+        let result = result.to_json();
+        results.push(if summaries {
+            let result = serde_json::from_str(&result).map_err(|e| twin_only(format!("twin: {e}")))?;
+            trial_stats::extract_trial_summary(&result).to_string()
+        } else {
+            result
+        });
+        Ok(())
+    })?;
+    if req.total_runs.is_some() {
+        let parsed = results.iter().map(|r| serde_json::from_str(r)).collect::<Result<Vec<_>, _>>().map_err(|e| twin_only(format!("twin: {e}")))?;
+        let whole = dungeon_runs::merge_sim_results(parsed).and_then(dungeon_runs::add_run_idle_time);
+        results = vec![whole.map_err(|e| (e.message().0, false, Some(state)))?.to_string()];
+    }
+
+    let mut out = String::with_capacity(4096);
+    out.push_str("{\"ok\":true,\"rngState\":");
+    out.push_str(&state.to_string());
+    if let Some(t) = trace {
+        out.push_str(",\"trace\":[");
+        out.push_str(&t);
+        out.push(']');
+    }
+    if req.iterations.is_some() {
+        out.push_str(",\"simResults\":[");
+        out.push_str(&results.join(","));
+        out.push(']');
+    } else {
+        out.push_str(",\"simResult\":");
+        out.push_str(&results[0]);
+    }
+    out.push('}');
+    Ok(out)
+}
+
+/// Simulate `req`, handing `keep` the result of each pass: a trial's iterations, a dungeon's batches of runs, else the one.
+/// Answers the random stream's end state and the trace, if one was asked for.
+pub(crate) fn passes(data: &GameData, req: &Request, mut progress: Option<&mut dyn FnMut(f64)>, keep: &mut dyn FnMut(&mut sim_result::SimResult) -> Result<(), Fail>) -> Result<(u32, Option<String>), Fail> {
     // Zone and GuildTrial constructors throw in JS too, and draw nothing first.
     let at_start = |(m, r): (String, bool)| (m, r, Some(req.rng_state));
     let kind = req.kind.as_str();
@@ -204,8 +266,8 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             for c in l.crates.iter().flatten() {
                 let entry = data.labyrinth_crates.get(c).ok_or_else(|| twin_only(format!("twin: unknown labyrinth crate {c:?}")))?;
                 let raws: Vec<data::RawBuff> = match entry {
-                    serde_json::Value::Array(_) => serde_json::from_value(entry.clone()),
-                    _ => serde_json::from_value(entry.clone()).map(|b| vec![b]),
+                    serde_json::Value::Array(_) => request::from_json(entry),
+                    _ => request::from_json(entry).map(|b| vec![b]),
                 }
                 .map_err(|e| twin_only(format!("twin: labyrinth crate {c:?}: {e}")))?;
                 for b in &raws {
@@ -222,20 +284,34 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
         Some("summary") => true,
         Some(d) => return Err(twin_only(format!("twin: attackDetail must be \"histogram\" or \"summary\", got {d:?}"))),
     };
+    match req.reply.as_deref() {
+        None => {}
+        Some("summaries") if trial_req.is_some() => {}
+        Some(r) => return Err(twin_only(format!("twin: reply may only be \"summaries\", of a trial, got {r:?}"))),
+    }
     let limit = if trial_req.is_some() { TRIAL_DURATION_NS } else { req.simulation_time_limit.unwrap_or(f64::NAN) };
     let run_limits = match &req.run_limits {
         None => None,
         Some(r) => Some((r.max_runs.as_f64().unwrap_or(f64::NAN), r.max_run_duration_ns)),
     };
 
+    let batches = match &req.total_runs {
+        None => None,
+        Some(total) => {
+            let hours = dungeon_runs::DEFAULT_MAX_RUN_HOURS * dungeon_runs::ONE_HOUR_NS;
+            let plan = dungeon_runs::plan_batches(Some(total), run_limits.map_or(hours, |r| r.1)).map_err(|e| at_start(e.message()))?;
+            Some((plan, run_limits.map_or(hours, |r| r.1)))
+        }
+    };
+
     // A batch runs the trial `iterations` times on one stream, rebuilding everything per
-    // iteration as shared/guildTrialRuns.js does; a single request is one pass.
+    // iteration as shared/guildTrialRuns.js does; `total_runs` is a pass per batch of runs; any other request is one pass.
     let batch = req.iterations.is_some();
-    let mut zone = zone;
     let mut state = req.rng_state;
-    let mut results = Vec::new();
     let mut trace_out = None;
-    for it in 0..req.iterations.unwrap_or(1) {
+    let mut runs_done = 0.0;
+    for it in 0..batches.as_ref().map_or(req.iterations.unwrap_or(1), |(plan, _)| plan.len() as u32) {
+        let run_limits = batches.as_ref().map_or(run_limits, |(plan, duration)| Some((plan[it as usize], *duration)));
         let trial = match trial_req {
             Some(t) => Some(GuildTrial::new(data, t).map_err(|(m, r)| (m, r, Some(state)))?),
             None => None,
@@ -251,10 +327,10 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             players.push(player::create_player(data, dto, (i + 1) as u32, zone_buffs.clone(), extra).map_err(twin_only)?);
         }
         let lab_state = lab.map(|l| simulator::Lab::new(&l.labyrinth_hrid, l.room_level));
-        let mut sim = Sim::new(data, players, zone.take(), trial, lab_state, Mulberry32::new(state));
+        let mut sim = Sim::new(data, players, zone.clone(), trial, lab_state, Mulberry32::new(state));
         sim.trace = req.trace.as_ref().map(|t| TraceCfg { from: t.from, to: t.to, deep: t.deep });
         sim.sim_result.attack_summary = attack_summary;
-        let has_progress = progress.is_some();
+        let has_progress = progress.is_some() && batches.is_none();
         let mut beat = |f: f64| {
             if let Some(p) = progress.as_mut() {
                 p(if batch { it as f64 } else { f });
@@ -265,7 +341,7 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
             return Err((m, r, Some(sim.rng.a)));
         }
         state = sim.rng.a;
-        results.push(sim.sim_result.to_json());
+        keep(&mut sim.sim_result)?;
         if sim.trace.is_some() {
             trace_out = Some(sim.trace_out.join(","));
         }
@@ -274,26 +350,34 @@ fn run_inner(data: &GameData, request: &str, mut progress: Option<&mut dyn FnMut
                 p((it + 1) as f64);
             }
         }
+        if let Some((plan, _)) = &batches {
+            runs_done += plan[it as usize];
+            if let Some(p) = progress.as_mut() {
+                p(runs_done / plan.iter().sum::<f64>());
+            }
+        }
     }
+    Ok((state, trace_out))
+}
 
-    let mut out = String::with_capacity(4096);
-    out.push_str("{\"ok\":true,\"rngState\":");
-    out.push_str(&state.to_string());
-    if let Some(t) = trace_out {
-        out.push_str(",\"trace\":[");
-        out.push_str(&t);
-        out.push(']');
+/// Player number `i` of a party, as [`details`] has it.
+pub(crate) fn player_unit(data: &GameData, dto: &serde_json::Value, i: usize, zone_buffs: &[Buff], party: &[Buff], bare: bool) -> Result<unit::Unit, String> {
+    let dto = request::from_json::<request::PlayerDto>(dto).map_err(|e| format!("players[{i}]: {e}"))?;
+    let mut extra = party.to_vec();
+    // createFromDTO never read extraBuffs, so bare mode must not refuse on them.
+    if !bare {
+        for b in dto.extra_buffs.iter().flatten() {
+            extra.push(Buff::raw(b)?);
+        }
     }
-    if batch {
-        out.push_str(",\"simResults\":[");
-        out.push_str(&results.join(","));
-        out.push(']');
+    let mut u = player::create_player(data, &dto, (i + 1) as u32, zone_buffs.to_vec(), extra)?;
+    if bare {
+        u.update_combat_details();
     } else {
-        out.push_str(",\"simResult\":");
-        out.push_str(&results[0]);
+        u.generate_permanent_buffs();
+        u.reset(0.0, &mut Mulberry32::new(0)); // of a player, it draws nothing
     }
-    out.push('}');
-    Ok(out)
+    Ok(u)
 }
 
 /// `player_details`: each player as a zone run builds it at combat start (create_player with
@@ -314,32 +398,11 @@ fn details(data: &GameData, kind: &str, request: &str) -> Result<String, String>
         J::Obj(o)
     };
     let fail = |e: String| J::Obj(vec![("ok".into(), J::Bool(false)), ("error".into(), J::Str(e))]);
-    let mut rng = Mulberry32::new(0); // reset(0) of a player draws nothing
     let out: Vec<J> = if kind == "player_details" {
         req.players
             .iter()
             .enumerate()
-            .map(|(i, v)| {
-                let built = (|| {
-                    let dto = <request::PlayerDto as serde::Deserialize>::deserialize(v).map_err(|e| format!("players[{i}]: {e}"))?;
-                    let mut extra = party.clone();
-                    // createFromDTO never read extraBuffs, so bare mode must not refuse on them.
-                    if !req.bare {
-                        for b in dto.extra_buffs.iter().flatten() {
-                            extra.push(Buff::raw(b)?);
-                        }
-                    }
-                    let mut u = player::create_player(data, &dto, (i + 1) as u32, zone_buffs.clone(), extra)?;
-                    if req.bare {
-                        u.update_combat_details();
-                    } else {
-                        u.generate_permanent_buffs();
-                        u.reset(0.0, &mut rng);
-                    }
-                    Ok::<_, String>(u)
-                })();
-                built.map(|u| unit_j(&u, vec![])).unwrap_or_else(fail)
-            })
+            .map(|(i, v)| player_unit(data, v, i, &zone_buffs, &party, req.bare).map(|u| unit_j(&u, vec![])).unwrap_or_else(fail))
             .collect()
     } else {
         let mut cache = monster::AbilityCache::default();

@@ -8,12 +8,12 @@ import { toPlayerDTO } from './playerDTO';
 import { priceOf } from './prices';
 import { formatSignedPct, verdictOf } from './equipmentOptimizer';
 
-/** On a planet: rank on encounters, or on encounters per hour of TOTAL time (shared/consumableCost.js). */
+/** On a planet: rank on encounters, or on encounters per hour of TOTAL time (rust/src/costs.rs). */
 export const OBJECTIVE_OPTIONS = [
   { value: 'effectiveEncountersPerHour', label: 'Effective EPH' },
   { value: 'encountersPerHour', label: 'EPH' },
 ];
-/** Fidelity mirrors api/lib/equipmentScan/scan.js DEFAULT_SCAN. */
+/** Fidelity mirrors rust/src/optimizer/tool.rs DEFAULT_FIDELITY. */
 export const DEFAULT_LOADOUT_OPT_CONFIG = { objective: 'effectiveEncountersPerHour', hours: 24, replicates: 6, alpha: 0.05 };
 export const DEFAULT_ABILITY_OPT_CONFIG = { ...DEFAULT_LOADOUT_OPT_CONFIG, search: 'swaps', passes: 2,
   coordinates: ['s0', 's1', 's2', 's3', 's4', 'order'] };
@@ -88,7 +88,7 @@ export function applyAbilityChanges(player, row, start) {
   });
 }
 
-/** Swaps' Apply: a row's changes (DTO-shaped, api/lib/swapSearch.js) onto the flat player in the store's shape; only the changed slots are written. */
+/** Swaps' Apply: a row's changes (DTO-shaped, rust/src/optimizer/swap.rs) onto the flat player in the store's shape; only the changed slots are written. */
 export function applySwapChanges(player, changes) {
   const next = { ...player, equipment: { ...player.equipment }, food: [...player.food], drinks: [...player.drinks] };
   for (const c of changes || []) {

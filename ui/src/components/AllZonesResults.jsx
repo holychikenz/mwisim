@@ -14,7 +14,7 @@ import {
   UnstyledButton
 } from '@mantine/core';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { buildDropCreditCosts, effectiveRateFor, summariseConsumableCost } from '../utils/consumableCosts';
+import { buildDropCreditCosts, summariseConsumableCosts } from '../utils/consumableCosts';
 import { formatNetSeconds, formatSeconds } from '../utils/triggerOptimizer';
 import { EntityIcon } from './EntityIcon';
 
@@ -125,7 +125,7 @@ export function AllZonesResults({ rows, zones, pricing, meta, running, onOpenPic
   // derived from whatever pricing is loaded NOW, not from what was loaded when
   // the sweep ran. Fetch your iron times after a sweep and the columns fill in.
   const metrics = useMemo(() => {
-    return (rows || []).map(row => {
+    const list = (rows || []).map(row => {
       const name = zoneNames[row.zoneHrid] || String(row.zoneHrid).split('/').pop();
       if (row.error) {
         return { ...row, zoneName: name, failed: true };
@@ -149,23 +149,6 @@ export function AllZonesResults({ rows, zones, pricing, meta, running, onOpenPic
       const deathsPerHour = hours > 0 ? deaths / hours : 0;
       const clearsPerHour = hours > 0 ? (row.dungeonsCompleted || 0) / hours : 0;
 
-      // This player's own plate. `consumablesUsed` is keyed by player, and each
-      // character cooks their own supper — charging one member's production time
-      // against another's throughput would be the party sum by another name.
-      const eaten = activeHrid
-        ? { [activeHrid]: row.consumablesUsed?.[activeHrid] || {} }
-        : row.consumablesUsed;
-
-      const cost = summariseConsumableCost({
-        consumablesUsed: eaten,
-        hours,
-        pricing: costBasis,
-        players: activeHrid ? [activeHrid] : partyHrids,
-        // Drop credit: this player's own consumable drops against their own plate (the row carries the drop inputs).
-        drops: row,
-        creditCosts,
-      });
-
       // A dungeon's encounters are its WAVES, so its Enc/h is waves per hour —
       // not comparable with a planet's and not what a dungeon pays out on. Its
       // rate is Clears/h; the encounter columns read "—" for it (null sorts
@@ -179,6 +162,31 @@ export function AllZonesResults({ rows, zones, pricing, meta, running, onOpenPic
         experiencePerHour,
         deathsPerHour,
         clearsPerHour,
+      };
+    });
+
+    // Every row's cost in one call to Rust.
+    const measured = list.filter(row => !row.failed);
+    const costs = summariseConsumableCosts(measured.map(row => ({
+      // This player's own plate. `consumablesUsed` is keyed by player, and each
+      // character cooks their own supper — charging one member's production time
+      // against another's throughput would be the party sum by another name.
+      consumablesUsed: activeHrid
+        ? { [activeHrid]: row.consumablesUsed?.[activeHrid] || {} }
+        : row.consumablesUsed,
+      hours: row.hours || 0,
+      players: activeHrid ? [activeHrid] : partyHrids,
+      // Drop credit: this player's own consumable drops against their own plate (the row carries the drop inputs).
+      drops: row,
+      rates: [row.encountersPerHour, row.experiencePerHour],
+    })), costBasis, creditCosts);
+    const costOf = new Map(measured.map((row, i) => [row, costs[i]]));
+    return list.map(row => {
+      const cost = costOf.get(row);
+      if (!cost) return row;
+      const [effEncountersPerHour, effExperiencePerHour] = cost.known ? cost.effective : [null, null];
+      return {
+        ...row,
         costKnown: cost.known,
         nothingConsumed: cost.nothingConsumed,
         timeShare: cost.timeShare,
@@ -186,12 +194,8 @@ export function AllZonesResults({ rows, zones, pricing, meta, running, onOpenPic
         creditSecondsPerHour: cost.creditSecondsPerHour,
         netSecondsPerHour: cost.netSecondsPerHour,
         creditFloored: cost.creditFloored,
-        effEncountersPerHour: cost.known && !dungeon
-          ? effectiveRateFor(encountersPerHour, cost)
-          : null,
-        effExperiencePerHour: cost.known
-          ? effectiveRateFor(experiencePerHour, cost)
-          : null,
+        effEncountersPerHour: row.isDungeon ? null : effEncountersPerHour,
+        effExperiencePerHour,
       };
     });
   }, [rows, zoneNames, costBasis, creditCosts, activeHrid, partyHrids]);

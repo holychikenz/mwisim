@@ -83,7 +83,7 @@ function SummaryStats({ results, monsters, pricing, zones }) {
     // every cleared wave as an encounter — so "encounters per hour" there is
     // waves per hour, a number nobody is chasing. Show completed runs instead,
     // over the full simulated time: the same rate the trigger optimiser ranks a
-    // dungeon on (api/lib/triggerSearch/score.js dungeonMetrics) and the All
+    // dungeon on (rust/src/optimizer/score.rs) and the All
     // Zones sweep reports as Clears/h.
     const dungeon = !!results.isDungeon;
     const ratePerHour = dungeon
@@ -191,7 +191,7 @@ function SummaryStats({ results, monsters, pricing, zones }) {
       { group: 'outcome', label: 'Max Wave', value: results.maxWaveReached }
     );
     // Only a run-count simulation carries dungeonsTimedOut (see
-    // shared/dungeonRuns.js), and only there is every run finished or failed.
+    // rust/src/dungeon_runs.rs), and only there is every run finished or failed.
     if (typeof results.dungeonsTimedOut === 'number') {
       const runs = (results.dungeonsCompleted || 0) + (results.dungeonsFailed || 0);
       kpis.push(
@@ -983,7 +983,6 @@ export function SimulationResults({ results, monsters, items, abilities, pricing
         <Tabs.Panel value="drops" pt="sm">
           <DropsEconomy
             results={results}
-            monsters={monsters}
             items={items}
             pricing={pricing}
             focusHrid={focusHrid}

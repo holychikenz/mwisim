@@ -3,11 +3,12 @@
 # build.sh — every build in this repository, in one place.
 #
 # Two build products live here and each has its own toolchain:
-#   1. tools/genRustTables.mjs -> rust/src/generated.rs  (code generation)
+#   1. cargo (rust/crates/csim-gen) -> rust/src/generated.rs  (code generation)
 #   2. vite (ui/)     -> ui/dist/                            (React UI)
 #      `ui` first rebuilds the wasm twin (rust/pkg/) when wasm-pack is on PATH,
-#      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is.
-# plus api/, which has no build step but does own the tests and parity gates.
+#      and fails if that build fails; without wasm-pack it warns and bundles rust/pkg as is,
+#      or fails if there is none: the page cannot start without its engine.
+# plus api/, which has no build step: tests, and the npm scripts of the gates (rust/crates/csim-tools).
 #
 # NOTE ON api/: the api npm scripts run with api/ as the working directory,
 # where package.json and their relative paths live. The loader registers
@@ -17,22 +18,24 @@
 # Usage:  ./build.sh [target ...]
 #   (no target)  same as: install gen ui
 #   install      npm ci/install in ui/ and api/
-#   gen          regenerate rust/src/generated.rs
-#   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns)
+#   gen          regenerate rust/src/generated.rs (SKIPs without cargo: only the Rust build reads it)
+#   ui           vite build      -> ui/dist/ (rebuilds rust/pkg first when wasm-pack is on PATH, else warns, or fails with no rust/pkg)
 #   lint         eslint in ui/
-#   test         api unit tests
-#   check        api test + sim:check + eval:check + twin-quick (what CI runs)
+#   test         api and ui tests
+#   check        the Rust tests (generated.rs is current among them) + api and ui tests + sim:check + eval:check + twin-quick
+#                (what CI runs); without cargo only the api and ui tests run, on rust/pkg as it is
 #   all          everything above
-#   rust         cargo build + test of the Rust twin (rust/) and test of rust/crates/mwi-econ; needs a Rust toolchain
+#   rust         cargo test + build of everything in rust/: the twin, csim-tools (the command line and gates), csim-gen, mwi-econ; needs a Rust toolchain
 #   wasm         wasm-pack build of the twin -> rust/pkg/ (CSIM_ENGINE=wasm, and the UI's engine)
+#   wasm-engine  the same with only the exports MWIX calls, load_data and run -> rust/pkg-engine/ (under half the size)
 #   twin         twin:check — the Rust twin against the frozen goldens (fixtures/twin/), bit for bit
 #                (native, plus wasm when rust/pkg/ is built)
 #   twin-quick   the fast twin subset in `check`: selftest + check --seeds=2;
 #                rebuilds native, and wasm when wasm-pack is on PATH (else native only);
 #                SKIPs (and passes) without cargo or a built csim-native
 #   clean        remove ui/dist/
-# rust, wasm and twin are deliberately NOT in the default or in `all`, so a machine
-# without Rust keeps building (`ui` only rebuilds wasm when wasm-pack is present).
+# rust, wasm, wasm-engine and twin are deliberately NOT in the default or in `all`: with a rust/pkg/ built elsewhere,
+# a machine without Rust keeps building (`ui` only rebuilds wasm when wasm-pack is present).
 # =============================================================================
 set -euo pipefail
 
@@ -57,32 +60,39 @@ install_deps() {
 t_install() { install_deps ui; install_deps api; }
 
 t_gen() {
+  if ! command -v cargo >/dev/null; then say "SKIP gen: no cargo, and only the Rust build reads rust/src/generated.rs"; return 0; fi
   say "generate: rust/src/generated.rs"
-  node tools/genRustTables.mjs
+  # csim-gen alone: the rest of rust/ does not compile without the file it writes.
+  cargo run --release --locked -q --manifest-path rust/Cargo.toml -p csim-gen -- gen
 }
 
 t_ui() {
-  # Never bundle a stale rust/pkg (the glue's exports must match the JS that calls them); without wasm-pack, build without the engine.
+  # Never bundle a stale rust/pkg (the glue's exports must match the JS that calls them), nor a page without its engine: it cannot start.
   if command -v wasm-pack >/dev/null; then
     say "wasm-pack (rust/ -> rust/pkg/)"
     # Explicit `if !`: set -e does not fire inside a function called from a condition.
     if ! wasm_fresh; then echo "ui: wasm build FAILED" >&2; return 1; fi
+  elif [ -f rust/pkg/csim_twin.js ] && [ -f rust/pkg/csim_twin_bg.wasm ]; then
+    say "WARN: wasm-pack not on PATH; ui/dist bundles rust/pkg as it is, which may be stale"
   else
-    say "WARN: wasm-pack not on PATH; ui/dist bundles rust/pkg as it is (no wasm engine if never built)"
+    echo "ui: no engine: rust/pkg is not built and wasm-pack is not on PATH. Install Rust and wasm-pack (cargo install wasm-pack), then run ./build.sh wasm ui" >&2; return 1
   fi
   say "vite -> ui/dist/"; (cd ui && npm run build)
 }
 t_lint() { say "eslint (ui)";          (cd ui && npm run lint); }
-t_test() { say "api tests";            (cd api && npm test); }
+t_test() { say "api and ui tests";     (cd api && npm test) && (cd ui && npm test); }
 
 t_check() {
   # The twin is the only engine now, so never test a stale build: rebuild native, and wasm when
   # wasm-pack can, before any test (each a no-op when fresh; wasm at most once per run).
   if command -v cargo >/dev/null; then
-    say "rebuild the twin"; (cd rust && cargo build --release --locked --quiet)
+    say "the generated tables are current"; (cd rust && cargo test --release --locked --quiet -p csim-gen)
+    say "the Rust tests"; (cd rust && cargo test --release --locked --workspace --quiet)
+    say "rebuild the twin"; (cd rust && cargo build --release --locked --workspace --quiet)
     if command -v wasm-pack >/dev/null && ! wasm_fresh; then echo "check: wasm build FAILED" >&2; return 1; fi
   fi
   t_test
+  if ! command -v cargo >/dev/null; then say "SKIP the Rust tests, sim:check, eval:check and twin-quick: no cargo"; return 0; fi
   say "api sim:check";  (cd api && npm run sim:check)
   say "api eval:check"; (cd api && npm run eval:check)
   t_twin_quick
@@ -90,11 +100,13 @@ t_check() {
 
 # csim-twin depends on mwi-econ (wasm item_values), so mwi-econ's serde_json preserve_order is always
 # on in the twin; measured harmless (twin:check 278/278, identical hashes, native and wasm).
-t_rust() { say "cargo (rust/)"; (cd rust && cargo build --release --locked && cargo test --release --locked && cargo test --release --locked -p mwi-econ); }
+# Tests first: they overwrite the library with one that unwinds, so a build before them would be repeated by whatever runs next.
+t_rust() { say "cargo (rust/)"; (cd rust && cargo test --release --locked --workspace && cargo build --release --locked --workspace); }
 wasm_build() { (cd rust && wasm-pack "$@" build --release --target web --out-dir pkg --out-name csim_twin -- --locked); }
 # One quiet wasm rebuild per run: `all`/`ui check` would otherwise pay wasm-bindgen + wasm-opt twice.
 wasm_fresh() { [ -n "$wasm_done" ] || { wasm_build --quiet && wasm_done=1; }; }
 t_wasm() { say "wasm-pack (rust/ -> rust/pkg/)"; wasm_build && wasm_done=1; }
+t_wasm_engine() { say "wasm-pack (rust/ -> rust/pkg-engine/)"; (cd rust && wasm-pack build --release --target web --out-dir pkg-engine --out-name csim_twin -- --locked --no-default-features); }
 t_twin() {
   local engines; engines="$(twin_engines)"
   say "api twin:check (${engines})"
@@ -111,7 +123,7 @@ t_twin_quick() {
     return 0
   fi
   # Never test a stale build: rebuild native (a no-op when fresh), and wasm when wasm-pack can.
-  (cd rust && cargo build --release --locked --quiet)
+  (cd rust && cargo build --release --locked --workspace --quiet)
   local engines=native
   if command -v wasm-pack >/dev/null; then
     # Explicit: on the left of && a failed build would skip set -e and leave a stale rust/pkg checked by `twin`.
@@ -136,6 +148,7 @@ for t in "${targets[@]}"; do
   case "$t" in
     install|gen|ui|lint|test|check|rust|wasm|twin|clean|all) "t_${t}" ;;
     twin-quick) t_twin_quick ;;
+    wasm-engine) t_wasm_engine ;;
     *) echo "unknown target: $t" >&2; sed -n '/^# Usage:/,/^# ===/p' "$0" >&2; exit 2 ;;
   esac
 done

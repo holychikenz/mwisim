@@ -1,4 +1,4 @@
-// The two labyrinth tools (api/lib/tools/labRun.js, labBuild.js). The transport and state live in useOptimizerRun,
+// The two labyrinth tools (rust/src/optimizer/tools/lab_run.rs, lab_build.rs). The transport and state live in useOptimizerRun,
 // shared with the other optimiser tools.
 import { useOptimizerRun } from './useOptimizerRun.js';
 

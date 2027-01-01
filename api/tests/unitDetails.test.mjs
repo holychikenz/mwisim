@@ -15,14 +15,12 @@ const ROOT = new URL('../../', import.meta.url);
 const skip = !existsSync(fileURLToPath(new URL('rust/pkg/csim_twin_bg.wasm', ROOT))) && 'wasm engine not built';
 
 const { playerDetails, monsterDetails, checkPlayerDto } = await import('../lib/unitDetails.js');
-const dp = await import('../../shared/dataProvider.js');
-const { buildCrateBuffs, knownCrates } = await import('../lib/target.js');
-const { buildLabUpgradeBuffs } = await import('../../shared/labUpgrades.js');
-const { buildCommunityBuffs } = await import('../../shared/communityBuffs.js');
-const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../shared/personalBuffs.js');
+const { loadGameData } = await import('../lib/simulator.js');
+await import('../../ui/src/workers/optimizerData.js'); // the crates
+const { call } = await import('../../shared/wasm.js');
+const { SEAL_OPTIONS, resolveSealBuffs } = await import('../../ui/src/engine.js');
 const { GUILD_COMBAT_BUFFS, MAX_GUILD_BUFF_LEVEL, resolveGuildBuffs } = await import('../../ui/src/utils/guildBuffs.js');
-const { BUILDS, CASES, LAB_CASES, TRIAL_CASES, partyBuilds } = await import('../eval/cases.mjs');
-const { toCsimPlayer } = await import('../bench/builds.mjs');
+const { BUILDS, buildPlayer } = await import('./builds.mjs');
 
 // ---- the builds ------------------------------------------------------------
 const dtos = [];
@@ -30,12 +28,14 @@ for (const f of readdirSync(new URL('fixtures/sim/', ROOT)).filter((f) => f.ends
   dtos.push(...JSON.parse(readFileSync(new URL(`fixtures/sim/${f}`, ROOT), 'utf8')).request.players);
 }
 const evalBuilds = new Set();
-for (const k of [...CASES, ...TRIAL_CASES]) for (const name of partyBuilds(k)) evalBuilds.add(`${name}|${k.level}`);
-for (const k of LAB_CASES) evalBuilds.add(`${k.build}|${k.level}`);
+for (const f of readdirSync(new URL('fixtures/eval/', ROOT)).filter((f) => f.endsWith('.json'))) {
+  const { party, build, n, level } = JSON.parse(readFileSync(new URL(`fixtures/eval/${f}`, ROOT), 'utf8')).case;
+  for (const name of [party ?? build].flat().slice(0, n)) evalBuilds.add(`${name}|${level}`);
+}
 for (const name of Object.keys(BUILDS)) evalBuilds.add(`${name}|100`);
 for (const key of evalBuilds) {
   const [name, level] = key.split('|');
-  dtos.push(toCsimPlayer(BUILDS[name], { level: Number(level), index: 1, items: dp.itemDetailMap, abilityData: dp.abilityDetailMap }));
+  dtos.push(buildPlayer(name, Number(level)));
 }
 const labFixtures = readdirSync(new URL('fixtures/lab/', ROOT))
   .filter((f) => f.endsWith('.json'))
@@ -46,18 +46,18 @@ for (const fx of labFixtures) dtos.push(fx.player.dto);
 // Every house room at 8, every achievement, and per-player shrines + seals on the DTO.
 const loaded = (dto) => ({
   ...dto,
-  houseRooms: Object.fromEntries(Object.keys(dp.houseRoomDetailMap).map((h) => [h, 8])),
-  achievements: Object.fromEntries(Object.keys(dp.achievementDetailMap).map((h) => [h, true])),
+  houseRooms: Object.fromEntries(Object.keys(loadGameData('houseRoomDetailMap')).map((h) => [h, 8])),
+  achievements: Object.fromEntries(Object.keys(loadGameData('achievementDetailMap')).map((h) => [h, true])),
   extraBuffs: resolveGuildBuffs(Object.fromEntries(GUILD_COMBAT_BUFFS.map((b) => [b.hrid, MAX_GUILD_BUFF_LEVEL])))
     .concat(resolveSealBuffs(SEAL_OPTIONS.map((o) => o.value))),
 });
 // No live zone has had buffs since the Dragon patch, so fall back to none.
-const zoneBuffs = Object.values(dp.actionDetailMap).find((a) => a.combatZoneInfo && a.buffs?.length)?.buffs ?? [];
+const zoneBuffs = Object.values(loadGameData('actionDetailMap')).find((a) => a.combatZoneInfo && a.buffs?.length)?.buffs ?? [];
 const VARIANTS = [
   ['bare', (d) => d, [], []],
   ['zone buffs', (d) => d, zoneBuffs, []],
-  ['all crates + lab upgrades', (d) => d, buildCrateBuffs(knownCrates()), buildLabUpgradeBuffs({ combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 })],
-  ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, buildCommunityBuffs({ mooPass: true, comExp: 20, comDrop: 20 })],
+  ['all crates + lab upgrades', (d) => d, call('target.buildCrateBuffs', { crates: call('target.knownCrates') }), call('buffs.buildLabUpgradeBuffs', { labUpgrades: { combatDamage: 20, attackSpeed: 20, castSpeed: 20, criticalRate: 20 } })],
+  ['houses, achievements, shrines, seals, community', loaded, zoneBuffs, call('buffs.buildCommunityBuffs', { extra: { mooPass: true, comExp: 20, comDrop: 20 } })],
 ];
 
 test('player_details answers ok on every fixture build, with and without buffs', { skip }, () => {
@@ -77,7 +77,7 @@ test('player_details answers ok on every fixture build, with and without buffs',
 
 test('monster_details answers ok at every tier and at labyrinth room levels', { skip }, () => {
   const list = [];
-  for (const hrid of Object.keys(dp.combatMonsterDetailMap)) {
+  for (const hrid of Object.keys(loadGameData('combatMonsterDetailMap'))) {
     for (let t = 0; t <= 5; t++) list.push({ hrid, difficultyTier: t, roomLevel: 0 });
     for (const roomLevel of [20, 60, 100, 150, 250, 400]) list.push({ hrid, difficultyTier: 0, roomLevel });
   }

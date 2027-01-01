@@ -7,13 +7,13 @@
 // not also export constants or helpers.
 // =============================================================================
 
-import { PROTECTION_PRICING } from '../../../shared/enhancementRoi.js';
+import { PROTECTION_PRICING } from '../engine.js';
 
 /** localStorage key, following the UI's `csim_*` convention. */
 export const EQUIPMENT_OPT_KEY = 'csim_equipment_optimizer';
 
 /**
- * Defaults, mirroring api/lib/equipmentScan/scan.js.
+ * Defaults, mirroring rust/src/optimizer/tool.rs DEFAULT_FIDELITY.
  *
  * `step` is the one worth understanding. A single +1 on one piece moves
  * encounters/hour by far less than the Monte-Carlo noise on any zone worth
@@ -36,7 +36,7 @@ export const DEFAULT_EQUIPMENT_OPT_CONFIG = {
 
   /**
    * How a protect is priced when costing an enhancement: `cheapest`, `mirror` or
-   * `free` (see PROTECTION_PRICING in shared/enhancementRoi.js).
+   * `free` (see PROTECTION_PRICING in rust/src/roi.rs).
    *
    * `mirror` by default, and the default is a judgement about DATA rather than
    * about play. An item's own protection is drop-only — a Chaotic Chain, an
@@ -122,8 +122,8 @@ export function formatPct(fraction, decimals = 2) {
  */
 export function verdictOf(row) {
   if (!row) return 'unknown';
-  // perLevel on a scan row, delta on a whole-candidate row (rankCandidates). A gain is > 0, the bar descent.js
-  // and scan.js hold one to; a zero or missing one is no clear change, however small its p — never a gain or a loss.
+  // perLevel on a scan row, delta on a whole-candidate row (scan.rs rank). A gain is > 0, the bar descent.rs
+  // and scan.rs hold one to; a zero or missing one is no clear change, however small its p — never a gain or a loss.
   const change = row.perLevel ?? row.delta;
   if (!change) return 'noise';
   if (row.significantFamilywise) return change > 0 ? 'strong-gain' : 'strong-loss';

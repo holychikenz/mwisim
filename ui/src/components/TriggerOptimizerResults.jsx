@@ -234,7 +234,7 @@ export function TriggerOptimizerResults({ results, items, abilities, onClear }) 
   const cvPct = noise?.calibrated ? noise.coefficientOfVariation * 100 : null;
   const costed = !!results.consumableCostsKnown;
   const labyrinth = results?.target?.kind === 'labyrinth';
-  // Set by the API (target.js markDungeon) for a zone that is a dungeon.
+  // Set by the API (target.rs mark_dungeon) for a zone that is a dungeon.
   const dungeon = !labyrinth && !!results?.target?.dungeon;
   const columns = labyrinth
     ? LABYRINTH_METRIC_COLUMNS
@@ -273,8 +273,8 @@ export function TriggerOptimizerResults({ results, items, abilities, onClear }) 
           }
         >
           <Text size="sm">
-            {/* A dungeon rate has a floor but no ceiling (score.js
-                objectiveSaturation), so only the floor needs its own words. */}
+            {/* A dungeon rate has a floor but no ceiling (score.rs
+                objective_saturation), so only the floor needs its own words. */}
             {dungeon
               ? 'The party never finishes a run at these thresholds, and no threshold change produced a completion. Lower the difficulty tier to one you sometimes finish, then tune there.'
               : saturated === 'ceiling'

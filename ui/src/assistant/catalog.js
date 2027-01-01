@@ -8,7 +8,7 @@
 // Pure: no React, no browser globals.
 // =============================================================================
 import { simulableZones } from '../utils/zones.js';
-import { isPlayerAbility } from '../../../shared/monsterAbilities.js';
+import { isPlayerAbility } from '../engine.js';
 
 /** The 15 slots PlayerConfig's paper doll offers, in its order. */
 export const SLOTS = [

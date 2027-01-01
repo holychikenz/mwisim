@@ -1,6 +1,7 @@
 //! csim-native: the native twin.
 //!   csim-native serve --data <dir>            line-framed stdio server: "<id> <json>\n" in, "<id> <json>\n" out,
-//!                                             with "<id> ~progress <x>\n" heartbeats while a request runs
+//!                                             with "<id> ~progress <x>\n" heartbeats while a request runs;
+//!                                             {"call":{fn,args}} is a function call (api.rs)
 //!   csim-native run --data <dir> <request>    one request from a file ("-" for stdin)
 //!   csim-native selftest                      one selftest request on stdin
 
@@ -9,21 +10,6 @@ use std::io::{BufRead, Read, Write};
 use std::time::{Duration, Instant};
 
 const HEARTBEAT: Duration = Duration::from_secs(1);
-
-fn load(dir: &str) -> Result<GameData, String> {
-    let mut text = String::from("{");
-    for (i, name) in csim_twin::generated::TWIN_DATA_NAMES.iter().enumerate() {
-        let path = format!("{dir}/{name}.json");
-        let body = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-        if i > 0 {
-            text.push(',');
-        }
-        text.push_str(&format!("\"{name}\":"));
-        text.push_str(&body);
-    }
-    text.push('}');
-    GameData::from_json(&text)
-}
 
 fn arg(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1).cloned())
@@ -40,7 +26,7 @@ fn main() {
         }
         "run" | "serve" => {
             let dir = arg(&args, "--data").unwrap_or_else(|| "src/combatsimulator/data".into());
-            let data = match load(&dir) {
+            let data = match GameData::from_dir(&dir) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("csim-native: {e}");
@@ -58,6 +44,7 @@ fn main() {
                 println!("{}", csim_twin::run(&data, &s, None));
                 return;
             }
+            let mut session = csim_twin::api::Session::default();
             let stdin = std::io::stdin();
             let stdout = std::io::stdout();
             for line in stdin.lock().lines() {
@@ -69,6 +56,8 @@ fn main() {
                 let out = if body.starts_with("{\"selftest\"") {
                     // A malformed envelope reaches selftest() as "" and answers ok:false.
                     csim_twin::selftest(body.strip_prefix("{\"selftest\":").and_then(|b| b.strip_suffix('}')).unwrap_or(""))
+                } else if let Some(call) = body.strip_prefix("{\"call\":") {
+                    csim_twin::api::call(Some(&data), &mut session, call.strip_suffix('}').unwrap_or(""))
                 } else {
                     // Liveness for Node (api/lib/twin/native.mjs): "<id> ~progress <x>" at most once
                     // a second, plus every new whole number (a batch's completed iterations).

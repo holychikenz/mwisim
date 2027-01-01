@@ -1,6 +1,6 @@
 # `fixtures/sim` — bit-identical SimResult replays
 
-Recorded and checked by `api/sim-parity.mjs`:
+Recorded and checked by `rust/crates/csim-tools/src/sim.rs`:
 
 ```
 cd api

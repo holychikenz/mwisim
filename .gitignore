@@ -42,5 +42,6 @@ pnpm-debug.log*
 api/bench/records/*.local.json
 rust/target/
 rust/pkg/
+rust/pkg-engine/
 # Committed: the twin builds with --locked (a global *Cargo.lock ignore must not drop it).
 !rust/Cargo.lock

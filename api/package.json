@@ -5,16 +5,16 @@
   "description": "Combat simulator tests, tools and parity gates",
   "scripts": {
     "test": "node --import ./register-loader.js --test tests/*.test.mjs",
-    "lab:check": "node --import ./register-loader.js lab-parity.mjs check",
-    "lab:record": "node --import ./register-loader.js lab-parity.mjs record",
-    "sim:check": "node --import ./register-loader.js sim-parity.mjs check",
-    "sim:record": "node --import ./register-loader.js sim-parity.mjs record",
-    "bench": "node --import ./register-loader.js bench/candle.mjs",
-    "eval:check": "node --import ./register-loader.js eval/run.mjs check",
-    "eval:record": "node --import ./register-loader.js eval/run.mjs record",
-    "twin:check": "node --import ./register-loader.js twin-parity.mjs",
-    "twin:freeze": "node --import ./register-loader.js twin-parity.mjs freeze",
-    "twin:trace": "node --import ./register-loader.js twin-parity.mjs trace",
+    "lab:check": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- lab check",
+    "lab:record": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- lab record",
+    "sim:check": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- sim check",
+    "sim:record": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- sim record",
+    "bench": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- bench",
+    "eval:check": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- eval check",
+    "eval:record": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- eval record",
+    "twin:check": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- twin",
+    "twin:freeze": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- twin freeze",
+    "twin:trace": "cargo run --release --locked -q --manifest-path ../rust/Cargo.toml -p csim-tools -- twin trace",
     "twin:bench": "CSIM_ENGINE=wasm npm run bench -- --json=bench/records/twin-wasm.local.json && CSIM_ENGINE=native npm run bench -- --baseline=bench/records/twin-wasm.local.json"
   }
 }

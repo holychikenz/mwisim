@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [workspace]
-members = [".", "crates/mwi-econ"]
+members = [".", "crates/csim-gen", "crates/csim-tools", "crates/mwi-econ"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -13,6 +13,11 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "csim-native"
 path = "src/bin/csim-native.rs"
+
+[features]
+default = ["page"]
+# The wasm exports beyond `load_data` and `run` (src/wasm.rs). Nothing native depends on it.
+page = []
 
 [dependencies]
 serde = { version = "=1.0.228", features = ["derive"] }

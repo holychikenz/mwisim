@@ -1,6 +1,6 @@
 # Equipment Optimisation — what one enhancement level is worth
 
-Design notes for `api/lib/equipmentScan/` + `POST /api/optimize-equipment` + the
+Design notes for `rust/src/optimizer/{scan,candidates,tools/equipment}.rs` and the
 **Gear** mode in `ui/`. Sibling to `TRIGGER-OPTIMIZER.md`, and it reuses that
 feature's worker pool, seeded RNG, scoring and consumable-cost economics wholesale.
 
@@ -81,7 +81,7 @@ assume it was measured and found wanting.
 
 ### Task badges are not scanned
 
-The engine no longer applies `taskDamage` at all (`combatUtilities.js`,
+The engine no longer applies `taskDamage` at all (`rust/src/utilities.rs`,
 `TASK_DAMAGE_APPLIES = false`): in the game it applies only to task monsters,
 which the simulator does not model. A task-badge probe would therefore equal the
 baseline, so a badge whose only enhancement gain is task damage is listed as
@@ -177,17 +177,15 @@ the paired design is for.
 
 ## 6. What it reuses
 
-Unchanged, by import: `triggerSearch/pool.js` (worker pool and job translation),
-`poolWorker.js` (seeded RNG, scoring in the worker), `score.js`
-(`scoreSimResult`, `computeDeltas`, `coefficientOfVariation`, `REPORTED_METRICS`,
-`defaultObjective`), `shared/consumableCost.js`, and `buildExtraBuffs` from
-`api/lib/simulator.js`. None of that machinery ever knew what a trigger was; the
+Unchanged: `ui/src/workers/poolCore.js` (the worker pool), `rust/src/optimizer/job.rs` (one seeded job, scored where it
+ran), `rust/src/optimizer/score.rs` (metrics, objectives, ranking, deltas),
+`rust/src/costs.rs`, and the community and seal buffs of
+`rust/src/buffs_config.rs`. None of that machinery ever knew what a trigger was; the
 job shape is `{ id, playersData, zoneConfig, extraBuffs, consumableCosts,
 simulationTimeLimit, seed }` and enhancement levels ride inside the DTO.
 
-The single edit to existing code is a `cancelMessage` option on
-`makePoolEvaluator`, so a cancelled scan does not report itself as a cancelled
-trigger optimisation.
+Each search names itself in its `Evaluator` (`rust/src/optimizer/exec.rs`), so a
+cancelled scan does not report itself as a cancelled trigger optimisation.
 
 The objective is the same one, for the same reason: **effective encounters per
 hour** — encounters per hour of *total* time, combat plus the production owed for
@@ -278,17 +276,14 @@ T  =  (C / 3600) · E_old / (E_new − E_old)
 
 — the number of combat hours before the enhancement has repaid the time it cost.
 
-The arithmetic lives in `shared/enhancementRoi.js`, beside `consumableCost.js` and
-for the same two reasons: it is not the engine's business, and `ui/` has no test
-runner, so a figure that tells someone to grind for nine hours should not be the
-one part of the feature nothing covers. The costing is client-side
+The arithmetic lives in `rust/src/roi.rs`. The costing is client-side
 (`ui/src/utils/enhancementCosts.js`, the wasm in a sim worker), exactly where the
 iron item times already come from — the csim API is a stateless combat simulator,
 and the character is the UI's business.
 
-One convention differs deliberately from its neighbour. `isKnownCost` in
-`consumableCost.js` **admits zero**, because a user can truthfully say a food
-reaches them free. `isUsableEnhancementCost` **rejects** it: here the number comes
+One convention differs deliberately from its neighbour. `known_cost` in
+`rust/src/costs.rs` **admits zero**, because a user can truthfully say a food
+reaches them free. `usable_cost` **rejects** it: here the number comes
 from a recursive production-time walker that returns `0.0` for anything it cannot
 resolve, so a zero is nearly always "unknown" wearing the costume of "free", and
 honouring it would report an instant, infinite return on exactly the items we
@@ -437,7 +432,7 @@ defaulting to **Cheapest** would mean the pay-back column read zero for most
 protections until a dozen drop-only items had been hand-costed — a poor first
 impression of a number that is supposed to be trustworthy.
 
-The choice lives in one place, `chooseProtection` in `shared/enhancementRoi.js`,
+The choice lives in one place, `choose_protection` in `rust/src/roi.rs`,
 where the api tests can reach it. Three rules, all load-bearing:
 
 1. **`mirror` is honoured even when the mirror itself has no price.** The

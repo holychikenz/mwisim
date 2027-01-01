@@ -1,4 +1,4 @@
-// Where an engine id's game icon lives under public/icons (tools/refreshIcons.mjs).
+// Where an engine id's game icon lives under public/icons (rust/crates/csim-gen refresh-icons).
 // Relative, so it resolves under any mount point (Pages, /test/, cow-server's /sim/).
 
 const PREFIXES = [
@@ -11,7 +11,7 @@ const PREFIXES = [
   ['/guild_combat/', 'combat_monsters/trial_'],
 ];
 
-// The game ships no art for these (api/tests/icons.test.mjs says when that changes).
+// The game ships no art for these (ui/tests/icons.test.mjs says when that changes).
 export const NO_ICON = new Set(['/abilities/promote', '/abilities/dragonbreath', '/abilities/meteor_shower']);
 
 /** The icon's URL, or null for anything that has none (players, "autoAttack", loadout names, ...). */

@@ -1,0 +1,9 @@
+[package]
+name = "csim-gen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Writes csim-twin's generated tables and refreshes the game's data and icons. Must not depend on csim-twin, which does not compile without rust/src/generated.rs."
+
+[dependencies]
+serde_json = { version = "=1.0.149", features = ["float_roundtrip", "preserve_order"] }

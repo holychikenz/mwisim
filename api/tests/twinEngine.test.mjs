@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 
-import { mulberry32, withSeed } from '../lib/determinism.mjs';
+import { mulberry32, withSeed } from './determinism.mjs';
 import { spawnSync } from 'node:child_process';
 import { reviveTwinResult, runTwin, getTwinBackend, twinZoneRequest, twinLabRequest, twinTrialRequest, twinRunRequest } from '../../shared/twinEngine.js';
 
@@ -124,7 +124,7 @@ test('a twin trial batch goes in chunks of TWIN_TRIAL_CHUNK, with progress offse
     const n = JSON.parse(json).iterations;
     sizes.push(n);
     for (let k = 1; k <= n; k++) onProgress(k);
-    return JSON.stringify({ ok: true, rngState: 1, simResults: Array.from({ length: n }, () => ({})) });
+    return JSON.stringify({ ok: true, rngState: 1, simResults: Array.from({ length: n }, () => ({ maxTierCleared: 0 })) });
   } };
   setTwinBackend(fake);
   try {
@@ -146,7 +146,7 @@ test('a twin trial batch goes in chunks of TWIN_TRIAL_CHUNK, with progress offse
 test('a twin trial batch with progress but no onIteration returns (regression: `?.(++done)` never counted)', async () => {
   const { runTrialIterations } = await import('../../shared/guildTrialRuns.js');
   const { setTwinBackend } = await import('../../shared/twinEngine.js');
-  const fake = { run: async (json, onProgress) => { onProgress(1); onProgress(2); return JSON.stringify({ ok: true, rngState: 1, simResults: [{}, {}] }); } };
+  const fake = { run: async (json, onProgress) => { onProgress(1); onProgress(2); return JSON.stringify({ ok: true, rngState: 1, simResults: [{ maxTierCleared: 0 }, { maxTierCleared: 0 }] }); } };
   setTwinBackend(fake);
   try {
     const out = await withSeed(1, () => runTrialIterations({ players: [], partyBuffs: [], trialHrid: 'x', iterations: 2 }));
